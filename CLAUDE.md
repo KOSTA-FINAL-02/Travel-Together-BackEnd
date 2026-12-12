@@ -25,9 +25,4 @@
 
 ## 2. 도메인 간 규칙
 
-1. **다른 도메인의 엔티티는 ID로만 참조한다.** `@ManyToOne` 대신 `Long tripId`처럼 가진다.
-2. **다른 도메인의 데이터가 필요하면 그 도메인의 Service를 호출한다.** 다른 도메인의 Repository를 직접 쓰지 않는다.
-3. **반대 방향 호출은 이벤트로 보낸다.** 예: 여행 참여 → 채팅 시스템 메시지. 받는 쪽은 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받는다.
-4. **Aggregate 같은 DDD 전술 패턴은 쓰지 않는다.** 비즈니스 로직은 엔티티나 Service에 둔다.
-
-의존 방향은 `member`, `place`(상류) → `trip`, `course` → `expense`, `chat`, `vote`(하류) 한 방향이다. 순환이 생기면 이벤트로 끊는다.
+- **다른 도메인의 데이터가 필요하면 그 도메인의 Service를 호출한다.** 다른 도메인의 Repository를 직접 쓰지 않는다.
