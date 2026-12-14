@@ -1,0 +1,26 @@
+package com.traveltogether.place.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.Getter;
+
+@Entity
+@Getter
+public class RegionGroup {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "region_group_id")
+    private Long id;
+
+    private String regionGroupName;
+
+
+    @OneToMany(mappedBy = "regionGroup")
+    private List<Region> regions = new ArrayList<>();
+}
