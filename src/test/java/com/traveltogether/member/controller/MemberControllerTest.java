@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +75,24 @@ class MemberControllerTest {
 		send("/api/v1/members/sign-up", "{")
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40000));
+		verify(memberRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+	}
+
+	@Test
+	void createMemberTooLongNormalizedEmailTest() throws Exception {
+		// 254자라 입력 검증은 통과하지만, U+0130은 소문자로 바꾸면 두 글자가 되어 255자가 된다.
+		String label = "a".repeat(63);
+		String email = Character.toString(0x0130) + "a".repeat(63)
+			+ "@" + label + "." + label + "." + "a".repeat(57) + ".com";
+		assertThat(email).hasSize(254);
+		assertThat(email.toLowerCase(Locale.ROOT)).hasSize(255);
+
+		String body = """
+			{"email":"%s","password":"password1!","nickname":"여행자"}""".formatted(email);
+		send("/api/v1/members/sign-up", body)
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
+		verify(memberRepository, org.mockito.Mockito.never()).existsByEmail(any());
 		verify(memberRepository, org.mockito.Mockito.never()).saveAndFlush(any());
 	}
 

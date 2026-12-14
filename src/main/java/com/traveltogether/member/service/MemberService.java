@@ -21,12 +21,19 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MemberService {
 
+	/** Member.email 컬럼 길이와 같아야 한다. */
+	private static final int MAX_EMAIL_LENGTH = 254;
+
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 
 	@Transactional
 	public void createMember(CreateMemberRequest request) {
 		String email = normalize(request.email());
+		// 소문자로 바꾸면 길어지는 글자가 있어, 입력 검증을 통과해도 컬럼 길이를 넘을 수 있다.
+		if (email.length() > MAX_EMAIL_LENGTH) {
+			throw new CustomException(ErrorCode.INVALID_REQUEST);
+		}
 		if (memberRepository.existsByEmail(email)) {
 			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
 		}
