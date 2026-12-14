@@ -1,7 +1,8 @@
 package com.traveltogether.trip.controller;
 
-import com.traveltogether.trip.dto.request.TripCreateRequest;
-import com.traveltogether.trip.dto.response.TripCreateResponse;
+import com.traveltogether.global.dto.BaseResponseDto;
+import com.traveltogether.trip.dto.request.CreateTripRequest;
+import com.traveltogether.trip.dto.response.CreateTripResponse;
 import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("api/v1/trips")
+@RequestMapping("/api/v1/trips")
 @RequiredArgsConstructor
 @Slf4j
 public class TripController {
@@ -28,11 +29,12 @@ public class TripController {
      * @return
      */
     @PostMapping
-    public ResponseEntity<TripCreateResponse> createTrip(@Valid @RequestBody TripCreateRequest req /*, @AuthenticationPrincipal*/){
+    public ResponseEntity<BaseResponseDto<CreateTripResponse>> createTrip(@Valid @RequestBody CreateTripRequest req /*, @AuthenticationPrincipal*/){
         log.info("trip = {}", req);
 
-        TripCreateResponse response = tripService.createTrip(req);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        CreateTripResponse response = tripService.createTrip(req);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(BaseResponseDto.created("여행을 만들었습니다.", response));
 
     }
 

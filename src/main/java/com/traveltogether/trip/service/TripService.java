@@ -1,13 +1,13 @@
 package com.traveltogether.trip.service;
 
-import com.traveltogether.trip.dto.request.TripCreateRequest;
-import com.traveltogether.trip.dto.response.TripCreateResponse;
+import com.traveltogether.trip.dto.request.CreateTripRequest;
+import com.traveltogether.trip.dto.response.CreateTripResponse;
 
 public interface TripService {
 
     /**
      * 여행 생성
      */
-    TripCreateResponse createTrip(TripCreateRequest request/*, Long memberId*/);
+    CreateTripResponse createTrip(CreateTripRequest request/*, Long memberId*/);
 
 }

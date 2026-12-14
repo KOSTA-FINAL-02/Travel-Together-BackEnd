@@ -2,8 +2,8 @@ package com.traveltogether.trip.service;
 
 import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.service.RegionService;
-import com.traveltogether.trip.dto.request.TripCreateRequest;
-import com.traveltogether.trip.dto.response.TripCreateResponse;
+import com.traveltogether.trip.dto.request.CreateTripRequest;
+import com.traveltogether.trip.dto.response.CreateTripResponse;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.repository.TripRepository;
 import java.util.UUID;
@@ -26,11 +26,11 @@ public class TripServiceImpl implements TripService {
      */
     @Override
     @Transactional
-    public TripCreateResponse createTrip(TripCreateRequest request) {
+    public CreateTripResponse createTrip(CreateTripRequest request) {
         // TODO 회원 유효성 확인
 
         // 지역 유효성 확인
-        Region region = regionService.findRegion(request.getRegionId());
+        Region region = regionService.findRegion(request.regionId());
 
         // TODO 초대 코드 생성
         String invitationCode = UUID.randomUUID().toString().substring(0, 8);
@@ -41,6 +41,6 @@ public class TripServiceImpl implements TripService {
         // TODO 생성한 회원을 여행 방장으로 저장
 
 
-        return TripCreateResponse.from(trip);
+        return CreateTripResponse.from(trip);
     }
 }
