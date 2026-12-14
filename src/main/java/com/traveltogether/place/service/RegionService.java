@@ -1,0 +1,11 @@
+package com.traveltogether.place.service;
+
+import com.traveltogether.place.entity.Region;
+
+public interface RegionService {
+    /**
+     * 지역id로 지역 찾기(지역 유효성 검사)
+     */
+    // TODO 에러처리
+    Region findRegion(Long id);
+}
