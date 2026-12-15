@@ -1,0 +1,32 @@
+package com.traveltogether.trip.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import java.time.LocalDate;
+import lombok.Getter;
+
+@Entity
+@Getter
+@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"trip_member_id", "date"}))
+public class Date {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "date_id")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "trip_member_id", nullable = false)
+    private TripMember tripMember;
+
+    private LocalDate date;
+
+
+}
