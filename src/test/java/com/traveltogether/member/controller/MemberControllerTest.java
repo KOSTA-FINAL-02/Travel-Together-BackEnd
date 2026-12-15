@@ -5,7 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -94,6 +96,19 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.code").value(40000));
 		verify(memberRepository, org.mockito.Mockito.never()).existsByEmail(any());
 		verify(memberRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+	}
+
+	@Test
+	void unsupportedRequestTest() throws Exception {
+		mockMvc.perform(get("/api/v1/members/login"))
+			.andExpect(status().isMethodNotAllowed())
+			.andExpect(header().string("Allow", "POST"))
+			.andExpect(jsonPath("$.code").value(40500))
+			.andExpect(jsonPath("$.data").doesNotExist());
+		mockMvc.perform(post("/api/v1/members/login").contentType(MediaType.TEXT_PLAIN).content("x"))
+			.andExpect(status().isUnsupportedMediaType())
+			.andExpect(jsonPath("$.code").value(41500))
+			.andExpect(jsonPath("$.data").doesNotExist());
 	}
 
 	@Test
