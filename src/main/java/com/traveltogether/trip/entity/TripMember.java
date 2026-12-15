@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "trip_member", uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "trip_id"})) // 같은 여행에 같은 멤버가 두번 들어가지 않기 위해
+//@Table(name = "trip_member", uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "trip_id"})) // 같은 여행에 같은 멤버가 두번 들어가지 않기 위해
 public class TripMember {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
