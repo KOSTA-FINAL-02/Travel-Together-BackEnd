@@ -1,5 +1,6 @@
 package com.traveltogether.trip.entity;
 
+import com.traveltogether.global.entity.BaseEntity;
 import com.traveltogether.place.entity.Bookmark;
 import com.traveltogether.place.entity.Region;
 import jakarta.persistence.CascadeType;
@@ -18,11 +19,12 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import tools.jackson.core.ObjectReadContext.Base;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Trip {
+public class Trip extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "trip_id")
