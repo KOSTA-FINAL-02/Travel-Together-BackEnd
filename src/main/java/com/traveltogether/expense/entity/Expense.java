@@ -1,0 +1,65 @@
+package com.traveltogether.expense.entity;
+
+import java.time.LocalDate;
+
+import com.traveltogether.global.entity.BaseEntity;
+import com.traveltogether.member.entity.Member;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Entity
+@Table(name = "expense")
+public class Expense extends BaseEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "expense_id")
+	private Long id;
+
+	// ponytail: Trip, CoursePlace 엔티티가 develop에 병합되면 @ManyToOne(LAZY)으로 바꾼다
+	@Column(name = "trip_id", nullable = false)
+	private Long tripId;
+
+	@Column(name = "course_place_id")
+	private Long coursePlaceId;
+
+	// 결제자
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "member_id", nullable = false)
+	private Member member;
+
+	// 코스 장소 없이 기록할 때만 쓴다
+	@Column(name = "title", length = 100)
+	private String title;
+
+	@Column(name = "amount", nullable = false)
+	private Integer amount;
+
+	@Column(name = "date", nullable = false)
+	private LocalDate date;
+
+	@Builder
+	private Expense(Long tripId, Long coursePlaceId, Member member, String title, Integer amount,
+		LocalDate date) {
+		this.tripId = tripId;
+		this.coursePlaceId = coursePlaceId;
+		this.member = member;
+		this.title = title;
+		this.amount = amount;
+		this.date = date;
+	}
+}
