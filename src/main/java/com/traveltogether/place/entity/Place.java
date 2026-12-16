@@ -48,9 +48,10 @@ public class Place extends BaseEntity {
 
     private String description;
 
-    // 카테고리 @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
 
-    // 지역 @ManyToOne
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "region_id")
     private Region region;
