@@ -78,16 +78,26 @@ public class Course extends BaseEntity {
 
 	/**
 	 * 장소를 이 일차에 담고, 장소 쪽에도 이 일차를 연결한다.
+	 * 이미 담긴 장소면 아무것도 하지 않는다. 다른 일차에 속한 장소는 받지 않는다.
 	 */
 	public void addCoursePlace(CoursePlace coursePlace) {
+		if (coursePlace.getCourse() != null && coursePlace.getCourse() != this) {
+			throw new IllegalStateException("다른 일차에 속한 장소는 추가할 수 없습니다.");
+		}
+		if (this.coursePlaces.contains(coursePlace)) {
+			return;
+		}
 		this.coursePlaces.add(coursePlace);
 		coursePlace.assignCourse(this);
 	}
 
 	/**
 	 * 장소를 이 일차에서 뺀다. orphanRemoval로 DB 행도 지워진다.
+	 * 목록에서 실제로 뺀 경우에만 장소 쪽 연결을 끊는다.
 	 */
 	public void removeCoursePlace(CoursePlace coursePlace) {
-		this.coursePlaces.remove(coursePlace);
+		if (this.coursePlaces.remove(coursePlace)) {
+			coursePlace.assignCourse(null);
+		}
 	}
 }
