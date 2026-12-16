@@ -15,8 +15,8 @@ public record BaseResponseDto<T>(int code, String message, T data) {
 		return ResponseEntity.status(HttpStatus.OK).body(new BaseResponseDto<>(OK_CODE, OK_MESSAGE, data));
 	}
 
-	public static ResponseEntity<BaseResponseDto<Void>> created(String message) {
-		return ResponseEntity.status(HttpStatus.CREATED).body(new BaseResponseDto<>(CREATED_CODE, message, null));
+	public static ResponseEntity<BaseResponseDto<Long>> created(Long id, String message) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(new BaseResponseDto<>(CREATED_CODE, message, id));
 	}
 
 	public static ResponseEntity<BaseResponseDto<Void>> error(ErrorCode errorCode) {

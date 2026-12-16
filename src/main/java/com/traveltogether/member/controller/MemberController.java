@@ -30,9 +30,9 @@ public class MemberController {
 
 	@PostMapping("/sign-up")
 	@ResponseStatus(HttpStatus.CREATED)
-	public ResponseEntity<BaseResponseDto<Void>> signUp(@Valid @RequestBody CreateMemberRequestDto request) {
-		memberService.signUp(request);
-		return BaseResponseDto.created("회원가입이 완료되었습니다.");
+	public ResponseEntity<BaseResponseDto<Long>> signUp(@Valid @RequestBody CreateMemberRequestDto request) {
+		Long memberId = memberService.signUp(request);
+		return BaseResponseDto.created(memberId ,"회원가입이 완료되었습니다.");
 	}
 
 	@PostMapping("/login")
