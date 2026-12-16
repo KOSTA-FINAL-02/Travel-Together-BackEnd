@@ -30,11 +30,11 @@ public class MemberService {
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
 	@Transactional
-	public void createMember(CreateMemberRequest request) {
+	public void signUp(CreateMemberRequest request) {
 		String email = normalize(request.email());
 		// 소문자로 바꾸면 길어지는 글자가 있어, 입력 검증을 통과해도 컬럼 길이를 넘을 수 있다.
 		if (email.length() > MAX_EMAIL_LENGTH) {
-			throw new CustomException(ErrorCode.INVALID_REQUEST);
+			throw new CustomException(ErrorCode.INVALID_INPUT);
 		}
 		if (memberRepository.existsByEmail(email)) {
 			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
