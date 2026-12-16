@@ -45,5 +45,7 @@ public class TripMember {
 
     // @OneToMany 투표
 
+    // Date cascade.remove
+
 
 }

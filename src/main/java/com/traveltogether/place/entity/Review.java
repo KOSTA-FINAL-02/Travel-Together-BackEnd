@@ -38,8 +38,6 @@ public class Review extends BaseEntity {
 
     private String content;
 
-    // 후기 작성 일자
-    private LocalDateTime createdAt;
 
     @OneToMany(mappedBy ="review", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReviewChipSelection> reviewChipSelections = new ArrayList<>();
