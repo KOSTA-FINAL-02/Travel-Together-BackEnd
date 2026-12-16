@@ -57,7 +57,6 @@
 | style | 💄 | CSS, UI 관련 수정 (기능 변경 없이 스타일만 변경) | `💄 style: 버튼 색상 변경` |
 | refactor | ♻️ | 코드 리팩토링 (동작 변화 없음) | `♻️ refactor: 조건문 구조 개선` |
 | test | 🧪 | 테스트 코드 추가, 수정, 삭제 | `🧪 test: 추천 기능 단위 테스트 추가` |
-| assets | 🍱 | 이미지, 아이콘 등 에셋 파일 추가 | `🍱 assets: 캐릭터 이미지 추가` |
 | chore | 🐳 | 기타 설정 작업 (패키지 설정, 환경 설정 등) | `🐳 chore: tsconfig 경로 수정` |
 | logic | 👔 | 비즈니스 로직 수정 | `👔 logic: 정산 금액 계산 방식 변경` |
 | merge | 🔀 | 브랜치 병합 | `🔀 merge: develop 브랜치 병합` |
@@ -91,7 +90,7 @@
 | 클래스 | PascalCase, 레이어 접미사 | `TripController`, `TripService`, `TripRepository` |
 | 엔티티 | 접미사 없이 테이블명의 PascalCase | `TripMember` ↔ `trip_member` |
 | enum | 이름은 PascalCase, 상수는 UPPER_SNAKE | `MemberRole.HOST` |
-| DTO | `{동작}{대상}Request/Response` | `CreateTripRequest`, `GetTripResponse` |
+| DTO | `{동작}{대상}Request/Response{Dto}` | `CreateTripRequestDto`, `GetTripResponseDto` |
 | 메서드 | `get / create / update / delete + 대상` | `getTrips()`, `createTrip()` |
 | 레포지토리 | Spring Data 규칙 | `findByTripId`, `existsByMemberIdAndTripId` |
 | 변수·필드 | camelCase, 약어 피하기 | `tripId` (`tId` ✗) |
