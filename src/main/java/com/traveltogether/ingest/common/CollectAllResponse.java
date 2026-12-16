@@ -1,5 +1,7 @@
 package com.traveltogether.ingest.common;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Result of a full collect run for one target (content type / category code).
  *
@@ -11,14 +13,14 @@ package com.traveltogether.ingest.common;
  * @param saved      rows inserted or updated in this run
  * @param error      why the run stopped at this target, null otherwise
  */
-public record FullCollectResult(
-        String target,
-        Long totalCount,
-        Integer totalPages,
-        int nextPage,
-        String status,
-        int calls,
-        int saved,
-        String error
+public record CollectAllResponse(
+		String target,
+		@JsonProperty("total_count") Long totalCount,
+		@JsonProperty("total_pages") Integer totalPages,
+		@JsonProperty("next_page") int nextPage,
+		String status,
+		int calls,
+		int saved,
+		String error
 ) {
 }

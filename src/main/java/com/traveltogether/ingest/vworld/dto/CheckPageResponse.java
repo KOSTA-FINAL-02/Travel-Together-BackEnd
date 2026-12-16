@@ -1,5 +1,7 @@
 package com.traveltogether.ingest.vworld.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Result of requesting one page, to check whether later pages are served. Nothing is saved.
  *
@@ -8,12 +10,12 @@ package com.traveltogether.ingest.vworld.dto;
  * @param lastId   id of the last item
  * @param error    error message, null on success
  */
-public record PageCheckResult(
-        int page,
-        long totalCount,
-        int received,
-        String firstId,
-        String lastId,
-        String error
+public record CheckPageResponse(
+		int page,
+		@JsonProperty("total_count") long totalCount,
+		int received,
+		@JsonProperty("first_id") String firstId,
+		@JsonProperty("last_id") String lastId,
+		String error
 ) {
 }

@@ -9,20 +9,20 @@ package com.traveltogether.ingest.progress;
  * @param status     IN_PROGRESS, DONE or ERROR
  */
 public record CollectProgress(
-        String source,
-        String target,
-        int nextPage,
-        Long totalCount,
-        Integer totalPages,
-        String status,
-        String lastError
+		String source,
+		String target,
+		int nextPage,
+		Long totalCount,
+		Integer totalPages,
+		String status,
+		String lastError
 ) {
 
-    public static final String IN_PROGRESS = "IN_PROGRESS";
-    public static final String DONE = "DONE";
-    public static final String ERROR = "ERROR";
+	public static final String IN_PROGRESS = "IN_PROGRESS";
+	public static final String DONE = "DONE";
+	public static final String ERROR = "ERROR";
 
-    public boolean isDone() {
-        return DONE.equals(status);
-    }
+	public boolean isDone() {
+		return DONE.equals(status);
+	}
 }

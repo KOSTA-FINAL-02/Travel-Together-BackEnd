@@ -7,18 +7,18 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record VworldItem(
-        String id,
-        String title,
-        String category,
-        Address address,
-        Point point
+		String id,
+		String title,
+		String category,
+		Address address,
+		Point point
 ) {
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Address(String road, String parcel) {
-    }
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Address(String road, String parcel) {
+	}
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Point(String x, String y) {
-    }
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Point(String x, String y) {
+	}
 }
