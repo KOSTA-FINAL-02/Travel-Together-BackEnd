@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.traveltogether.member.dto.request.CreateMemberRequest;
-import com.traveltogether.member.dto.request.LoginMemberRequest;
-import com.traveltogether.member.dto.response.LoginMemberResponse;
+import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.service.MemberService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,15 +30,15 @@ public class MemberController {
 
 	@PostMapping("/sign-up")
 	@ResponseStatus(HttpStatus.CREATED)
-	public ResponseEntity<BaseResponseDto<Void>> signUp(@Valid @RequestBody CreateMemberRequest request) {
+	public ResponseEntity<BaseResponseDto<Void>> signUp(@Valid @RequestBody CreateMemberRequestDto request) {
 		memberService.signUp(request);
 		return BaseResponseDto.created("회원가입이 완료되었습니다.");
 	}
 
 	@PostMapping("/login")
-	public ResponseEntity<BaseResponseDto<LoginMemberResponse>> login(@Valid @RequestBody LoginMemberRequest request,
-		HttpServletRequest servletRequest) {
-		LoginMemberResponse response = memberService.login(request);
+	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> login(@Valid @RequestBody LoginMemberRequestDto request,
+																		 HttpServletRequest servletRequest) {
+		LoginMemberResponseDto response = memberService.login(request);
 		servletRequest.getSession();
 		// 세션 고정 공격을 막기 위해 로그인할 때 세션 id를 새로 발급한다.
 		servletRequest.changeSessionId();

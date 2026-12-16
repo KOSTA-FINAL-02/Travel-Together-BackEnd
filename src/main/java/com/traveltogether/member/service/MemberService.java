@@ -9,9 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
-import com.traveltogether.member.dto.request.CreateMemberRequest;
-import com.traveltogether.member.dto.request.LoginMemberRequest;
-import com.traveltogether.member.dto.response.LoginMemberResponse;
+import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
 
@@ -30,7 +30,7 @@ public class MemberService {
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
 	@Transactional
-	public void signUp(CreateMemberRequest request) {
+	public void signUp(CreateMemberRequestDto request) {
 		String email = normalize(request.email());
 		// 소문자로 바꾸면 길어지는 글자가 있어, 입력 검증을 통과해도 컬럼 길이를 넘을 수 있다.
 		if (email.length() > MAX_EMAIL_LENGTH) {
@@ -53,10 +53,10 @@ public class MemberService {
 	}
 
 	@Transactional(readOnly = true)
-	public LoginMemberResponse login(LoginMemberRequest request) {
+	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
 		return memberRepository.findByEmail(normalize(request.email()))
 			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
-			.map(LoginMemberResponse::from)
+			.map(LoginMemberResponseDto::from)
 			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
 	}
 
