@@ -108,6 +108,8 @@
 - `@ManyToOne`은 항상 `fetch = FetchType.LAZY`로 둔다.
 - enum 필드에는 항상 `@Enumerated(EnumType.STRING)`을 붙인다.
 - `created_at`, `updated_at`은 `BaseEntity`(`@MappedSuperclass`)로 공통화한다.
+  - 기준 데이터와 부모와 함께 생기는 테이블만 붙이지 않는다: `category`, `region`, `region_group`, `region_legal_dong`, `review_chip`, `review_chip_selection`, `vote_option`
+  - 그 밖의 테이블은 `created_at`만 필요해도 `BaseEntity`를 상속한다.
 
 ### 4.4 DTO
 
