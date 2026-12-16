@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 public class Member extends BaseEntity {
 
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "member_id")
 	private Long id;
 
 	@Column(name = "email", nullable = false, length = 254, unique = true)
@@ -31,6 +31,12 @@ public class Member extends BaseEntity {
 
 	@Column(name = "nickname", nullable = false, length = 20)
 	private String nickname;
+
+	@Column(name = "member_name", nullable = false, length = 20)
+	private String memberName;
+
+	@Column(name = "account_num", length = 30)
+	private String accountNum;
 
 	@Builder
 	private Member(String email, String password, String nickname) {
