@@ -21,10 +21,6 @@ description: PR이 머지된 뒤 로컬 develop만 원격과 같게 맞추고, �
    - 그 밖의 브랜치면 `git fetch origin develop:develop`
    - fast-forward가 안 돼서 실패하면 로컬 `develop`에 따로 커밋이 있다는 뜻이다. `git log --oneline origin/develop..develop`으로 그 커밋을 보여 주고 멈춘다.
 3. 지워도 되는 로컬 브랜치를 보여 준다.
-   - `git branch --merged develop`에서 `main`, `develop`, `docs/guide`, 지금 브랜치를 뺀 목록을 보여 준다.
+   - `git branch --merged develop`에 있으면서 `git branch -vv`에서 원격이 `gone`인 브랜치만 보여 준다. `main`, `develop`, `docs/guide`, 지금 브랜치는 뺀다.
    - 사용자가 지우라고 한 브랜치만 `git branch -d 브랜치명`으로 지운다. 답이 없거나 애매하면 지우지 않는다.
-   - `git branch -vv`에서 원격이 `gone`인데 `develop`에 머지되지 않은 브랜치는 따로 알리기만 한다.
-4. 원격에 남은 브랜치를 알린다.
-   - `git branch -r --merged origin/develop`에서 `origin/HEAD`, `origin/main`, `origin/develop`, `origin/docs/guide`를 뺀 목록을 보여 준다.
-   - 지우지 않는다. GitHub PR 화면의 「Delete branch」로 지우라고 안내한다.
-5. 결과를 짧게 알린다: `develop`이 어느 커밋에서 어느 커밋으로 바뀌었는지, 지운 브랜치, 남은 브랜치.
+4. 결과를 짧게 알린다: `develop`이 어느 커밋에서 어느 커밋으로 바뀌었는지, 지운 브랜치.

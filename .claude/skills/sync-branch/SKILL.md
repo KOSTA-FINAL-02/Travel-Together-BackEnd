@@ -15,7 +15,7 @@ description: 다른 사람 PR이 머지돼서 develop을 최신으로 맞추고,
 
 ## 순서
 
-1. `.claude/skills/sync-develop/SKILL.md`의 순서 1~5를 그대로 한다. 거기서 멈추면 여기서도 멈춘다.
+1. `.claude/skills/sync-develop/SKILL.md`의 순서 1~4를 그대로 한다. 거기서 멈추면 여기서도 멈춘다.
 2. 지금 브랜치를 `git branch --show-current`로 확인한다. `develop`이나 `main`이면 merge하지 않고 끝낸다.
 3. 지금 브랜치에 `develop`을 merge한다: `git merge develop -m "🔀 merge: develop 브랜치 병합"`
    - 이미 최신이면 그렇다고 알리고 끝낸다.
