@@ -17,7 +17,7 @@
 | `vote` | Vote, VoteOption, VoteChoice | 4번 | 진입점이 채팅·장소 상세 두 곳이라 따로 둔다 |
 | `notification` | Notification | 4번 | 2차 기능 |
 | `ingest` | 장소 원본 데이터 | 4번 | 외부 API 수집·변환 전용. 서비스 코드는 ingest를 import하지 않는다 |
-| `global` | 없음 | 공통 | 설정(`config`), 예외 처리(`exception`) |
+| `global` | BaseEntity | 공통 | 설정(`config`), 예외 처리(`exception`), 공통 엔티티(`entity`), 공통 응답(`response`) |
 
 - 도메인 패키지 안은 모두 `controller / service / repository / entity / dto`로 통일한다. `dto` 안은 `request / response`로 나눈다.
 - 하위 도메인을 중첩하지 않는다. 작은 개념은 부모 도메인 패키지 안에 엔티티로 함께 둔다.
@@ -37,9 +37,10 @@
 
 ### 3.2 브랜치 이름
 
-- 형식: `할일/목적어` (목적어는 kebab-case)
-- 할일은 커밋 type과 같은 단어를 쓴다. 단, 새 기능은 `feature/`로 쓴다.
-- 예: `feature/main-page`, `refactor/main-page`, `bug/expense-split`
+- 형식: `type/기능` (기능은 영어 kebab-case). 이슈 번호는 붙이지 않는다.
+- type은 커밋 type과 같은 단어를 쓴다. 예: `feat`, `bug`, `refactor`, `chore`
+- 브랜치 하나에 기능 하나를 담는다. 그 기능의 CRUD는 한 브랜치에서 모두 만든다.
+- 예: `feat/place-bookmark`(장소 북마크 기능), `bug/expense-split`, `chore/global-common`
 
 ### 3.3 커밋 메시지
 
@@ -124,7 +125,9 @@
 
 - 모든 응답은 `BaseResponseDto { code, message, data }`로 감싼다. 성공은 `ok(data)`, `created(message)`, 실패는 `error(errorCode)`로 만든다.
 - `ErrorCode` enum 하나에 `(코드, HttpStatus, 메시지)`를 둔다. 코드는 HTTP 상태 + 2자리 순번이다. 예: `40400`, `40401`
-- 커스텀 예외 하나와 `@RestControllerAdvice` `GlobalExceptionHandler`를 `global/exception`에 둔다.
+- 커스텀 예외 `CustomException` 하나와 `@RestControllerAdvice` `GlobalExceptionHandler`를 `global/exception`에 둔다.
+- 성공 응답의 code는 `20000`(ok), `20100`(created)이다. 도메인별 ErrorCode는 각 담당자가 추가한다.
+- `ok`, `created`, `error`는 `ResponseEntity<BaseResponseDto<T>>`를 반환하고 HTTP 상태(200, 201, ErrorCode의 HttpStatus)도 메서드가 정한다. 컨트롤러는 `return BaseResponseDto.ok(data);`처럼 그대로 반환한다.
 
 ### 4.7 서비스·트랜잭션
 
