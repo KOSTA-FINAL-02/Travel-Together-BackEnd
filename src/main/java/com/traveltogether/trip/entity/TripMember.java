@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -53,5 +54,21 @@ public class TripMember extends BaseEntity {
     @OneToMany(mappedBy = "tripMember", cascade = CascadeType.REMOVE)
     private List<AvailableDate> availableDates = new ArrayList<>();
 
+    @Builder
+    private TripMember( Trip trip, Member member, TripRole role){
+        this.trip = trip;
+        this.member = member;
+        this.role = role;
+    }
+
+    // 방장
+    public static TripMember createHost(Trip trip, Member member) {
+        return new TripMember(trip, member, TripRole.HOST);
+    }
+
+    // 멤버
+    public static TripMember createGuest(Trip trip, Member member) {
+        return new TripMember(trip, member, TripRole.GUEST);
+    }
 
 }
