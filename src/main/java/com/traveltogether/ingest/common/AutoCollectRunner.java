@@ -24,12 +24,12 @@ import lombok.extern.slf4j.Slf4j;
  * the page where they stopped. When every code is DONE, no API is called.
  * Runs in a background thread after startup, so the server serves requests meanwhile.
  * If a manual collect of the same source is already running, that source is skipped.
- * Turn off with ingest.auto-collect.enabled=false.
+ * Off by default. Turn on with INGEST_AUTO_COLLECT_ENABLED=true in .env (ingest.auto-collect.enabled).
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class AutoCollectRunner {
 
 	private final TourApiCollectService tourApiCollectService;
