@@ -20,10 +20,10 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"trip_member_id", "date"}))
-public class Date extends BaseEntity {
+public class AvailableDate extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "date_id")
+    @Column(name = "available_date_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
