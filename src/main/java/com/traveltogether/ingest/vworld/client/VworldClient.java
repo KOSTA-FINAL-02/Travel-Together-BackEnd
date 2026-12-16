@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
@@ -38,7 +39,10 @@ public class VworldClient {
         this.responseReader = jsonMapper.readerFor(VworldResponse.class)
                 .with(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY,
                         DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)
-                .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                // VWorld sometimes sends raw control chars (CR) and invalid escapes (e.g. \다) inside strings
+                .with(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+                .with(JsonReadFeature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER);
     }
 
     /** One page of places in a category code. */

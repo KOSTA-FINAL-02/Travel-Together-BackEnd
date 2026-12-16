@@ -24,7 +24,7 @@ import java.util.List;
 public class TourApiCollectService {
 
     private static final Logger log = LoggerFactory.getLogger(TourApiCollectService.class);
-    private static final String SOURCE = "TOUR_API";
+    public static final String SOURCE = "TOUR_API";
 
     private final TourApiProperties properties;
     private final TourApiClient client;

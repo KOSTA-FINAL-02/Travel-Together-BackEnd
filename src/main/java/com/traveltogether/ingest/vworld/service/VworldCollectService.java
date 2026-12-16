@@ -8,10 +8,14 @@ import com.traveltogether.ingest.vworld.dto.VworldItem;
 import com.traveltogether.ingest.vworld.dto.VworldPage;
 import com.traveltogether.ingest.vworld.repository.VworldPlaceRepository;
 import com.traveltogether.ingest.common.CollectResult;
+import com.traveltogether.ingest.common.FullCollectResult;
+import com.traveltogether.ingest.progress.CollectProgress;
+import com.traveltogether.ingest.progress.CollectProgressRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -24,12 +28,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Test collect: page 1 of each configured category code with the max size, saved to vworld_place.
+ * Collects VWorld places into vworld_place.
+ * collectTest: page 1 of each configured category code.
+ * collectAll: every page of every code marked 저장 in the classification CSV, resuming from collect_progress.
  */
 @Service
 public class VworldCollectService {
 
     private static final Logger log = LoggerFactory.getLogger(VworldCollectService.class);
+    public static final String SOURCE = "VWORLD";
     /** Copy of data/브이월드/장소분류코드_분류결과.csv */
     private static final String CATEGORY_CSV = "vworld/장소분류코드_분류결과.csv";
     private static final String SAVE_STATUS = "저장";
@@ -37,11 +44,81 @@ public class VworldCollectService {
     private final VworldProperties properties;
     private final VworldClient client;
     private final VworldPlaceRepository repository;
+    private final CollectProgressRepository progressRepository;
+    private final TransactionTemplate transactionTemplate;
 
-    public VworldCollectService(VworldProperties properties, VworldClient client, VworldPlaceRepository repository) {
+    public VworldCollectService(VworldProperties properties, VworldClient client, VworldPlaceRepository repository,
+                                CollectProgressRepository progressRepository, TransactionTemplate transactionTemplate) {
         this.properties = properties;
         this.client = client;
         this.repository = repository;
+        this.progressRepository = progressRepository;
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    /**
+     * Every page of every code marked 저장. Resumes from collect_progress and skips DONE codes.
+     * An error marks only that code as ERROR and moves on to the next code; the next run resumes it
+     * from the failed page. The whole run stops when max-calls-per-run is reached.
+     *
+     * @param restart true to start every code again from page 1
+     */
+    public List<FullCollectResult> collectAll(boolean restart) {
+        int size = properties.size();
+        int maxCalls = properties.maxCallsPerRun();
+        int calls = 0;
+        boolean stopped = false;
+        List<FullCollectResult> results = new ArrayList<>();
+
+        for (String[] row : readSaveRows()) {
+            String code = row[0];
+            CollectProgress progress = progressRepository.findOrCreate(SOURCE, code);
+            if (restart) {
+                progressRepository.reset(SOURCE, code);
+                progress = progressRepository.findOrCreate(SOURCE, code);
+            }
+            int codeCalls = 0;
+            int codeSaved = 0;
+            String error = null;
+
+            while (!stopped && !progress.isDone()) {
+                if (calls >= maxCalls) {
+                    stopped = true;
+                    error = "Stopped: reached max-calls-per-run (" + maxCalls + ")";
+                    break;
+                }
+                int pageNo = progress.nextPage();
+                VworldPage page;
+                calls++;
+                codeCalls++;
+                try {
+                    page = client.searchPlaces(code, pageNo, size);
+                } catch (RuntimeException e) {
+                    log.warn("VWorld full collect failed: category={} page={}", code, pageNo, e);
+                    progressRepository.markError(SOURCE, code, e.getMessage());
+                    progress = progressRepository.findOrCreate(SOURCE, code);
+                    error = e.getMessage();
+                    break;
+                }
+
+                int totalPages = (int) ((page.totalCount() + size - 1) / size);
+                int nextPage = pageNo + 1;
+                String status = nextPage > totalPages ? CollectProgress.DONE : CollectProgress.IN_PROGRESS;
+                // Save the places and the progress together, so they never disagree.
+                Integer saved = transactionTemplate.execute(tx -> {
+                    int n = repository.upsertAll(page.items(), code);
+                    progressRepository.savePage(SOURCE, code, nextPage, page.totalCount(), totalPages, status);
+                    return n;
+                });
+                codeSaved += saved == null ? 0 : saved;
+                progress = progressRepository.findOrCreate(SOURCE, code);
+            }
+
+            results.add(new FullCollectResult(code, progress.totalCount(), progress.totalPages(),
+                    progress.nextPage(), progress.status(), codeCalls, codeSaved, error));
+        }
+        log.info("VWorld full collect finished: calls={} stopped={}", calls, stopped);
+        return results;
     }
 
     public List<CollectResult> collectTest() {

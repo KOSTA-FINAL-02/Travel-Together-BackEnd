@@ -43,6 +43,15 @@ public class CollectController {
         return tourApiCollectService.collectTest();
     }
 
+    /**
+     * Every page of every category code marked 저장 in the classification CSV, resuming where the last run stopped.
+     * Waits until the run finishes. restart=true starts again from page 1.
+     */
+    @PostMapping("/vworld")
+    public List<FullCollectResult> collectVworld(@RequestParam(defaultValue = "false") boolean restart) {
+        return vworldCollectService.collectAll(restart);
+    }
+
     /** One call per category code (7 calls). */
     @PostMapping("/vworld/test")
     public List<CollectResult> collectVworldTest() {

@@ -12,6 +12,7 @@ public record VworldProperties(
         String baseUrl,
         String apiKey,
         int size,
+        int maxCallsPerRun,
         List<String> categoryCodes
 ) {
 }
