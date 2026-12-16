@@ -1,5 +1,6 @@
 package com.traveltogether.place.entity;
 
+import com.traveltogether.global.entity.BaseEntity;
 import com.traveltogether.place.enums.PlaceSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +23,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"source", "source_id"}))
-public class Place {
+public class Place extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "place_id")

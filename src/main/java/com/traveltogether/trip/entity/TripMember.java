@@ -1,5 +1,6 @@
 package com.traveltogether.trip.entity;
 
+import com.traveltogether.global.entity.BaseEntity;
 import com.traveltogether.trip.enums.TripRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +23,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 //@Table(name = "trip_member", uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "trip_id"})) // 같은 여행에 같은 멤버가 두번 들어가지 않기 위해
-public class TripMember {
+public class TripMember extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "trip_member_id")
