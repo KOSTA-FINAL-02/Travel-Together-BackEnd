@@ -22,11 +22,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 하루 일정에 담긴 장소 하나. 같은 일차에 같은 장소는 한 번만 담는다.
+ * 하루 일정에 담긴 장소 하나. 같은 일차에 같은 장소를 여러 번 담을 수 있으므로 장소 하나는 course_place_id로 가리킨다.
  */
 @Entity
-// TODO: Place 엔티티가 develop에 병합되면 주석 해제하고 아래 @Table로 교체
-// @Table(name = "course_place", uniqueConstraints = @UniqueConstraint(columnNames = {"course_id", "place_id"}))
 @Table(name = "course_place")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
