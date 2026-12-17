@@ -4,6 +4,7 @@ import java.time.LocalDate;
 
 import com.traveltogether.global.entity.BaseEntity;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.trip.entity.Trip;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,10 +31,11 @@ public class Expense extends BaseEntity {
 	@Column(name = "expense_id")
 	private Long id;
 
-	// ponytail: Trip, CoursePlace 엔티티가 develop에 병합되면 @ManyToOne(LAZY)으로 바꾼다
-	@Column(name = "trip_id", nullable = false)
-	private Long tripId;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "trip_id", nullable = false)
+	private Trip trip;
 
+	// ponytail: CoursePlace 엔티티가 develop에 병합되면 @ManyToOne(LAZY)으로 바꾼다
 	@Column(name = "course_place_id")
 	private Long coursePlaceId;
 
@@ -53,9 +55,9 @@ public class Expense extends BaseEntity {
 	private LocalDate date;
 
 	@Builder
-	private Expense(Long tripId, Long coursePlaceId, Member member, String title, Integer amount,
+	private Expense(Trip trip, Long coursePlaceId, Member member, String title, Integer amount,
 		LocalDate date) {
-		this.tripId = tripId;
+		this.trip = trip;
 		this.coursePlaceId = coursePlaceId;
 		this.member = member;
 		this.title = title;
