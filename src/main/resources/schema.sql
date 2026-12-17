@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS trip (
     created_at      TIMESTAMP    NOT NULL DEFAULT now(),
     updated_at      TIMESTAMP    NOT NULL DEFAULT now()
 );
+-- existing databases: region became optional
+ALTER TABLE trip ALTER COLUMN region_id DROP NOT NULL;
 
 -- role: HOST / GUEST, left_at: not null = left the trip, responded_at: answered available dates
 CREATE TABLE IF NOT EXISTS trip_member (
