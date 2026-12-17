@@ -77,6 +77,15 @@ class SecurityConfigTest {
 			.andExpect(jsonPath("$.data").value(3));
 	}
 
+	/** Bearer 스킴은 대소문자를 구분하지 않는다 */
+	@Test
+	void requestWithLowerCaseSchemeTest() throws Exception {
+		when(tripService.createTrip(any(), eq(7L))).thenReturn(3L);
+
+		createTrip("bearer " + jwtProvider.createAccessToken(7L))
+			.andExpect(status().isCreated());
+	}
+
 	/** Authorization 헤더를 선택해 여행 생성 요청을 보낸다 */
 	private ResultActions createTrip(String authorization) throws Exception {
 		var request = post("/api/v1/trips")

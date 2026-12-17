@@ -30,7 +30,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
 		FilterChain filterChain) throws ServletException, IOException {
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-		if (header != null && header.startsWith(BEARER_PREFIX)) {
+		// 인증 스킴 이름은 대소문자를 구분하지 않는다(RFC 7235). 토큰 부분은 그대로 쓴다.
+		if (header != null && header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
 			try {
 				Long memberId = jwtProvider.getMemberId(header.substring(BEARER_PREFIX.length()));
 				SecurityContext context = SecurityContextHolder.createEmptyContext();
