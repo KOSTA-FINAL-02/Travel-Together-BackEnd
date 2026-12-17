@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.member.entity.Member;
-import com.traveltogether.member.service.JwtProvider;
+import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;

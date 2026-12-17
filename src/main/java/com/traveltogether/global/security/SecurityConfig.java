@@ -15,7 +15,6 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
-import com.traveltogether.member.service.JwtProvider;
 
 /** 인가 설정: 회원가입·로그인을 뺀 모든 API는 JWT가 필요하다 */
 @Configuration

@@ -2,6 +2,7 @@ package com.traveltogether.trip.controller;
 
 
 import com.traveltogether.global.response.BaseResponseDto;
+import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
@@ -23,8 +24,8 @@ public class TripController {
      * 여행 생성
      */
     @PostMapping
-    public ResponseEntity<BaseResponseDto<Long>> createTrip(@Valid @RequestBody CreateTripRequestDto request, @AuthenticationPrincipal Long memberId){
-        Long tripId = tripService.createTrip(request, memberId);
+    public ResponseEntity<BaseResponseDto<Long>> createTrip(@Valid @RequestBody CreateTripRequestDto request, @AuthenticationPrincipal CustomMemberDetails member){
+        Long tripId = tripService.createTrip(request, member.memberId());
         return BaseResponseDto.created(tripId, "여행이 생성되었습니다.");
     }
 

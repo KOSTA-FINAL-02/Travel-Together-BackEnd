@@ -1,4 +1,4 @@
-package com.traveltogether.member.service;
+package com.traveltogether.global.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;

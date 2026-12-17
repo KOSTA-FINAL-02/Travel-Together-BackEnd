@@ -14,7 +14,7 @@ import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
-import com.traveltogether.member.service.JwtProvider;
+import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.service.MemberService;
 
 import lombok.RequiredArgsConstructor;

@@ -20,7 +20,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import com.traveltogether.member.service.JwtProvider;
 import com.traveltogether.trip.controller.TripController;
 import com.traveltogether.trip.service.TripService;
 
