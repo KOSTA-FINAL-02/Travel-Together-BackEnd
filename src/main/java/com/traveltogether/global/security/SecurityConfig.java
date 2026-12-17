@@ -1,0 +1,48 @@
+package com.traveltogether.global.security;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.service.MemberService;
+
+/** 인가 설정: 회원가입·로그인을 뺀 모든 API는 JWT가 필요하다 */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+	@Bean
+	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
+		MemberService memberService,
+		@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+		return http
+			// 쿠키 인증을 쓰지 않으므로 CSRF 토큰이 필요 없다.
+			.csrf(AbstractHttpConfigurer::disable)
+			.cors(Customizer.withDefaults())
+			.formLogin(AbstractHttpConfigurer::disable)
+			.httpBasic(AbstractHttpConfigurer::disable)
+			.logout(AbstractHttpConfigurer::disable)
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login","/api/v1/admin/**").permitAll()
+				.requestMatchers("/error").permitAll()
+				.anyRequest().authenticated())
+			// 401도 GlobalExceptionHandler를 거쳐 BaseResponseDto 형식으로 내려준다.
+			.exceptionHandling(handling -> handling.authenticationEntryPoint((request, response, exception) ->
+				exceptionResolver.resolveException(request, response, null,
+					new CustomException(ErrorCode.UNAUTHORIZED))))
+			.addFilterBefore(new JwtAuthenticationFilter(jwtProvider, memberService), UsernamePasswordAuthenticationFilter.class)
+			.build();
+	}
+}

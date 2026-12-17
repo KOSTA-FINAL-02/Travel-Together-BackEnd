@@ -13,8 +13,8 @@ import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.java.Log;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +34,7 @@ public class TripController {
      * 여행 생성
      */
     @PostMapping
-    public ResponseEntity<BaseResponseDto<Long>> createTrip(@Valid @RequestBody CreateTripRequestDto request, @SessionAttribute(name = MemberController.LOGIN_MEMBER_ID, required = false) Long memberId){
+    public ResponseEntity<BaseResponseDto<Long>> createTrip(@Valid @RequestBody CreateTripRequestDto request, @AuthenticationPrincipal Long memberId){
         // 로그인 여부
         if(memberId==null){
             throw new CustomException(ErrorCode.UNAUTHORIZED);
@@ -48,7 +48,7 @@ public class TripController {
      * 내 여행 조회
      */
     @GetMapping
-    public ResponseEntity<BaseResponseDto<List<GetTripsResponseDto>>> getMyTrips(@SessionAttribute(name = MemberController.LOGIN_MEMBER_ID, required = false) Long memberId){
+    public ResponseEntity<BaseResponseDto<List<GetTripsResponseDto>>> getMyTrips(@AuthenticationPrincipal Long memberId){
         // 로그인 여부
         if(memberId==null){
             throw new CustomException(ErrorCode.UNAUTHORIZED);
@@ -61,8 +61,8 @@ public class TripController {
      * 여행 정보 수정
      */
     @PatchMapping("/{tripId}")
-    public ResponseEntity<BaseResponseDto<GetTripResponseDto>> updateTrip(@SessionAttribute(name = MemberController.LOGIN_MEMBER_ID, required = false) Long memberId, @PathVariable Long tripId, @Valid @RequestBody
-        UpdateTripRequestDto requestDto){
+    public ResponseEntity<BaseResponseDto<GetTripResponseDto>> updateTrip(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId, @Valid @RequestBody
+    UpdateTripRequestDto requestDto){
         // 로그인 여부
         if(memberId==null){
             throw new CustomException(ErrorCode.UNAUTHORIZED);
