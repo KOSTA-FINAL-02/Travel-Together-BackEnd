@@ -1,8 +1,6 @@
 package com.traveltogether.trip.entity;
 
 import com.traveltogether.global.entity.BaseEntity;
-import com.traveltogether.global.exception.CustomException;
-import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.entity.Bookmark;
 import com.traveltogether.place.entity.Region;
 import jakarta.persistence.CascadeType;
@@ -16,18 +14,17 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import tools.jackson.core.ObjectReadContext.Base;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Getter
+@DynamicUpdate
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Trip extends BaseEntity {
     @Id
@@ -70,6 +67,13 @@ public class Trip extends BaseEntity {
      */
     public void updateTripName(String tripName){
         this.tripName = tripName;
+    }
+
+    /**
+     * 지역 등록/수정
+     */
+    public void updateTripRegion(Region region){
+        this.region = region;
     }
 
     @Builder

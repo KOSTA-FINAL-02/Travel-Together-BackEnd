@@ -8,7 +8,8 @@ public record UpdateTripRequestDto(@Size(max = 20)
                                    @JsonProperty("trip_name") String tripName,
                                    @JsonProperty("start_date")
                                    LocalDate startDate,
-                                   @JsonProperty("end_date") LocalDate endDate) {
+                                   @JsonProperty("end_date") LocalDate endDate,
+                                   @JsonProperty("region_id") Long regionId) {
 
 
 }

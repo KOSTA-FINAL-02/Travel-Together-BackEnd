@@ -53,8 +53,6 @@ public class TripServiceImpl implements TripService {
         // 지역 확인
 //        Region region = regionService.getRegion(request.regionId());
 
-        // 여행명 중복
-
         // 초대 코드 생성
         String invitationCode = createInvitationCode();
 
@@ -116,7 +114,7 @@ public class TripServiceImpl implements TripService {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
 
-        // 여행명 입력값 검증
+        // 여행명 수정
         String tripName = requestDto.tripName();
         if(tripName != null){
             if(tripName.isBlank()){
@@ -125,7 +123,7 @@ public class TripServiceImpl implements TripService {
             trip.updateTripName(tripName);
         }
 
-        // 날짜 입력값 검증
+        // 날짜수정
         if(requestDto.startDate() != null || requestDto.endDate() != null){
             LocalDate startDate = requestDto.startDate() != null ? requestDto.startDate() : trip.getStartDate();
             LocalDate endDate = requestDto.endDate() != null ? requestDto.endDate() : trip.getEndDate();
@@ -139,6 +137,12 @@ public class TripServiceImpl implements TripService {
             }
 
             trip.updateDate(startDate, endDate);
+        }
+
+        // 지역 수정
+        if(requestDto.regionId() != null){
+            Region region = regionService.getRegion(requestDto.regionId());
+            trip.updateTripRegion(region);
         }
 
         return GetTripResponseDto.from(trip);

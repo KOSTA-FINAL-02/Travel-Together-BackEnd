@@ -26,7 +26,7 @@ public record GetTripsResponseDto(@JsonProperty("trip_id") Long tripId,
             ? TripStatus.COMPLETED : TripStatus.UPCOMING;
 
         return new GetTripsResponseDto(trip.getId(), trip.getTripName(), trip.getDuration(), trip.getStartDate(), trip.getEndDate(),
-                                       trip.getRegion().getId(), trip.getRegion().getRegionName(), status, members.stream().map(member -> new TripMemberSummary(member.getMember().getNickname())).toList());
+                                       trip.getRegion() != null ? trip.getRegion().getId() : null, trip.getRegion() != null ? trip.getRegion().getRegionName() : null, status, members.stream().map(member -> new TripMemberSummary(member.getMember().getNickname())).toList());
     }
 
 }
