@@ -31,7 +31,6 @@ public class AvailableDate extends BaseEntity {
     @JoinColumn(name = "trip_member_id", nullable = false)
     private TripMember tripMember;
 
+    @Column(nullable = false)
     private LocalDate date;
-
-
 }
