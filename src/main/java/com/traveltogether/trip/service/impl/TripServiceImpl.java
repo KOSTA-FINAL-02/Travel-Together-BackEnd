@@ -47,7 +47,6 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional
     public Long createTrip(CreateTripRequestDto request, Long memberId) {
-        // 회원 유효성 확인
         Member member = memberService.getMember(memberId);
 
         // 지역 확인
@@ -74,8 +73,6 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional(readOnly = true)
     public List<GetTripsResponseDto> getMyTrips(Long memberId) {
-        // 회원 유효성 확인
-        memberService.getMember(memberId);
 
         // 내가 속한 여행 조회
         List<Trip> trips =tripRepository.findMyTrips(memberId);
@@ -100,8 +97,6 @@ public class TripServiceImpl implements TripService {
     @Transactional
     public GetTripResponseDto updateTrip(Long memberId, Long tripId,
         UpdateTripRequestDto requestDto) {
-        // 회원 유효성 확인
-        memberService.getMember(memberId);
 
         // 여행 존재 확인
         Trip trip = findTrip(tripId);
