@@ -60,6 +60,7 @@ public class Place extends BaseEntity {
     @Column(length = 20, nullable = false)
     private PlaceSource source;
 
+    // 각 API에서 제공하는 id값
     @Column(length = 100)
     private String sourceId;
 
