@@ -17,9 +17,15 @@ public enum ErrorCode {
 	// 404 Not Found
 	NOT_FOUND(40400, HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
 
+	// 405 Method Not Allowed
+	METHOD_NOT_ALLOWED(40500, HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+
 	// 409 Conflict
 	COLLECT_ALREADY_RUNNING(40900, HttpStatus.CONFLICT, "같은 출처의 수집이 이미 실행 중입니다."),
 	DUPLICATE_EMAIL(40901, HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
+
+	// 415 Unsupported Media Type
+	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),
 
 	// 500 Internal Server Error
 	INTERNAL_SERVER_ERROR(50000, HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
