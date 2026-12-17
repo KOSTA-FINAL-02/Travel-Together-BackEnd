@@ -15,6 +15,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
+/** JWT 액세스 토큰 발급과 검증 */
 @Component
 public class JwtProvider {
 
@@ -28,6 +29,7 @@ public class JwtProvider {
 		this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
 	}
 
+	/** 회원 id를 담은 액세스 토큰을 발급한다 */
 	public String createAccessToken(Long memberId) {
 		Date now = new Date();
 		return Jwts.builder()
@@ -38,6 +40,7 @@ public class JwtProvider {
 			.compact();
 	}
 
+	/** 토큰을 검증하고 회원 id를 꺼낸다. 유효하지 않으면 UNAUTHORIZED */
 	public Long getMemberId(String token) {
 		try {
 			String subject = Jwts.parser()

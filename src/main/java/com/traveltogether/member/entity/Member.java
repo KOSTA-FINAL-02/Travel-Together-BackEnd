@@ -13,6 +13,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** 회원. 앱 가입 정보와 정산에 쓰는 이름·계좌번호 */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity

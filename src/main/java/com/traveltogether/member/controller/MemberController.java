@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/** 회원 API: 회원가입, 로그인 */
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -28,6 +29,7 @@ public class MemberController {
 
 	private final MemberService memberService;
 
+	/** 회원가입 후 생성된 회원 id를 반환한다 */
 	@PostMapping("/sign-up")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ResponseEntity<BaseResponseDto<Long>> signUp(@Valid @RequestBody CreateMemberRequestDto request) {
@@ -35,6 +37,7 @@ public class MemberController {
 		return BaseResponseDto.created(memberId ,"회원가입이 완료되었습니다.");
 	}
 
+	/** 로그인 후 세션에 회원 id를 저장하고 액세스 토큰을 반환한다 */
 	@PostMapping("/login")
 	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> login(@Valid @RequestBody LoginMemberRequestDto request,
 																		 HttpServletRequest servletRequest) {
