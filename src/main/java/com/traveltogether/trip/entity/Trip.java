@@ -58,24 +58,18 @@ public class Trip extends BaseEntity {
     private List<TripMember> tripMembers = new ArrayList<>();
 
     /**
-     * 수정 입력값 검증
+     * 날짜 수정
      */
-    public void update(String tripName, LocalDate startDate, LocalDate endDate) {
-        LocalDate newStartDate = startDate != null ? startDate : this.startDate;
-        LocalDate newEndDate = endDate != null ? endDate : this.endDate;
+    public void updateDate(LocalDate startDate, LocalDate endDate) {
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
 
-        if (newStartDate != null && newEndDate != null) {
-            if (newEndDate.isBefore(newStartDate)) {
-                throw new CustomException(ErrorCode.INVALID_INPUT);
-            }
-            this.duration = (int) ChronoUnit.DAYS.between(newStartDate, newEndDate) + 1;
-        }
-
-        if (tripName != null) {
-            this.tripName = tripName;
-        }
-        this.startDate = newStartDate;
-        this.endDate = newEndDate;
+    /**
+     * 여행명 수정
+     */
+    public void updateTripName(String tripName){
+        this.tripName = tripName;
     }
 
     @Builder

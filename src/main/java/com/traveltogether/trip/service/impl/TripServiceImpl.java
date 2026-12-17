@@ -18,6 +18,7 @@ import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripService;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -113,8 +114,30 @@ public class TripServiceImpl implements TripService {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
 
-        // 수정
-        trip.update(requestDto.tripName(), requestDto.startDate(), requestDto.endDate());
+        // 여행명 입력값 검증
+        String tripName = requestDto.tripName();
+        if(tripName != null){
+            if(tripName.isBlank()){
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+            trip.updateTripName(tripName);
+        }
+
+        // 날짜 입력값 검증
+        if(requestDto.startDate() != null || requestDto.endDate() != null){
+            LocalDate startDate = requestDto.startDate() != null ? requestDto.startDate() : trip.getStartDate();
+            LocalDate endDate = requestDto.endDate() != null ? requestDto.endDate() : trip.getEndDate();
+
+            if(startDate == null || endDate == null){
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+
+            if(ChronoUnit.DAYS.between(startDate, endDate) + 1 != trip.getDuration()){
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+
+            trip.updateDate(startDate, endDate);
+        }
 
         return GetTripResponseDto.from(trip);
     }
