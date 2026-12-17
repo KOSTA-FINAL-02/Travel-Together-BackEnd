@@ -33,6 +33,7 @@ public class MemberServiceImpl implements MemberService {
 
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
+	/** 이메일 중복을 확인하고 비밀번호를 암호화해 저장한 뒤 회원 id를 반환한다 */
 	@Override
 	@Transactional
 	public Long signUp(CreateMemberRequestDto request) {
@@ -58,6 +59,7 @@ public class MemberServiceImpl implements MemberService {
 		return member.getId();
 	}
 
+	/** 이메일과 비밀번호가 맞으면 액세스 토큰을 발급한다. 어느 쪽이 틀렸는지는 알려 주지 않는다 */
 	@Override
 	@Transactional(readOnly = true)
 	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
@@ -72,6 +74,7 @@ public class MemberServiceImpl implements MemberService {
 		return email.toLowerCase(Locale.ROOT);
 	}
 
+	/** id로 회원을 조회한다. 없으면 MEMBER_NOT_FOUND */
 	@Override
 	@Transactional(readOnly = true)
 	public Member getMember(Long id){

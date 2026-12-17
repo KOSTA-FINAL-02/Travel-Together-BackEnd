@@ -6,7 +6,7 @@ import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 
-// JWT 필터를 붙이기 전까지 모든 API가 막히지 않도록 Security 기본 설정을 끈다.
+// Boot 기본 Security 설정(임시 계정, 폼 로그인)은 끄고 global/security/SecurityConfig를 쓴다.
 @SpringBootApplication(exclude = {
 	SecurityAutoConfiguration.class,
 	UserDetailsServiceAutoConfiguration.class,

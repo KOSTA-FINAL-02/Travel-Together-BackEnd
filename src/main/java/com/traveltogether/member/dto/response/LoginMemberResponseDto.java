@@ -10,6 +10,7 @@ public record LoginMemberResponseDto(
 	@JsonProperty("access_token") String accessToken
 ) {
 
+	/** 회원 엔티티와 발급한 토큰으로 응답을 만든다. 비밀번호 같은 값은 담지 않는다 */
 	public static LoginMemberResponseDto of(Member member, String accessToken) {
 		return new LoginMemberResponseDto(member.getId(), member.getNickname(), accessToken);
 	}

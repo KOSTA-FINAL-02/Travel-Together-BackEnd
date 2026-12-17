@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.Collections;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -34,14 +32,14 @@ import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
-import jakarta.servlet.http.HttpSession;
-
+/** 회원 API 테스트. DB 대신 mock 레포지토리를 쓴다 */
 class MemberControllerTest {
 
 	private final MemberRepository memberRepository = mock(MemberRepository.class);
 	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 	private MockMvc mockMvc;
 
+	/** 실제 서비스와 예외 처리기를 연결한 MockMvc를 만든다 */
 	@BeforeEach
 	void setUp() {
 		MemberService memberService = new MemberServiceImpl(memberRepository, passwordEncoder,
@@ -51,6 +49,7 @@ class MemberControllerTest {
 			.build();
 	}
 
+	/** 가입 성공: 이메일은 소문자로, 비밀번호는 암호화해 저장한다 */
 	@Test
 	void createMemberTest() throws Exception {
 		send("/api/v1/members/sign-up", "{\"email\":\"A@test.com\",\"password\":\"password1!\",\"nickname\":\"여행자\"}")
@@ -63,6 +62,7 @@ class MemberControllerTest {
 		assertThat(passwordEncoder.matches("password1!", captor.getValue().getPassword())).isTrue();
 	}
 
+	/** 이미 가입된 이메일이면 409 */
 	@Test
 	void createMemberDuplicateEmailTest() throws Exception {
 		when(memberRepository.existsByEmail("a@test.com")).thenReturn(true);
@@ -72,6 +72,7 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.code").value(40901));
 	}
 
+	/** 입력값이나 JSON 형식이 잘못되면 400이고 저장하지 않는다 */
 	@Test
 	void createMemberInvalidRequestTest() throws Exception {
 		send("/api/v1/members/sign-up", "{\"email\":\"wrong\",\"password\":\"short\",\"nickname\":\"\"}")
@@ -83,6 +84,7 @@ class MemberControllerTest {
 		verify(memberRepository, org.mockito.Mockito.never()).saveAndFlush(any());
 	}
 
+	/** 소문자 변환 후 컬럼 길이를 넘는 이메일은 400 */
 	@Test
 	void createMemberTooLongNormalizedEmailTest() throws Exception {
 		// 254자라 입력 검증은 통과하지만, U+0130은 소문자로 바꾸면 두 글자가 되어 255자가 된다.
@@ -101,6 +103,7 @@ class MemberControllerTest {
 		verify(memberRepository, org.mockito.Mockito.never()).saveAndFlush(any());
 	}
 
+	/** 지원하지 않는 메서드는 405, Content-Type은 415 */
 	@Test
 	void unsupportedRequestTest() throws Exception {
 		mockMvc.perform(get("/api/v1/members/login"))
@@ -114,24 +117,19 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.data").doesNotExist());
 	}
 
+	/** 로그인 성공: 액세스 토큰을 주고 비밀번호는 내려주지 않는다 */
 	@Test
 	void loginTest() throws Exception {
 		saveMember();
-		MockHttpSession session = new MockHttpSession();
-		String sessionIdBeforeLogin = session.getId();
 
-		HttpSession loginSession = mockMvc.perform(post("/api/v1/members/login").session(session).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\":\"A@test.com\",\"password\":\"password1!\"}"))
+		send("/api/v1/members/login", "{\"email\":\"A@test.com\",\"password\":\"password1!\"}")
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.nickname").value("여행자"))
-			.andExpect(jsonPath("$.data.password").doesNotExist())
-			.andReturn().getRequest().getSession(false);
-
-		assertThat(Collections.list(loginSession.getAttributeNames()))
-			.containsExactly(MemberController.LOGIN_MEMBER_ID);
-		assertThat(loginSession.getId()).isNotEqualTo(sessionIdBeforeLogin);
+			.andExpect(jsonPath("$.data.access_token").isNotEmpty())
+			.andExpect(jsonPath("$.data.password").doesNotExist());
 	}
 
+	/** 비밀번호가 틀리거나 없는 이메일이면 같은 401 응답 */
 	@Test
 	void loginFailTest() throws Exception {
 		saveMember();
@@ -144,6 +142,7 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.code").value(40100));
 	}
 
+	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */
 	private void saveMember() {
 		Member member = Member.builder()
 			.email("a@test.com")
@@ -154,6 +153,7 @@ class MemberControllerTest {
 		when(memberRepository.findByEmail("a@test.com")).thenReturn(Optional.of(member));
 	}
 
+	/** JSON 본문으로 POST 요청을 보낸다 */
 	private ResultActions send(String path, String body) throws Exception {
 		return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
 	}

@@ -20,26 +20,33 @@ import lombok.NoArgsConstructor;
 @Table(name = "member")
 public class Member extends BaseEntity {
 
+	/** 회원 PK */
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "member_id")
 	private Long id;
 
+	/** 로그인 이메일. 소문자로 저장하며 중복될 수 없다 */
 	@Column(name = "email", length = 254, unique = true)
 	private String email;
 
+	/** BCrypt로 암호화한 비밀번호 */
 	@Column(name = "password", length = 60)
 	private String password;
 
+	/** 서비스에서 보여 주는 이름 */
 	@Column(name = "nickname", nullable = false, length = 20)
 	private String nickname;
 
+	/** 정산에 쓰는 이름 */
 	@Column(name = "member_name", nullable = true, length = 20)
 	private String memberName;
 
+	/** 정산에 쓰는 계좌번호 */
 	@Column(name = "account_num", length = 30)
 	private String accountNum;
 
+	/** 가입할 때 필요한 값만 받는 생성자 */
 	@Builder
 	private Member(String email, String password, String nickname) {
 		this.email = email;
