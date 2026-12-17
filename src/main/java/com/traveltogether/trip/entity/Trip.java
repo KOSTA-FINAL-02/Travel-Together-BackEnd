@@ -1,6 +1,8 @@
 package com.traveltogether.trip.entity;
 
 import com.traveltogether.global.entity.BaseEntity;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.entity.Bookmark;
 import com.traveltogether.place.entity.Region;
 import jakarta.persistence.CascadeType;
@@ -14,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
@@ -53,6 +56,27 @@ public class Trip extends BaseEntity {
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.REMOVE)
     private List<TripMember> tripMembers = new ArrayList<>();
+
+    /**
+     * 수정 입력값 검증
+     */
+    public void update(String tripName, LocalDate startDate, LocalDate endDate) {
+        LocalDate newStartDate = startDate != null ? startDate : this.startDate;
+        LocalDate newEndDate = endDate != null ? endDate : this.endDate;
+
+        if (newStartDate != null && newEndDate != null) {
+            if (newEndDate.isBefore(newStartDate)) {
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+            this.duration = (int) ChronoUnit.DAYS.between(newStartDate, newEndDate) + 1;
+        }
+
+        if (tripName != null) {
+            this.tripName = tripName;
+        }
+        this.startDate = newStartDate;
+        this.endDate = newEndDate;
+    }
 
     @Builder
     private Trip(String tripName, int duration, Region region, String invitationCode) {

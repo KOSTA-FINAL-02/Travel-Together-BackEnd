@@ -1,6 +1,8 @@
 package com.traveltogether.trip.service;
 
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
+import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsResponseDto;
 import com.traveltogether.trip.enums.TripStatus;
 import java.awt.print.Pageable;
@@ -17,5 +19,11 @@ public interface TripService {
      */
     List<GetTripsResponseDto> getMyTrips(Long memberId);
 
+    /**
+     * 여행 정보 수정 - (방장만)
+     *
+     * 여행명, 여행날짜
+     */
+    GetTripResponseDto updateTrip(Long memberId, Long tripId, UpdateTripRequestDto requestDto);
 
 }

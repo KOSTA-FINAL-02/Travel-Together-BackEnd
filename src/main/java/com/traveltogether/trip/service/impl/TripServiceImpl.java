@@ -1,17 +1,23 @@
 package com.traveltogether.trip.service.impl;
 
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.service.RegionService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
+import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.enums.TripRole;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripService;
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -80,6 +86,38 @@ public class TripServiceImpl implements TripService {
     }
 
     /**
+     * 여행 정보 수정 - (방장만)
+     *
+     * 여행명, 여행날짜
+     *
+     * @param memberId
+     * @param tripId
+     * @param requestDto
+     */
+    @Override
+    public GetTripResponseDto updateTrip(Long memberId, Long tripId,
+        UpdateTripRequestDto requestDto) {
+        // 회원 유효성 확인
+        memberService.getMember(memberId);
+
+        // 여행 존재 확인
+        Trip trip = findTrip(tripId);
+
+        // 여행 멤버인지 확인
+        TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+
+        // 방장인지 확인
+        if(tripMember.getRole() != TripRole.HOST){
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        // 수정
+        trip.update(requestDto.tripName(), requestDto.startDate(), requestDto.endDate());
+
+        return GetTripResponseDto.from(trip);
+    }
+
+    /**
      * 초대 코드 생성
      * @return
      */
@@ -93,5 +131,12 @@ public class TripServiceImpl implements TripService {
             code = builder.toString();
         } while (tripRepository.existsByInvitationCode(code));
         return code;
+    }
+
+    /**
+     * 여행 유효성 검사
+     */
+    private Trip findTrip(Long tripId){
+        return tripRepository.findById(tripId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_NOT_FOUND));
     }
 }
