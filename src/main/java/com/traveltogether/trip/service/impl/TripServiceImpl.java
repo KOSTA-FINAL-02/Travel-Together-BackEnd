@@ -1,22 +1,27 @@
-package com.traveltogether.trip.service;
+package com.traveltogether.trip.service.impl;
 
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.service.RegionService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetTripsResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
+import com.traveltogether.trip.service.TripService;
 import java.security.SecureRandom;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class TripServiceImpl implements TripService{
+public class TripServiceImpl implements TripService {
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 6;
     private final SecureRandom random = new SecureRandom();
@@ -54,7 +59,25 @@ public class TripServiceImpl implements TripService{
         return trip.getId();
     }
 
+    /**
+     * 내 여행 목록 조회(퇴장 제외)
+     *
+     * @param memberId
+     */
+    @Override
+    public List<GetTripsResponseDto> getMyTrips(Long memberId) {
+        // 회원 유효성 확인
+        memberService.getMember(memberId);
 
+        // 내가 속한 여행 조회
+        List<Trip> trips =tripRepository.findMyTrips(memberId);
+
+        // 멤버 여행별로 묶기
+        Map<Long, List<TripMember>> membersByTripId = tripMemberRepository.findByTripInAndLeftAtIsNull(trips).stream().collect(
+            Collectors.groupingBy(tripMember -> tripMember.getTrip().getId()));
+
+        return trips.stream().map(trip -> GetTripsResponseDto.from(trip, membersByTripId.getOrDefault(trip.getId(), List.of()))).toList();
+    }
 
     /**
      * 초대 코드 생성
