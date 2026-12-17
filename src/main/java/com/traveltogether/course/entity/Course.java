@@ -78,11 +78,12 @@ public class Course extends BaseEntity {
 	 * 이미 담긴 장소면 아무것도 하지 않는다. 다른 일차에 속한 장소는 받지 않는다.
 	 */
 	public void addCoursePlace(CoursePlace coursePlace) {
-		if (coursePlace.getCourse() != null && coursePlace.getCourse() != this) {
-			throw new IllegalStateException("다른 일차에 속한 장소는 추가할 수 없습니다.");
-		}
+		// 목록 확인을 먼저 한다. coursePlace.getCourse()가 지연 로딩 프록시이면 같은 일차여도 this와 다른 객체로 보인다.
 		if (this.coursePlaces.contains(coursePlace)) {
 			return;
+		}
+		if (coursePlace.getCourse() != null && coursePlace.getCourse() != this) {
+			throw new IllegalStateException("다른 일차에 속한 장소는 추가할 수 없습니다.");
 		}
 		this.coursePlaces.add(coursePlace);
 		coursePlace.assignCourse(this);
