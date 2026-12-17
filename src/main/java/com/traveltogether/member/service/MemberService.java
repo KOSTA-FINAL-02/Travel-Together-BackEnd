@@ -64,4 +64,13 @@ public class MemberService {
 	private String normalize(String email) {
 		return email.toLowerCase(Locale.ROOT);
 	}
+
+	/**
+	 * 회원 유효성 검사
+	 */
+	@Transactional(readOnly = true)
+	public Member getMember(Long id){
+		return memberRepository.findById(id).orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+	}
+
 }
