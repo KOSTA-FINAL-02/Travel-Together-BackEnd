@@ -17,10 +17,14 @@ public enum ErrorCode {
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
 	UNAUTHORIZED(40101, HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
 
+	FORBIDDEN(40300, HttpStatus.FORBIDDEN, "권한이 없습니다."),
+
 	// 404 Not Found
 	NOT_FOUND(40400, HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
 	MEMBER_NOT_FOUND(40401, HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
 	REGION_NOT_FOUND(40402, HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
+	TRIP_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "여행을 찾을 수 없습니다."),
+
 
 	// 405 Method Not Allowed
 	METHOD_NOT_ALLOWED(40500, HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),

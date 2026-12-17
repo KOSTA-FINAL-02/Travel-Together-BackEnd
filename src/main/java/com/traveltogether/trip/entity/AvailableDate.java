@@ -1,6 +1,7 @@
 package com.traveltogether.trip.entity;
 
 import com.traveltogether.global.entity.BaseEntity;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -30,7 +31,6 @@ public class AvailableDate extends BaseEntity {
     @JoinColumn(name = "trip_member_id", nullable = false)
     private TripMember tripMember;
 
+    @Column(nullable = false)
     private LocalDate date;
-
-
 }

@@ -1,16 +1,17 @@
-package com.traveltogether.place.service;
+package com.traveltogether.place.service.impl;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.repository.RegionRepository;
+import com.traveltogether.place.service.RegionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class RegionServiceImpl implements RegionService{
+public class RegionServiceImpl implements RegionService {
 
     private final RegionRepository regionRepository;
 
