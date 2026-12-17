@@ -2,8 +2,7 @@ package com.traveltogether.course.entity;
 
 import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.global.entity.BaseEntity;
-// TODO: Place 엔티티가 develop에 병합되면 주석 해제
-// import com.traveltogether.place.entity.Place;
+import com.traveltogether.place.entity.Place;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -39,10 +38,9 @@ public class CoursePlace extends BaseEntity {
 	@JoinColumn(name = "course_id", nullable = false)
 	private Course course;
 
-	// TODO: Place 엔티티가 develop에 병합되면 주석 해제
-	// @ManyToOne(fetch = FetchType.LAZY)
-	// @JoinColumn(name = "place_id", nullable = false)
-	// private Place place;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "place_id", nullable = false)
+	private Place place;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "section", nullable = false, length = 20)
@@ -55,11 +53,8 @@ public class CoursePlace extends BaseEntity {
 	private String description;
 
 	@Builder
-	private CoursePlace(
-		// TODO: Place 엔티티가 develop에 병합되면 주석 해제
-		// Place place,
-		CourseSection section, Integer position, String description) {
-		// this.place = place;
+	private CoursePlace(Place place, CourseSection section, Integer position, String description) {
+		this.place = place;
 		this.section = section;
 		this.position = position;
 		this.description = description;

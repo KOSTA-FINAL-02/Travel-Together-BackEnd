@@ -5,17 +5,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.traveltogether.global.entity.BaseEntity;
-// TODO: Trip 엔티티가 develop에 병합되면 주석 해제
-// import com.traveltogether.trip.entity.Trip;
+import com.traveltogether.trip.entity.Trip;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -26,9 +29,7 @@ import lombok.NoArgsConstructor;
  * 여행의 하루 일정. 여행 하나에 일차마다 하나씩 있다.
  */
 @Entity
-// TODO: Trip 엔티티가 develop에 병합되면 주석 해제하고 아래 @Table로 교체
-// @Table(name = "course", uniqueConstraints = @UniqueConstraint(columnNames = {"trip_id", "day"}))
-@Table(name = "course")
+@Table(name = "course", uniqueConstraints = @UniqueConstraint(columnNames = {"trip_id", "day"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Course extends BaseEntity {
@@ -38,10 +39,9 @@ public class Course extends BaseEntity {
 	@Column(name = "course_id")
 	private Long id;
 
-	// TODO: Trip 엔티티가 develop에 병합되면 주석 해제
-	// @ManyToOne(fetch = FetchType.LAZY)
-	// @JoinColumn(name = "trip_id", nullable = false)
-	// private Trip trip;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "trip_id", nullable = false)
+	private Trip trip;
 
 	@Column(name = "day", nullable = false)
 	private Integer day;
@@ -60,11 +60,8 @@ public class Course extends BaseEntity {
 	private List<CoursePlace> coursePlaces = new ArrayList<>();
 
 	@Builder
-	private Course(
-		// TODO: Trip 엔티티가 develop에 병합되면 주석 해제
-		// Trip trip,
-		Integer day, LocalDate date) {
-		// this.trip = trip;
+	private Course(Trip trip, Integer day, LocalDate date) {
+		this.trip = trip;
 		this.day = day;
 		this.date = date;
 	}
