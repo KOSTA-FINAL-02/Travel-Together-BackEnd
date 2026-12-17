@@ -18,7 +18,7 @@ public record GetTripResponseDto(
     public static GetTripResponseDto from(Trip trip){
         return new GetTripResponseDto(trip.getId(), trip.getTripName(), trip.getDuration(),
                                       trip.getStartDate(), trip.getEndDate(),
-                                      trip.getRegion().getId(), trip.getRegion().getRegionName(),
+                                      trip.getRegion() != null ? trip.getRegion().getId() : null, trip.getRegion() != null ? trip.getRegion().getRegionName() : null,
                                       trip.getInvitationCode());
     }
 }

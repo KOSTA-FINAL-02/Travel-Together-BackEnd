@@ -10,16 +10,14 @@ import jakarta.validation.constraints.Size;
 
 public record CreateTripRequestDto(
     @NotBlank @JsonProperty("trip_name") @Size(max = 20) String tripName,
-    @Min(1) int duration,
-    @NotNull @JsonProperty("region_id") Long regionId
+    @Min(1) int duration
 ) {
 
     // Dto -> Entity
-    public Trip toEntity(Region region, String invitationCode) {
+    public Trip toEntity(String invitationCode) {
         return Trip.builder()
             .tripName(tripName)
             .duration(duration)
-            .region(region)
             .invitationCode(invitationCode)
             .build();
     }

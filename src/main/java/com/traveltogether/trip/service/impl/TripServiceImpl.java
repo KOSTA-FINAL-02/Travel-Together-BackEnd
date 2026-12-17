@@ -51,13 +51,15 @@ public class TripServiceImpl implements TripService {
         Member member = memberService.getMember(memberId);
 
         // 지역 확인
-        Region region = regionService.getRegion(request.regionId());
+//        Region region = regionService.getRegion(request.regionId());
+
+        // 여행명 중복
 
         // 초대 코드 생성
         String invitationCode = createInvitationCode();
 
         // 저장
-        Trip trip = tripRepository.save(request.toEntity(region, invitationCode));
+        Trip trip = tripRepository.save(request.toEntity(invitationCode));
 
         // 여행 멤버 - 방장 지정
         TripMember tripMember = TripMember.createHost(trip, member);

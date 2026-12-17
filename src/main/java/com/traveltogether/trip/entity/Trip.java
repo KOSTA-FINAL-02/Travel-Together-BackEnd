@@ -47,8 +47,8 @@ public class Trip extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String invitationCode;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "region_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "region_id")
     private Region region;
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.REMOVE)
