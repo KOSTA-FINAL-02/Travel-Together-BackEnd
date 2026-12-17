@@ -1,0 +1,60 @@
+package com.traveltogether.expense.entity;
+
+import java.time.LocalDateTime;
+
+import com.traveltogether.global.entity.BaseEntity;
+import com.traveltogether.member.entity.Member;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Entity
+@Table(name = "settlement", uniqueConstraints = @UniqueConstraint(columnNames = {"expense_id", "member_id"}))
+public class Settlement extends BaseEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "settlement_id")
+	private Long id;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "expense_id", nullable = false)
+	private Expense expense;
+
+	// 돈을 보낼 참여자. 받는 사람은 expense의 결제자다
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "member_id", nullable = false)
+	private Member member;
+
+	@Column(name = "amount", nullable = false)
+	private Integer amount;
+
+	// 완료일. null이면 미정산
+	@Column(name = "ended_at")
+	private LocalDateTime endedAt;
+
+	@Builder
+	private Settlement(Expense expense, Member member, Integer amount) {
+		this.expense = expense;
+		this.member = member;
+		this.amount = amount;
+	}
+
+	public void settle() {
+		this.endedAt = LocalDateTime.now();
+	}
+}
