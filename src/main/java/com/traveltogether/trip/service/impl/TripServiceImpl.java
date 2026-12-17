@@ -71,6 +71,7 @@ public class TripServiceImpl implements TripService {
      * @param memberId
      */
     @Override
+    @Transactional(readOnly = true)
     public List<GetTripsResponseDto> getMyTrips(Long memberId) {
         // 회원 유효성 확인
         memberService.getMember(memberId);
@@ -95,6 +96,7 @@ public class TripServiceImpl implements TripService {
      * @param requestDto
      */
     @Override
+    @Transactional
     public GetTripResponseDto updateTrip(Long memberId, Long tripId,
         UpdateTripRequestDto requestDto) {
         // 회원 유효성 확인
