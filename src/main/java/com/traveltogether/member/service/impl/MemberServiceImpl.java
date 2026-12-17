@@ -65,7 +65,7 @@ public class MemberServiceImpl implements MemberService {
 	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
 		return memberRepository.findByEmail(normalize(request.email()))
 			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
-			.map(member -> LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId())))
+			.map(member -> LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail())))
 			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
 	}
 

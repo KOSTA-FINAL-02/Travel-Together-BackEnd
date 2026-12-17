@@ -7,7 +7,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /** 토큰으로 인증한 회원 정보. 컨트롤러에서 @AuthenticationPrincipal로 받는다 */
-public record CustomMemberDetails(Long memberId) implements UserDetails {
+public record CustomMemberDetails(Long memberId, String email) implements UserDetails {
 
 	/** 회원 권한 구분이 없어 비워 둔다 */
 	@Override

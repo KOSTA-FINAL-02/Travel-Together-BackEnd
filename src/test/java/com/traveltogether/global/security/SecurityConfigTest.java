@@ -20,6 +20,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.controller.TripController;
 import com.traveltogether.trip.service.TripService;
 
@@ -39,6 +43,9 @@ class SecurityConfigTest {
 
 	@MockitoBean
 	private TripService tripService;
+
+	@MockitoBean
+	private MemberService memberService;
 
 	private MockMvc mockMvc;
 
@@ -69,9 +76,10 @@ class SecurityConfigTest {
 	/** 정상 토큰이면 토큰의 회원 id로 여행을 만든다 */
 	@Test
 	void requestWithTokenTest() throws Exception {
+		saveMember("a@test.com");
 		when(tripService.createTrip(any(), eq(7L))).thenReturn(3L);
 
-		createTrip("Bearer " + jwtProvider.createAccessToken(7L))
+		createTrip("Bearer " + jwtProvider.createAccessToken(7L, "a@test.com"))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data").value(3));
 	}
@@ -79,10 +87,40 @@ class SecurityConfigTest {
 	/** Bearer 스킴은 대소문자를 구분하지 않는다 */
 	@Test
 	void requestWithLowerCaseSchemeTest() throws Exception {
+		saveMember("a@test.com");
 		when(tripService.createTrip(any(), eq(7L))).thenReturn(3L);
 
-		createTrip("bearer " + jwtProvider.createAccessToken(7L))
+		createTrip("bearer " + jwtProvider.createAccessToken(7L, "a@test.com"))
 			.andExpect(status().isCreated());
+	}
+
+	/** 토큰은 유효해도 DB에 회원이 없으면 401 */
+	@Test
+	void requestWithDeletedMemberTest() throws Exception {
+		when(memberService.getMember(7L)).thenThrow(new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+
+		createTrip("Bearer " + jwtProvider.createAccessToken(7L, "a@test.com"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40101));
+	}
+
+	/** 토큰의 이메일이 DB와 다르면 401 */
+	@Test
+	void requestWithChangedEmailTest() throws Exception {
+		saveMember("new@test.com");
+
+		createTrip("Bearer " + jwtProvider.createAccessToken(7L, "a@test.com"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40101));
+	}
+
+	/** DB에 있는 7번 회원을 mock으로 준비한다 */
+	private void saveMember(String email) {
+		Member member = Member.builder()
+			.email(email)
+			.nickname("여행자")
+			.build();
+		when(memberService.getMember(7L)).thenReturn(member);
 	}
 
 	/** Authorization 헤더를 선택해 여행 생성 요청을 보낸다 */

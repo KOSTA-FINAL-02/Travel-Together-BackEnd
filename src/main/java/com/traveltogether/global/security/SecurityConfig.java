@@ -15,6 +15,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.service.MemberService;
 
 /** 인가 설정: 회원가입·로그인을 뺀 모든 API는 JWT가 필요하다 */
 @Configuration
@@ -23,6 +24,7 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
+		MemberService memberService,
 		@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
 		return http
 			// 쿠키 인증을 쓰지 않으므로 CSRF 토큰이 필요 없다.
@@ -40,7 +42,7 @@ public class SecurityConfig {
 			.exceptionHandling(handling -> handling.authenticationEntryPoint((request, response, exception) ->
 				exceptionResolver.resolveException(request, response, null,
 					new CustomException(ErrorCode.UNAUTHORIZED))))
-			.addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
+			.addFilterBefore(new JwtAuthenticationFilter(jwtProvider, memberService), UsernamePasswordAuthenticationFilter.class)
 			.build();
 	}
 }
