@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** 회원가입 요청 */
 public record CreateMemberRequestDto(
 	@JsonProperty("email") @NotBlank @Email @Size(max = 254) String email,
 	// 공백 없는 ASCII 8~64자. BCrypt는 72바이트까지만 처리한다.
