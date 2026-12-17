@@ -4,6 +4,7 @@ import com.traveltogether.trip.dto.response.GetTripsResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,5 +21,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     order by t.startDate desc nulls first, t.id desc
     """)
     List<Trip> findMyTrips(Long memberId);
+
+    Optional<Trip> findTripByInvitationCode(String invitationCode);
 
 }

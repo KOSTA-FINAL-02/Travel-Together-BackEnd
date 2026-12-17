@@ -26,4 +26,6 @@ public interface TripService {
      */
     GetTripResponseDto updateTrip(Long memberId, Long tripId, UpdateTripRequestDto requestDto);
 
+
+
 }

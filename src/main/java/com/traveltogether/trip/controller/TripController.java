@@ -1,15 +1,14 @@
 package com.traveltogether.trip.controller;
 
 
-import com.traveltogether.global.exception.CustomException;
-import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
-import com.traveltogether.member.entity.Member;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
+import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsResponseDto;
+import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -29,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/trips")
 public class TripController {
     private final TripService tripService;
+    private final TripMemberService tripMemberService;
 
     /**
      * 여행 생성
@@ -60,6 +60,17 @@ public class TripController {
     UpdateTripRequestDto requestDto){
 
         return BaseResponseDto.ok(tripService.updateTrip(member.memberId(), tripId, requestDto));
+    }
+
+    /**
+     * 여행 참여
+     */
+    @PostMapping("/join")
+    public ResponseEntity<BaseResponseDto<Long>> joinTrip(@AuthenticationPrincipal CustomMemberDetails member, @Valid @RequestBody
+        JoinTripRequestDto requestDto){
+        Long tripId = tripMemberService.createTripMember(member.memberId(), requestDto);
+        return BaseResponseDto.created(tripId, "여행에 참여했습니다.");
+
     }
 
 }
