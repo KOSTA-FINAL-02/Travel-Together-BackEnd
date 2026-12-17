@@ -25,7 +25,8 @@ com.traveltogether
 ```
 <도메인>/
 ├── controller/
-├── service/
+├── service/        서비스 인터페이스 ({대상}Service)
+│   └── impl/       서비스 구현체 ({대상}ServiceImpl)
 ├── repository/
 ├── entity/
 └── dto/

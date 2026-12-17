@@ -20,12 +20,14 @@
 | `global` | BaseEntity | 공통 | 설정(`config`), 예외 처리(`exception`), 공통 엔티티(`entity`), 공통 응답(`response`) |
 
 - 도메인 패키지 안은 모두 `controller / service / repository / entity / dto`로 통일한다. `dto` 안은 `request / response`로 나눈다.
+- 서비스마다 인터페이스 하나와 구현체 하나를 둔다. `service`에는 인터페이스 `{대상}Service`를, `service/impl`에는 구현체 `{대상}ServiceImpl`을 둔다. `@Service`는 구현체에만 붙인다.
 - 하위 도메인을 중첩하지 않는다. 작은 개념은 부모 도메인 패키지 안에 엔티티로 함께 둔다.
 - 두 도메인에 걸친 엔티티는 그 데이터를 만들고 지우는 쪽 도메인에 둔다.
 
 ## 2. 도메인 간 규칙
 
 - **다른 도메인의 데이터가 필요하면 그 도메인의 Service를 호출한다.** 다른 도메인의 Repository를 직접 쓰지 않는다.
+- 서비스는 컨트롤러에서든 다른 도메인에서든 구현체가 아닌 인터페이스 타입으로 주입받는다.
 
 ## 3. Git 규칙
 
@@ -87,7 +89,7 @@
 
 | 대상 | 규칙 | 예 |
 |---|---|---|
-| 클래스 | PascalCase, 레이어 접미사 | `TripController`, `TripService`, `TripRepository` |
+| 클래스 | PascalCase, 레이어 접미사 | `TripController`, `TripService`, `TripServiceImpl`, `TripRepository` |
 | 엔티티 | 접미사 없이 테이블명의 PascalCase | `TripMember` ↔ `trip_member` |
 | enum | 이름은 PascalCase, 상수는 UPPER_SNAKE | `MemberRole.HOST` |
 | DTO | `{동작}{대상}Request/Response{Dto}` | `CreateTripRequestDto`, `GetTripResponseDto` |
