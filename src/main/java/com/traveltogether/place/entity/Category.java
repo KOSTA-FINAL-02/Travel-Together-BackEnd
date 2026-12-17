@@ -25,7 +25,7 @@ public class Category {
     @Column(length = 20, nullable = false)
     private String categoryName;
 
-    @Column(length = 20, nullable = false)
+    @Column(length = 20, nullable = false, unique = true)
     @Enumerated(EnumType.STRING)
     private CategoryCode code;
 
