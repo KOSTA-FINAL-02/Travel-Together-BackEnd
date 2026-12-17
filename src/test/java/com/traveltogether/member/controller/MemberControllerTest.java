@@ -66,7 +66,7 @@ class MemberControllerTest {
 
 		send("/api/v1/members/sign-up", "{\"email\":\"a@test.com\",\"password\":\"password1!\",\"nickname\":\"여행자\"}")
 			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value(40900));
+			.andExpect(jsonPath("$.code").value(40901));
 	}
 
 	@Test
