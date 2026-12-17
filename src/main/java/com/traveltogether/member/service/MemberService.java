@@ -1,76 +1,24 @@
 package com.traveltogether.member.service;
 
-import java.util.Locale;
-
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.traveltogether.global.exception.CustomException;
-import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
-import com.traveltogether.member.repository.MemberRepository;
 
-import lombok.RequiredArgsConstructor;
+/** 회원가입, 로그인, 회원 조회 기능 */
+public interface MemberService {
+	/**
+	 * 앱 회원가입
+	 * */
+	Long signUp(CreateMemberRequestDto request);
 
-@Service
-@RequiredArgsConstructor
-public class MemberService {
-
-	/** Member.email 컬럼 길이와 같아야 한다. */
-	private static final int MAX_EMAIL_LENGTH = 254;
-
-	private final MemberRepository memberRepository;
-	private final PasswordEncoder passwordEncoder;
-
-	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
-	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
-	@Transactional
-	public Long signUp(CreateMemberRequestDto request) {
-		String email = normalize(request.email());
-		// 소문자로 바꾸면 길어지는 글자가 있어, 입력 검증을 통과해도 컬럼 길이를 넘을 수 있다.
-		if (email.length() > MAX_EMAIL_LENGTH) {
-			throw new CustomException(ErrorCode.INVALID_INPUT);
-		}
-		if (memberRepository.existsByEmail(email)) {
-			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
-		}
-		Member member = Member.builder()
-			.email(email)
-			.password(passwordEncoder.encode(request.password()))
-			.nickname(request.nickname())
-			.build();
-		try {
-			memberRepository.saveAndFlush(member);
-		} catch (DataIntegrityViolationException exception) {
-			// 같은 이메일이 동시에 가입한 경우 UNIQUE 제약에 걸린다.
-			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
-		}
-		return member.getId();
-	}
-
-	@Transactional(readOnly = true)
-	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
-		return memberRepository.findByEmail(normalize(request.email()))
-			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
-			.map(LoginMemberResponseDto::from)
-			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
-	}
-
-	private String normalize(String email) {
-		return email.toLowerCase(Locale.ROOT);
-	}
+	/**
+	 * 앱 로그인
+	 * */
+	LoginMemberResponseDto login(LoginMemberRequestDto request);
 
 	/**
 	 * 회원 유효성 검사
 	 */
-	@Transactional(readOnly = true)
-	public Member getMember(Long id){
-		return memberRepository.findById(id).orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
-	}
-
+	Member getMember(Long id);
 }
