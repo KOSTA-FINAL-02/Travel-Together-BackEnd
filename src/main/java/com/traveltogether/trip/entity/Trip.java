@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import tools.jackson.core.ObjectReadContext.Base;
@@ -51,4 +53,12 @@ public class Trip extends BaseEntity {
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.REMOVE)
     private List<TripMember> tripMembers = new ArrayList<>();
+
+    @Builder
+    private Trip(String tripName, int duration, Region region, String invitationCode) {
+        this.tripName = tripName;
+        this.duration = duration;
+        this.region = region;
+        this.invitationCode = invitationCode;
+    }
 }
