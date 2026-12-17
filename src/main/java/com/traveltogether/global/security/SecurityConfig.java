@@ -35,7 +35,7 @@ public class SecurityConfig {
 			.logout(AbstractHttpConfigurer::disable)
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login","/api/v1/admin/**").permitAll()
 				.requestMatchers("/error").permitAll()
 				.anyRequest().authenticated())
 			// 401도 GlobalExceptionHandler를 거쳐 BaseResponseDto 형식으로 내려준다.
