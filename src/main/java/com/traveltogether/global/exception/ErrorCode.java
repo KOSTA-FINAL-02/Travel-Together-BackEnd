@@ -19,12 +19,15 @@ public enum ErrorCode {
 	UNAUTHORIZED(40101, HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
 
 	FORBIDDEN(40300, HttpStatus.FORBIDDEN, "권한이 없습니다."),
+	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),
+	GUEST_CANNOT_KICK(40302, HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
 
 	// 404 Not Found
 	NOT_FOUND(40400, HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
 	MEMBER_NOT_FOUND(40401, HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
 	REGION_NOT_FOUND(40402, HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
 	TRIP_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "여행을 찾을 수 없습니다."),
+	TRIP_MEMBER_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "여행에 참여 중인 회원이 아닙니다."),
 
 
 	// 405 Method Not Allowed

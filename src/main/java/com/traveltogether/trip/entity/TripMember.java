@@ -71,4 +71,10 @@ public class TripMember extends BaseEntity {
         return new TripMember(trip, member, TripRole.GUEST);
     }
 
+    // 여행 나가기
+    public void leave(){
+        this.leftAt = LocalDateTime.now();
+    }
+
+
 }
