@@ -3,6 +3,9 @@ package com.traveltogether.global.exception;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +47,16 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<BaseResponseDto<Void>> handleNoResourceFound(NoResourceFoundException e) {
 		ErrorCode errorCode = ErrorCode.NOT_FOUND;
 		return BaseResponseDto.error(errorCode);
+	}
+
+	// 지원하지 않는 메서드·Content-Type. 스프링이 정한 헤더(Allow 등)를 함께 내려준다
+	@ExceptionHandler({HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotSupportedException.class})
+	public ResponseEntity<BaseResponseDto<Void>> handleUnsupported(Exception e) {
+		ErrorCode errorCode = (e instanceof HttpRequestMethodNotSupportedException)
+			? ErrorCode.METHOD_NOT_ALLOWED : ErrorCode.UNSUPPORTED_MEDIA_TYPE;
+		return ResponseEntity.status(errorCode.getHttpStatus())
+			.headers(((ErrorResponse)e).getHeaders())
+			.body(BaseResponseDto.error(errorCode).getBody());
 	}
 
 	@ExceptionHandler(Exception.class)

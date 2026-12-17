@@ -24,10 +24,10 @@ public class Member extends BaseEntity {
 	@Column(name = "member_id")
 	private Long id;
 
-	@Column(name = "email", nullable = false, length = 254, unique = true)
+	@Column(name = "email", length = 254, unique = true)
 	private String email;
 
-	@Column(name = "password", nullable = false, length = 60)
+	@Column(name = "password", length = 60)
 	private String password;
 
 	@Column(name = "nickname", nullable = false, length = 20)
