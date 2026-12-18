@@ -26,6 +26,9 @@ public interface TripMemberRepository extends JpaRepository<TripMember, Long> {
      */
     boolean existsByTripIdAndMemberIdAndLeftAtIsNull(Long tripId, Long memberId);
 
-
+    /**
+     * 나간 이력이 있는지 확인 - 참여용
+     */
+    boolean existsByTripIdAndMemberIdAndLeftAtIsNotNull(Long tripId, Long memberId);
 
 }

@@ -62,6 +62,9 @@ public class TripServiceImpl implements TripService {
         TripMember tripMember = TripMember.createHost(trip, member);
         tripMemberRepository.save(tripMember);
 
+        // 일차별 코스 생성
+
+
         return trip.getId();
     }
 

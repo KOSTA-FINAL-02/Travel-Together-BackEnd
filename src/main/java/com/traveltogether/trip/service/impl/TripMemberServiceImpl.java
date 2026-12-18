@@ -43,6 +43,11 @@ public class TripMemberServiceImpl implements TripMemberService {
             throw new CustomException(ErrorCode.ALREADY_JOINED);
         }
 
+        // 나간 이력이 있으면 재참여 불가
+        if (tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNotNull(trip.getId(), memberId)) {
+            throw new CustomException(ErrorCode.CANNOT_REJOIN);
+        }
+
 
         // 저장
         TripMember tripMember = TripMember.createGuest(trip, member);
