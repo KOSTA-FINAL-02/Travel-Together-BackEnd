@@ -55,4 +55,17 @@ public class CourseServiceImpl implements CourseService {
 		}
 		courseRepository.saveAll(courses);
 	}
+
+	/**
+	 * 여행 날짜 수정 시 일차별 날짜 수정. n일차는 시작일 + (n - 1)일이다.
+	 * 조회한 Course의 값만 바꾸면 트랜잭션이 끝날 때 변경 감지로 저장된다.
+	 */
+	@Override
+	@Transactional
+	public void updateCourseDates(Trip trip) {
+		LocalDate startDate = trip.getStartDate();
+		for (Course course : courseRepository.findByTripIdOrderByDayAsc(trip.getId())) {
+			course.updateDate(startDate != null ? startDate.plusDays(course.getDay() - 1) : null);
+		}
+	}
 }
