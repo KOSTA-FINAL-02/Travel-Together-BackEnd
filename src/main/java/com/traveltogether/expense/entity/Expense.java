@@ -20,6 +20,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** 지출: 여행 중 한 명이 결제한 내역. 인원별 분배는 Settlement가 맡는다 */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -31,6 +32,7 @@ public class Expense extends BaseEntity {
 	@Column(name = "expense_id")
 	private Long id;
 
+	// 지출이 속한 여행
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "trip_id", nullable = false)
 	private Trip trip;
@@ -48,9 +50,11 @@ public class Expense extends BaseEntity {
 	@Column(name = "title", length = 100)
 	private String title;
 
+	// 결제 금액
 	@Column(name = "amount", nullable = false)
 	private Integer amount;
 
+	// 결제한 날짜
 	@Column(name = "date", nullable = false)
 	private LocalDate date;
 

@@ -25,7 +25,7 @@ public class RegionLegalDong {
     @JoinColumn(name = "region_id", nullable = false)
     private Region region;
 
-    @Column(length = 10, nullable = false)
+    @Column(length = 10, nullable = false, unique = true)
     private String legalDongCode;
 
 

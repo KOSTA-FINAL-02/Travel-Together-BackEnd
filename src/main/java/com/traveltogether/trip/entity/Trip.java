@@ -17,14 +17,14 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import tools.jackson.core.ObjectReadContext.Base;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Getter
+@DynamicUpdate
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Trip extends BaseEntity {
     @Id
@@ -44,8 +44,8 @@ public class Trip extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String invitationCode;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "region_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "region_id")
     private Region region;
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.REMOVE)
@@ -53,6 +53,28 @@ public class Trip extends BaseEntity {
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.REMOVE)
     private List<TripMember> tripMembers = new ArrayList<>();
+
+    /**
+     * 날짜 수정
+     */
+    public void updateDate(LocalDate startDate, LocalDate endDate) {
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
+
+    /**
+     * 여행명 수정
+     */
+    public void updateTripName(String tripName){
+        this.tripName = tripName;
+    }
+
+    /**
+     * 지역 등록/수정
+     */
+    public void updateTripRegion(Region region){
+        this.region = region;
+    }
 
     @Builder
     private Trip(String tripName, int duration, Region region, String invitationCode) {
