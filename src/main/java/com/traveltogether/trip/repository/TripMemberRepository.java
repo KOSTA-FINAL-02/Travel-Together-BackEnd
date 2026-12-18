@@ -2,6 +2,7 @@ package com.traveltogether.trip.repository;
 
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.enums.TripRole;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -24,5 +25,10 @@ public interface TripMemberRepository extends JpaRepository<TripMember, Long> {
      * 멤버가 여행의 멤버인지 확인 - 참여용
      */
     boolean existsByTripIdAndMemberIdAndLeftAtIsNull(Long tripId, Long memberId);
+
+    /**
+     * 나간 이력이 있는지 확인 - 참여용
+     */
+    boolean existsByTripIdAndMemberIdAndLeftAtIsNotNull(Long tripId, Long memberId);
 
 }

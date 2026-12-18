@@ -1,8 +1,6 @@
 package com.traveltogether.trip.repository;
 
-import com.traveltogether.trip.dto.response.GetTripsResponseDto;
 import com.traveltogether.trip.entity.Trip;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;

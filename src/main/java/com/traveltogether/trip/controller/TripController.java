@@ -7,7 +7,7 @@ import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
-import com.traveltogether.trip.dto.response.GetTripsResponseDto;
+import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
@@ -15,6 +15,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +46,7 @@ public class TripController {
      * 내 여행 조회
      */
     @GetMapping
-    public ResponseEntity<BaseResponseDto<List<GetTripsResponseDto>>> getMyTrips(@AuthenticationPrincipal
+    public ResponseEntity<BaseResponseDto<List<GetTripDetailResponseDto>>> getMyTrips(@AuthenticationPrincipal
     CustomMemberDetails member){
 
         return BaseResponseDto.ok(tripService.getMyTrips(member.memberId()));
@@ -54,9 +55,9 @@ public class TripController {
     /**
      * 여행 정보 수정
      */
-    @PatchMapping("/{tripId}")
+    @PatchMapping("/{trip_id}")
     public ResponseEntity<BaseResponseDto<GetTripResponseDto>> updateTrip(@AuthenticationPrincipal
-    CustomMemberDetails member, @PathVariable Long tripId, @Valid @RequestBody
+    CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
     UpdateTripRequestDto requestDto){
 
         return BaseResponseDto.ok(tripService.updateTrip(member.memberId(), tripId, requestDto));
@@ -71,6 +72,28 @@ public class TripController {
         Long tripId = tripMemberService.createTripMember(member.memberId(), requestDto);
         return BaseResponseDto.created(tripId, "여행에 참여했습니다.");
 
+    }
+
+    /**
+     * 여행 나가기
+     */
+    @DeleteMapping("/{trip_id}/members/me")
+    public ResponseEntity<BaseResponseDto<Void>> deleteTripMember(@AuthenticationPrincipal
+    CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+
+        tripMemberService.deleteTripMember(member.memberId(), tripId);
+
+        return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 여행 강퇴
+     */
+    @DeleteMapping("/{trip_id}/members/{member_id}")
+    public ResponseEntity<BaseResponseDto<Void>> deleteTripMemberByHost(@AuthenticationPrincipal
+    CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @PathVariable("member_id") Long memberId){
+        tripMemberService.deleteTripMemberByHost(member.memberId(), memberId, tripId);
+        return BaseResponseDto.ok(null);
     }
 
 }
