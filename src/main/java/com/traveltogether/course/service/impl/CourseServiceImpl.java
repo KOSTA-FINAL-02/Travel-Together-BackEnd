@@ -11,6 +11,8 @@ import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CourseService;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.service.TripMemberService;
 
@@ -19,6 +21,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class CourseServiceImpl implements CourseService {
+
+	/** 여행 일수 상한. trip의 CreateTripRequestDto.duration @Max와 같은 값으로 맞춘다. */
+	private static final int MAX_DURATION = 14;
 
 	private final CourseRepository courseRepository;
 	private final TripMemberService tripMemberService;
@@ -44,6 +49,11 @@ public class CourseServiceImpl implements CourseService {
 	@Override
 	@Transactional
 	public void createCourses(Trip trip) {
+		// 객체를 만들기 전에 막는다. 잘못된 일수면 일차를 만들지 않고 여행 생성도 함께 취소된다.
+		if (trip.getDuration() < 1 || trip.getDuration() > MAX_DURATION) {
+			throw new CustomException(ErrorCode.INVALID_INPUT);
+		}
+
 		LocalDate startDate = trip.getStartDate();
 		List<Course> courses = new ArrayList<>();
 		for (int day = 1; day <= trip.getDuration(); day++) {
