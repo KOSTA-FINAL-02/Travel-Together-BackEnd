@@ -41,3 +41,9 @@ out/
 
 ### macOS ###
 .DS_Store
+
+### Place transform report ###
+ingest-report/
+
+### Place snapshot (not in git: size, VWorld redistribution terms unconfirmed) ###
+ingest-snapshot/

@@ -216,10 +216,10 @@ public class VworldCollectService {
 	}
 
 	/**
-	 * Rows of the classification CSV whose 상태 is 저장.
+	 * Rows of the classification CSV whose 상태 is 저장. Also used by the place transform.
 	 * Columns: code,대분류,중분류,소분류,세분류,상태,앱카테고리,그룹,확인
 	 */
-	private List<String[]> readSaveRows() {
+	public List<String[]> readSaveRows() {
 		List<String[]> rows = new ArrayList<>();
 		try (BufferedReader reader = new BufferedReader(new InputStreamReader(
 				new ClassPathResource(CATEGORY_CSV).getInputStream(), StandardCharsets.UTF_8))) {

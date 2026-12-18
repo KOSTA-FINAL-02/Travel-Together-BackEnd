@@ -15,6 +15,8 @@ java {
 
 repositories {
 	mavenCentral()
+	// GeoTools and the libraries it needs that are not on Maven Central: reads the legal-dong boundary SHP in ingest
+	maven { url = 'https://repo.osgeo.org/repository/release/' }
 }
 
 dependencies {
@@ -23,6 +25,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.security:spring-security-crypto'
 	implementation 'org.springframework.boot:spring-boot-starter-restclient'
+	implementation 'org.geotools:gt-shapefile:35.3'
 	runtimeOnly 'org.postgresql:postgresql'
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'

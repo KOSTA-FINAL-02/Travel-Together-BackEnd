@@ -12,6 +12,8 @@ import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.ingest.common.CollectAllResponse;
 import com.traveltogether.ingest.common.CollectTestResponse;
 import com.traveltogether.ingest.tourapi.service.TourApiCollectService;
+import com.traveltogether.ingest.transform.PlaceTransformResponse;
+import com.traveltogether.ingest.transform.PlaceTransformService;
 import com.traveltogether.ingest.vworld.dto.CheckCountResponse;
 import com.traveltogether.ingest.vworld.dto.CheckPageResponse;
 import com.traveltogether.ingest.vworld.service.VworldCollectService;
@@ -29,6 +31,7 @@ public class CollectController {
 
 	private final TourApiCollectService tourApiCollectService;
 	private final VworldCollectService vworldCollectService;
+	private final PlaceTransformService placeTransformService;
 
 	/**
 	 * Every page of every content type, resuming where the last run stopped.
@@ -71,6 +74,15 @@ public class CollectController {
 		@RequestParam String category,
 		@RequestParam List<Integer> pages) {
 		return BaseResponseDto.ok(vworldCollectService.checkPages(category, pages));
+	}
+
+	/**
+	 * Transforms tour_api_place and vworld_place into place (upsert by source and source_id).
+	 * Waits until the run finishes. Calls no external API.
+	 */
+	@PostMapping("/place-transform")
+	public ResponseEntity<BaseResponseDto<PlaceTransformResponse>> transformPlaces() {
+		return BaseResponseDto.ok(placeTransformService.transform());
 	}
 
 	/** Item count of every category code marked 저장 (345 calls with size=1). Nothing is saved. */

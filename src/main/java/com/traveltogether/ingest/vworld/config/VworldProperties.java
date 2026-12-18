@@ -10,6 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("vworld")
 public record VworldProperties(
 		String baseUrl,
+		String addressUrl,
 		String apiKey,
 		int size,
 		int maxCallsPerRun,
