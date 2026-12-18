@@ -17,12 +17,20 @@ public interface TripMemberRepository extends JpaRepository<TripMember, Long> {
     List<TripMember>findByTripInAndLeftAtIsNull(List<Trip> trips);
 
     /**
-     * 멤버가 여행의 멤버인지 확인 - 수정용
+     * 여행에 참여중인 여행 멤버 조회
+     * @param tripId
+     * @return
+     */
+    @EntityGraph(attributePaths = "member")
+    List<TripMember> findByTripIdAndLeftAtIsNull(Long tripId);
+
+    /**
+     * 멤버가 여행의 멤버인지 확인 - 수정용(엔티티가 필요한경우)
      */
     Optional<TripMember> findByTripIdAndMemberIdAndLeftAtIsNull(Long tripId, Long memberId);
 
     /**
-     * 멤버가 여행의 멤버인지 확인 - 참여용
+     * 멤버가 여행의 멤버인지 확인 - 참여용(확인만)
      */
     boolean existsByTripIdAndMemberIdAndLeftAtIsNull(Long tripId, Long memberId);
 
