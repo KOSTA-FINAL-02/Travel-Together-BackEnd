@@ -37,6 +37,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login").permitAll()
 				.requestMatchers("/error").permitAll()
+				// 채팅 웹소켓 연결. 인증은 연결 뒤 STOMP CONNECT 프레임에서 한다(StompAuthChannelInterceptor).
+				.requestMatchers("/ws").permitAll()
 				.anyRequest().authenticated())
 			// 401도 GlobalExceptionHandler를 거쳐 BaseResponseDto 형식으로 내려준다.
 			.exceptionHandling(handling -> handling.authenticationEntryPoint((request, response, exception) ->
