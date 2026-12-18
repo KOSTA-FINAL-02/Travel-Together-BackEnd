@@ -3,12 +3,12 @@ package com.traveltogether.ingest.tourapi.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.traveltogether.ingest.common.CollectAllResponse;
 import com.traveltogether.ingest.common.CollectLock;
-import com.traveltogether.ingest.common.CollectTestResponse;
 import com.traveltogether.ingest.progress.CollectProgress;
 import com.traveltogether.ingest.progress.CollectProgressRepository;
 import com.traveltogether.ingest.tourapi.client.TourApiClient;
@@ -21,13 +21,14 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Collects areaBasedList2 into tour_api_place.
- * collectTest: page 1 of each content type. collectAll: every page, resuming from collect_progress.
+ * collectAll: every page, resuming from collect_progress.
  * Each page is saved in its own transaction (TransactionTemplate), so a stopped run resumes from the next page.
- * Both collects hold the TOUR_API lock, so they never run at the same time.
+ * The collect holds the TOUR_API lock, so two runs never overlap.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class TourApiCollectService {
 
 	public static final String SOURCE = "TOUR_API";
@@ -125,24 +126,5 @@ public class TourApiCollectService {
 		} catch (RuntimeException e) {
 			log.warn("TourAPI markError failed: contentTypeId={}", contentTypeId, e);
 		}
-	}
-
-	public List<CollectTestResponse> collectTest() {
-		return collectLock.run(SOURCE, this::collectFirstPages);
-	}
-
-	private List<CollectTestResponse> collectFirstPages() {
-		List<CollectTestResponse> results = new ArrayList<>();
-		for (String contentTypeId : properties.contentTypeIds()) {
-			try {
-				TourApiPage page = client.areaBasedList(contentTypeId, 1, properties.numOfRows());
-				int saved = repository.upsertAll(page.items());
-				results.add(CollectTestResponse.success(contentTypeId, page.totalCount(), page.items().size(), saved));
-			} catch (RuntimeException e) {
-				log.warn("TourAPI collect failed: contentTypeId={}", contentTypeId, e);
-				results.add(CollectTestResponse.failure(contentTypeId, e.getMessage()));
-			}
-		}
-		return results;
 	}
 }
