@@ -95,7 +95,7 @@ class ExpenseServiceImplTest {
 			members.add(TripMember.createGuest(trip, member(id)));
 		}
 		when(tripMemberService.getActiveTripMember(1L, memberIds[0])).thenReturn(members.get(0));
-		when(trip.getTripMembers()).thenReturn(members);
+		when(tripMemberService.getActiveTripMembers(1L)).thenReturn(members);
 		when(expenseRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 	}
 

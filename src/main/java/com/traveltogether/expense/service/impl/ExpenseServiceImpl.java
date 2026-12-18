@@ -17,7 +17,6 @@ import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
-import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
 import lombok.RequiredArgsConstructor;
@@ -48,10 +47,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 		TripMember payer = tripMemberService.getActiveTripMember(tripId, memberId);
 		int total = requestDto.amount().intValueExact();
 
-		// 분담자 id -> 회원. 요청 순서를 유지해 나머지 금액을 줄 순서를 정한다
-		Map<Long, Member> participants = new LinkedHashMap<>();
-		Map<Long, Integer> shares = new LinkedHashMap<>();
-		splitAmount(payer.getTrip(), total, requestDto.splitWithUserId(), participants, shares);
+		// 1. 현재 멤버 기준으로 분담자를 검증하고, 2. 분담자별 금액을 계산한다
+		Map<Long, Member> activeMembers = getActiveMembers(tripId);
+		List<SplitRequestDto> splits = requestDto.splitWithUserId();
+		List<Long> splitMemberIds = getSplitMemberIds(splits, activeMembers.keySet());
+		Map<Long, Integer> shares = calculateShares(total, splits, splitMemberIds);
 
 		Expense expense = expenseRepository.save(Expense.builder()
 			.trip(payer.getTrip())
@@ -64,11 +64,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 		// 결제자는 자기 자신에게 보낼 필요가 없고, 0원은 정산할 게 없다
 		List<Settlement> settlements = new ArrayList<>();
-		shares.forEach((participantId, share) -> {
-			if (!participantId.equals(memberId) && share > 0) {
+		shares.forEach((splitMemberId, share) -> {
+			if (!splitMemberId.equals(memberId) && share > 0) {
 				settlements.add(Settlement.builder()
 					.expense(expense)
-					.member(participants.get(participantId))
+					.member(activeMembers.get(splitMemberId))
 					.amount(share)
 					.build());
 			}
@@ -77,60 +77,66 @@ public class ExpenseServiceImpl implements ExpenseService {
 		return expense.getId();
 	}
 
-	/**
-	 * 분담자별 금액 계산. 분담자를 생략하면 현재 멤버 전체, 금액을 생략하면 균등 분배한다
-	 * 나누어떨어지지 않는 나머지는 앞 순번부터 1원씩 더 낸다. 결과는 participants와 shares에 채운다
-	 */
-	private void splitAmount(Trip trip, int total, List<SplitRequestDto> splits,
-		Map<Long, Member> participants, Map<Long, Integer> shares) {
+	/** 여행에서 나가지 않은 현재 멤버(회원 id -> 회원). trip 도메인의 Service로 조회한다 */
+	private Map<Long, Member> getActiveMembers(Long tripId) {
 		Map<Long, Member> activeMembers = new LinkedHashMap<>();
-		// trip 도메인을 고치지 않고 Trip의 멤버 목록에서 나가지 않은 멤버만 쓴다
-		for (TripMember tripMember : trip.getTripMembers()) {
-			if (tripMember.getLeftAt() == null) {
-				activeMembers.put(tripMember.getMember().getId(), tripMember.getMember());
-			}
+		for (TripMember tripMember : tripMemberService.getActiveTripMembers(tripId)) {
+			activeMembers.put(tripMember.getMember().getId(), tripMember.getMember());
 		}
+		return activeMembers;
+	}
 
-		boolean useAll = splits == null || splits.isEmpty();
-		List<Long> ids = new ArrayList<>();
-		if (useAll) {
-			ids.addAll(activeMembers.keySet());
-		} else {
-			Set<Long> seen = new HashSet<>();
-			for (SplitRequestDto split : splits) {
-				// 여행 멤버가 아니거나 같은 사람이 두 번 들어오면 거절한다
-				if (!activeMembers.containsKey(split.memberId()) || !seen.add(split.memberId())) {
-					throw new CustomException(ErrorCode.INVALID_SPLIT_MEMBER);
-				}
-				ids.add(split.memberId());
-			}
+	/**
+	 * 분담자 회원 id 목록(요청 순서 유지). 분담자를 생략하면 현재 멤버 전체다
+	 * 요청한 분담자가 현재 멤버에 없거나 중복이면 INVALID_SPLIT_MEMBER 예외가 난다
+	 */
+	private List<Long> getSplitMemberIds(List<SplitRequestDto> splits, Set<Long> activeMemberIds) {
+		if (splits == null || splits.isEmpty()) {
+			return new ArrayList<>(activeMemberIds);
 		}
-		ids.forEach(id -> participants.put(id, activeMembers.get(id)));
+		List<Long> splitMemberIds = splits.stream().map(SplitRequestDto::memberId).toList();
+		boolean hasNonMember = !activeMemberIds.containsAll(splitMemberIds);
+		boolean hasDuplicate = new HashSet<>(splitMemberIds).size() != splitMemberIds.size();
+		if (hasNonMember || hasDuplicate) {
+			throw new CustomException(ErrorCode.INVALID_SPLIT_MEMBER);
+		}
+		return splitMemberIds;
+	}
 
-		// 금액을 하나라도 보냈다면 모두 보내야 하고, 합계가 지출 금액과 같아야 한다
-		boolean useGiven = !useAll && splits.stream().anyMatch(s -> s.amount() != null);
-		if (useGiven) {
-			// 최대 21억짜리 금액 여러 개를 더해도 넘치지 않도록 long으로 합산한다
-			long sum = 0L;
-			for (SplitRequestDto split : splits) {
-				if (split.amount() == null) {
-					throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
-				}
-				int share = split.amount().intValueExact();
-				shares.put(split.memberId(), share);
-				sum += share;
-			}
-			if (sum != total) {
+	/** 분담자별 금액(회원 id -> 금액). 금액을 하나도 안 보냈으면 균등 분배, 보냈으면 그 금액을 쓴다 */
+	private Map<Long, Integer> calculateShares(int total, List<SplitRequestDto> splits, List<Long> splitMemberIds) {
+		boolean hasGivenAmount = splits != null && splits.stream().anyMatch(split -> split.amount() != null);
+		return hasGivenAmount ? useGivenShares(total, splits) : divideEqually(total, splitMemberIds);
+	}
+
+	/** 요청한 금액을 그대로 쓴다. 모두 보내야 하고 합계가 지출 금액과 같아야 한다 */
+	private Map<Long, Integer> useGivenShares(int total, List<SplitRequestDto> splits) {
+		Map<Long, Integer> shares = new LinkedHashMap<>();
+		// 최대 21억짜리 금액 여러 개를 더해도 넘치지 않도록 long으로 합산한다
+		long sum = 0L;
+		for (SplitRequestDto split : splits) {
+			if (split.amount() == null) {
 				throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
 			}
-			return;
+			int share = split.amount().intValueExact();
+			shares.put(split.memberId(), share);
+			sum += share;
 		}
+		if (sum != total) {
+			throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
+		}
+		return shares;
+	}
 
-		int base = total / ids.size();
-		int remainder = total % ids.size();
-		for (int i = 0; i < ids.size(); i++) {
-			shares.put(ids.get(i), i < remainder ? base + 1 : base);
+	/** 균등 분배. 나누어떨어지지 않는 나머지는 앞 순번부터 1원씩 더 낸다 */
+	private Map<Long, Integer> divideEqually(int total, List<Long> splitMemberIds) {
+		Map<Long, Integer> shares = new LinkedHashMap<>();
+		int base = total / splitMemberIds.size();
+		int remainder = total % splitMemberIds.size();
+		for (int i = 0; i < splitMemberIds.size(); i++) {
+			shares.put(splitMemberIds.get(i), i < remainder ? base + 1 : base);
 		}
+		return shares;
 	}
 
 	/**
