@@ -42,6 +42,6 @@ public class ExpenseController {
 	public ResponseEntity<BaseResponseDto<Integer>> updateBudget(@AuthenticationPrincipal CustomMemberDetails member,
 		@PathVariable("trip_id") Long tripId, @Valid @RequestBody UpdateBudgetRequestDto requestDto) {
 
-		return BaseResponseDto.ok(expenseService.updateBudget(member.memberId(), tripId, requestDto.budget()));
+		return BaseResponseDto.ok(expenseService.updateBudget(member.memberId(), tripId, requestDto.budget().intValueExact()));
 	}
 }
