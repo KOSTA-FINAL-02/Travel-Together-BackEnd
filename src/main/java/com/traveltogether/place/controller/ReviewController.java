@@ -3,11 +3,14 @@ package com.traveltogether.place.controller;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.place.dto.request.CreateReviewRequestDto;
+import com.traveltogether.place.dto.response.GetReviewsResponseDto;
 import com.traveltogether.place.service.ReviewService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +31,14 @@ public class ReviewController {
         Long reviewId = reviewService.createReview(member.memberId(), placeId, requestDto);
 
         return BaseResponseDto.created(reviewId, "리뷰가 작성되었습니다.");
+    }
+
+    /**
+     * 장소에 대한 리뷰 조회
+     */
+    @GetMapping
+    public ResponseEntity<BaseResponseDto<List<GetReviewsResponseDto>>> getReviews(@PathVariable("place_id") Long placeId){
+        return BaseResponseDto.ok(reviewService.getReviews(placeId));
     }
 
 }
