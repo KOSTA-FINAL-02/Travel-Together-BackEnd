@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -11,6 +12,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.traveltogether.ingest.common.CollectException;
 import com.traveltogether.ingest.vworld.config.VworldProperties;
+import com.traveltogether.ingest.vworld.dto.VworldCoordResponse;
 import com.traveltogether.ingest.vworld.dto.VworldItem;
 import com.traveltogether.ingest.vworld.dto.VworldPage;
 import com.traveltogether.ingest.vworld.dto.VworldResponse;
@@ -22,17 +24,19 @@ import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * VWorld search API 2.0 client (type=place, category only, no query).
+ * VWorld search API 2.0 client (type=place, category only, no query), and the address API (address -> coordinates).
  */
 @Slf4j
 @Component
 @EnableConfigurationProperties(VworldProperties.class)
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class VworldClient {
 
 
 	private final VworldProperties properties;
 	private final RestClient restClient;
 	private final ObjectReader responseReader;
+	private final ObjectReader coordReader;
 
 	public VworldClient(VworldProperties properties, RestClient.Builder restClientBuilder, JsonMapper jsonMapper) {
 		this.properties = properties;
@@ -44,6 +48,54 @@ public class VworldClient {
 				// VWorld sometimes sends raw control chars (CR) and invalid escapes (e.g. \다) inside strings
 				.with(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
 				.with(JsonReadFeature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER);
+		this.coordReader = jsonMapper.readerFor(VworldCoordResponse.class)
+				.without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+	}
+
+	/**
+	 * Address API (getcoord): coordinates of an address in WGS84.
+	 *
+	 * @param type PARCEL (지번) or ROAD (도로명)
+	 * @return {x, y}, null when the address is not found
+	 */
+	public double[] getCoord(String address, String type) {
+		if (properties.apiKey() == null || properties.apiKey().isBlank()) {
+			throw new CollectException("VWORLD_API_KEY is not set. Check backend/.env.");
+		}
+		URI uri = UriComponentsBuilder.fromUriString(properties.addressUrl())
+				.queryParam("service", "address")
+				.queryParam("request", "getcoord")
+				.queryParam("version", "2.0")
+				.queryParam("crs", "epsg:4326")
+				.queryParam("format", "json")
+				.queryParam("errorFormat", "json")
+				.queryParam("type", "{type}")
+				.queryParam("address", "{address}")
+				.queryParam("key", "{key}")
+				.encode()
+				.buildAndExpand(Map.of("type", type, "address", address, "key", properties.apiKey()))
+				.toUri();
+
+		log.info("VWorld call: getcoord type={} address={}", type, address);
+		String body = restClient.get().uri(uri).retrieve().body(String.class);
+		if (body == null || body.isBlank() || body.stripLeading().startsWith("<")) {
+			throw new CollectException("Unexpected VWorld address response: " + CollectException.abbreviate(body));
+		}
+		VworldCoordResponse.Response r = coordReader.<VworldCoordResponse>readValue(body).response();
+		if (r == null || r.status() == null) {
+			throw new CollectException("Unexpected VWorld address response: " + CollectException.abbreviate(body));
+		}
+		return switch (r.status()) {
+			case "OK" -> {
+				VworldCoordResponse.Point point = r.result() == null ? null : r.result().point();
+				yield point == null ? null : new double[] {Double.parseDouble(point.x()), Double.parseDouble(point.y())};
+			}
+			case "NOT_FOUND" -> null;
+			default -> {
+				String detail = r.error() == null ? "" : r.error().code() + " " + r.error().text();
+				throw new CollectException("VWorld address error: " + r.status() + " " + detail);
+			}
+		};
 	}
 
 	/** One page of places in a category code. */
