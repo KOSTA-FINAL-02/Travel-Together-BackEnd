@@ -64,7 +64,7 @@ public class TripServiceImpl implements TripService {
         tripMemberRepository.save(tripMember);
 
         // 일차별 코스 생성
-        courseService.createCourseDates(trip);
+//        courseService.createCourseDates(trip);
 
 
         return trip.getId();
@@ -137,7 +137,7 @@ public class TripServiceImpl implements TripService {
             }
 
             trip.updateDate(startDate, endDate);
-            courseService.updateCourses(trip);
+//            courseService.updateCourses(trip);
         }
 
         // 지역 수정
@@ -168,7 +168,18 @@ public class TripServiceImpl implements TripService {
     /**
      * 여행 유효성 검사
      */
-    private Trip findTrip(Long tripId){
+    public Trip findTrip(Long tripId){
         return tripRepository.findById(tripId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_NOT_FOUND));
+    }
+
+    /**
+     * 여행 멤버 확인 (다른 도메인에서 사용)
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public void validateTripMember(Long memberId, Long tripId) {
+        if (!tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
     }
 }
