@@ -29,6 +29,8 @@ public enum ErrorCode {
 	REGION_NOT_FOUND(40402, HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
 	TRIP_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "여행을 찾을 수 없습니다."),
 	TRIP_MEMBER_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "여행에 참여 중인 회원이 아닙니다."),
+	PLACE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다."),
+	BOOKMARK_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "북마크를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
@@ -38,6 +40,7 @@ public enum ErrorCode {
 	COLLECT_ALREADY_RUNNING(40900, HttpStatus.CONFLICT, "같은 출처의 수집이 이미 실행 중입니다."),
 	DUPLICATE_EMAIL(40901, HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	ALREADY_JOINED(40902, HttpStatus.CONFLICT, "이미 참여 중인 여행입니다."),
+	ALREADY_BOOKMARKED_PLACE(40903, HttpStatus.CONFLICT, "이미 북마크 된 장소입니다."),
 
 	// 415 Unsupported Media Type
 	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),

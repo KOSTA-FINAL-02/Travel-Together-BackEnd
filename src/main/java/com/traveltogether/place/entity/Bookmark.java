@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -33,5 +34,15 @@ public class Bookmark extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "trip_id", nullable = false)
     private Trip trip;
+
+    @Builder
+    private Bookmark(Trip trip, Place place){
+        this.trip = trip;
+        this.place = place;
+    }
+
+    public static Bookmark create(Trip trip, Place place){
+        return new Bookmark(trip, place);
+    }
 
 }
