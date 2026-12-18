@@ -14,4 +14,9 @@ public interface BookmarkService {
      * 전체 북마크 조회
      */
     List<GetBookmarksResponseDto> getBookmarks(Long memberId, Long tripId);
+
+    /**
+     * 북마크 삭제
+     */
+    void deleteBookmark(Long memberId, Long tripId, Long placeId);
 }

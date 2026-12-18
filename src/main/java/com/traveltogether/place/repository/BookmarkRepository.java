@@ -2,6 +2,7 @@ package com.traveltogether.place.repository;
 
 import com.traveltogether.place.entity.Bookmark;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,5 +27,10 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
      */
     @EntityGraph(attributePaths = {"place", "place.region", "place.category"})
     List<Bookmark> findByTripIdOrderByIdDesc(Long tripId);
+
+    /**
+     * 여행의 장소 북마크 조회 (삭제용, 엔티티 필요)
+     */
+    Optional<Bookmark> findByTripIdAndPlaceId(Long tripId, Long placeId);
 
 }

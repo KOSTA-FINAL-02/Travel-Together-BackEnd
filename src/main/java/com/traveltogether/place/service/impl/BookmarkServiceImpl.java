@@ -77,4 +77,22 @@ public class BookmarkServiceImpl implements BookmarkService {
 
         return bookmarks.stream().map(bookmark -> GetBookmarksResponseDto.from(bookmark, bookmark.getPlace())).toList();
     }
+
+    /**
+     * 북마크 삭제
+     *
+     * @param memberId
+     * @param tripId
+     * @param placeId
+     */
+    @Override
+    @Transactional
+    public void deleteBookmark(Long memberId, Long tripId, Long placeId) {
+        // 여행 멤버인지 확인
+        tripMemberService.getActiveTripMember(tripId, memberId);
+
+        Bookmark bookmark = bookmarkRepository.findByTripIdAndPlaceId(tripId, placeId)
+            .orElseThrow(() -> new CustomException(ErrorCode.BOOKMARK_NOT_FOUND));
+        bookmarkRepository.delete(bookmark);
+    }
 }
