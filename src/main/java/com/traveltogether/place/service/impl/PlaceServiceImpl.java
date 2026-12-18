@@ -10,7 +10,9 @@ import com.traveltogether.trip.service.TripService;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +66,10 @@ public class PlaceServiceImpl implements PlaceService {
     private List<Place> findPlaces(Long regionId, Long categoryId, String keyword, Pageable pageable) {
         // 검색어가 비어 있으면 조건 제외, 있으면 부분 일치 패턴으로
         String pattern = (keyword == null || keyword.isBlank()) ? null : "%" + keyword.trim() + "%";
-        return placeRepository.findPlaces(regionId, categoryId, pattern, pageable).getContent();
+
+        Pageable stablePageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                                                 pageable.getSort().and(Sort.by("id"))); // 프론트가 보낸 정렬
+        return placeRepository.findPlaces(regionId, categoryId, pattern, stablePageable).getContent();
     }
 }
 
