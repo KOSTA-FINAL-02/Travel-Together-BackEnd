@@ -8,6 +8,7 @@ import com.traveltogether.place.service.PlaceService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,7 +32,7 @@ public class PlaceController {
 		@RequestParam(value = "region_id", required = false) Long regionId,
 		@RequestParam(value = "category_id", required = false) Long categoryId,
 		@RequestParam(value = "keyword", required = false) String keyword,
-		Pageable pageable) {
+		@PageableDefault(size = 1, sort = "id") Pageable pageable) {
 
 		return BaseResponseDto.ok(placeService.getPlaces(regionId, categoryId, keyword, pageable));
 	}
@@ -45,7 +46,7 @@ public class PlaceController {
 		@RequestParam(value = "region_id", required = false) Long regionId,
 		@RequestParam(value = "category_id", required = false) Long categoryId,
 		@RequestParam(value = "keyword", required = false) String keyword,
-		Pageable pageable,
+		@PageableDefault(size = 20, sort = "id") Pageable pageable,
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(
