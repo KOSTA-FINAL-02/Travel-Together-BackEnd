@@ -40,9 +40,9 @@
 ### 3.2 브랜치 이름
 
 - 형식: `type/기능` (기능은 영어 kebab-case). 이슈 번호는 붙이지 않는다.
-- type은 커밋 type과 같은 단어를 쓴다. 예: `feat`, `bug`, `refactor`, `chore`
+- type은 커밋 type과 같은 단어를 쓴다. 예: `feature`, `bug`, `refactor`, `chore`
 - 브랜치 하나에 기능 하나를 담는다. 그 기능의 CRUD는 한 브랜치에서 모두 만든다.
-- 예: `feat/place-bookmark`(장소 북마크 기능), `bug/expense-split`, `chore/global-common`
+- 예: `feature/place-bookmark`(장소 북마크 기능), `bug/expense-split`, `chore/global-common`
 
 ### 3.3 커밋 메시지
 
