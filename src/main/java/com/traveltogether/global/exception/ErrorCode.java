@@ -13,6 +13,8 @@ public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(40000, HttpStatus.BAD_REQUEST, "잘못된 입력값입니다."),
 	INVALID_INVITATION_CODE(40001, HttpStatus.BAD_REQUEST, "코드가 유효하지 않습니다."),
+	INVALID_SPLIT_AMOUNT(40002, HttpStatus.BAD_REQUEST, "분담 금액이 올바르지 않습니다. 모두 생략하거나, 합계가 지출 금액과 같아야 합니다."),
+	INVALID_SPLIT_MEMBER(40003, HttpStatus.BAD_REQUEST, "분담자는 여행의 현재 멤버여야 하고 중복될 수 없습니다."),
 
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),

@@ -1,5 +1,6 @@
 package com.traveltogether.expense.controller;
 
+import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
 import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.response.BaseResponseDto;
@@ -11,17 +12,30 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 여행 멤버 본인의 예산 입력·수정 */
+/** 지출 API: 지출 등록·정산 자동 분배, 여행 멤버 본인의 예산 입력·수정 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
 public class ExpenseController {
 	/** 예산 처리를 맡는 서비스 */
 	private final ExpenseService expenseService;
+
+	/**
+	 * 지출 등록 및 정산 자동 분배
+	 * 결제자는 토큰의 회원이다. 분담자를 생략하면 여행 멤버 전체로 1/N 분배한다. 응답은 등록된 지출 id다
+	 */
+	@PostMapping("/expenses")
+	public ResponseEntity<BaseResponseDto<Long>> createExpense(@AuthenticationPrincipal CustomMemberDetails member,
+		@PathVariable("trip_id") Long tripId, @Valid @RequestBody CreateExpenseRequestDto requestDto) {
+
+		return BaseResponseDto.created(expenseService.createExpense(member.memberId(), tripId, requestDto),
+			"지출이 등록되었습니다.");
+	}
 
 	/**
 	 * 여행 본인 예산 조회

@@ -2,10 +2,26 @@ package com.traveltogether.expense.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
+import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
+import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.repository.ExpenseRepository;
+import com.traveltogether.expense.repository.SettlementRepository;
+import com.traveltogether.member.entity.Member;
+import com.traveltogether.trip.entity.Trip;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
@@ -17,7 +33,10 @@ import com.traveltogether.trip.service.TripMemberService;
 class ExpenseServiceImplTest {
 
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
-	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService);
+	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
+	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
+	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService, expenseRepository,
+		settlementRepository);
 
 	/** 멤버의 예산이 입력한 값으로 바뀐다. 처음 생성된 멤버의 예산은 0이다 */
 	@Test
@@ -59,5 +78,118 @@ class ExpenseServiceImplTest {
 		assertThatThrownBy(() -> expenseService.updateBudget(3L, 1L, 100))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+	}
+
+	/** id만 있는 회원 mock */
+	private Member member(long id) {
+		Member member = mock(Member.class);
+		when(member.getId()).thenReturn(id);
+		return member;
+	}
+
+	/** 회원 id들로 여행의 현재 멤버 목록을 만들고, 1번 회원을 결제자로 연결한다 */
+	private void givenActiveMembers(long... memberIds) {
+		Trip trip = mock(Trip.class);
+		List<TripMember> members = new java.util.ArrayList<>();
+		for (long id : memberIds) {
+			members.add(TripMember.createGuest(trip, member(id)));
+		}
+		when(tripMemberService.getActiveTripMember(1L, memberIds[0])).thenReturn(members.get(0));
+		when(trip.getTripMembers()).thenReturn(members);
+		when(expenseRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+	}
+
+	private CreateExpenseRequestDto request(int amount, SplitRequestDto... splits) {
+		return new CreateExpenseRequestDto("라면", BigDecimal.valueOf(amount), LocalDate.of(2026, 12, 14), null,
+			splits.length == 0 ? null : List.of(splits));
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<Settlement> savedSettlements() {
+		ArgumentCaptor<List<Settlement>> captor = ArgumentCaptor.forClass(List.class);
+		verify(settlementRepository).saveAll(captor.capture());
+		return captor.getValue();
+	}
+
+	/** 분담자를 생략하면 전체 멤버로 1/N 분배하고, 결제자 몫은 정산에서 빠진다. 나머지 1원은 앞 순번이 낸다 */
+	@Test
+	void createExpenseAutoSplitTest() {
+		givenActiveMembers(1L, 2L, 3L);
+
+		expenseService.createExpense(1L, 1L, request(1000));
+
+		List<Settlement> settlements = savedSettlements();
+		assertThat(settlements).hasSize(2);
+		// 1000원 / 3명 = 334, 333, 333. 결제자(1번, 334원)는 빠지므로 2·3번만 333원
+		assertThat(settlements).extracting(Settlement::getAmount).containsExactly(333, 333);
+	}
+
+	/** 금액을 직접 지정하면 그대로 저장하고 합계가 맞아야 한다 */
+	@Test
+	void createExpenseGivenSplitTest() {
+		givenActiveMembers(1L, 2L, 3L);
+
+		expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(1L, BigDecimal.valueOf(1000)),
+			new SplitRequestDto(2L, BigDecimal.valueOf(2000))));
+
+		List<Settlement> settlements = savedSettlements();
+		assertThat(settlements).hasSize(1);
+		assertThat(settlements.get(0).getAmount()).isEqualTo(2000);
+	}
+
+	/** 일부 인원만 골라 금액 없이 보내면 그 인원끼리 균등 분배한다 */
+	@Test
+	void createExpensePartialSplitTest() {
+		givenActiveMembers(1L, 2L, 3L);
+
+		expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(1L, null), new SplitRequestDto(3L, null)));
+
+		List<Settlement> settlements = savedSettlements();
+		assertThat(settlements).hasSize(1);
+		assertThat(settlements.get(0).getAmount()).isEqualTo(1500);
+	}
+
+	/** 금액 합계가 다르거나 일부만 금액이 있으면 거절하고 아무것도 저장하지 않는다 */
+	@Test
+	void createExpenseInvalidAmountTest() {
+		givenActiveMembers(1L, 2L);
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(1L, BigDecimal.valueOf(1000)), new SplitRequestDto(2L, BigDecimal.valueOf(1000)))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_AMOUNT));
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(1L, BigDecimal.valueOf(3000)), new SplitRequestDto(2L, null))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_AMOUNT));
+		verify(expenseRepository, never()).save(any());
+	}
+
+	/** 여행 멤버가 아닌 사람이나 중복된 사람을 분담자로 넣으면 거절한다 */
+	@Test
+	void createExpenseInvalidMemberTest() {
+		givenActiveMembers(1L, 2L);
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(9L, null))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_MEMBER));
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000,
+			new SplitRequestDto(2L, null), new SplitRequestDto(2L, null))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_MEMBER));
+	}
+
+	/** 여행 멤버가 아니면 등록할 수 없다 */
+	@Test
+	void createExpenseNotMemberTest() {
+		when(tripMemberService.getActiveTripMember(1L, 3L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> expenseService.createExpense(3L, 1L, request(3000)))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(expenseRepository, never()).save(any());
 	}
 }
