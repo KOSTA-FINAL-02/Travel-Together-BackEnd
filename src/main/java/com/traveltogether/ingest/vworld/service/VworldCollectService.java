@@ -6,24 +6,19 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.traveltogether.ingest.common.CollectAllResponse;
 import com.traveltogether.ingest.common.CollectLock;
-import com.traveltogether.ingest.common.CollectTestResponse;
 import com.traveltogether.ingest.progress.CollectProgress;
 import com.traveltogether.ingest.progress.CollectProgressRepository;
 import com.traveltogether.ingest.vworld.client.VworldClient;
 import com.traveltogether.ingest.vworld.config.VworldProperties;
-import com.traveltogether.ingest.vworld.dto.CheckCountResponse;
-import com.traveltogether.ingest.vworld.dto.CheckPageResponse;
-import com.traveltogether.ingest.vworld.dto.VworldItem;
 import com.traveltogether.ingest.vworld.dto.VworldPage;
 import com.traveltogether.ingest.vworld.repository.VworldPlaceRepository;
 
@@ -32,14 +27,14 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Collects VWorld places into vworld_place.
- * collectTest: page 1 of each configured category code.
  * collectAll: every page of every code marked 저장 in the classification CSV, resuming from collect_progress.
  * Each page is saved in its own transaction (TransactionTemplate), so a stopped run resumes from the next page.
- * Both collects hold the VWORLD lock, so they never run at the same time.
+ * The collect holds the VWORLD lock, so two runs never overlap.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class VworldCollectService {
 
 	public static final String SOURCE = "VWORLD";
@@ -139,80 +134,6 @@ public class VworldCollectService {
 		} catch (RuntimeException e) {
 			log.warn("VWorld markError failed: category={}", code, e);
 		}
-	}
-
-	public List<CollectTestResponse> collectTest() {
-		return collectLock.run(SOURCE, this::collectFirstPages);
-	}
-
-	private List<CollectTestResponse> collectFirstPages() {
-		List<CollectTestResponse> results = new ArrayList<>();
-		for (String categoryCode : properties.categoryCodes()) {
-			try {
-				VworldPage page = client.searchPlaces(categoryCode, 1, properties.size());
-				int saved = repository.upsertAll(page.items(), categoryCode);
-				results.add(CollectTestResponse.success(categoryCode, page.totalCount(), page.items().size(), saved));
-			} catch (RuntimeException e) {
-				log.warn("VWorld collect failed: category={}", categoryCode, e);
-				results.add(CollectTestResponse.failure(categoryCode, e.getMessage()));
-			}
-		}
-		return results;
-	}
-
-	/**
-	 * Requests the given pages of one category code with the max size, without saving.
-	 * Checks whether later pages are served. A failed page does not stop the others.
-	 */
-	public List<CheckPageResponse> checkPages(String categoryCode, List<Integer> pages) {
-		List<CheckPageResponse> results = new ArrayList<>();
-		for (int pageNo : pages) {
-			try {
-				VworldPage page = client.searchPlaces(categoryCode, pageNo, properties.size());
-				List<VworldItem> items = page.items();
-				String firstId = items.isEmpty() ? null : items.getFirst().id();
-				String lastId = items.isEmpty() ? null : items.getLast().id();
-				results.add(new CheckPageResponse(pageNo, page.totalCount(), items.size(), firstId, lastId, null));
-			} catch (RuntimeException e) {
-				log.warn("VWorld page check failed: category={} page={}", categoryCode, pageNo, e);
-				results.add(new CheckPageResponse(pageNo, 0, 0, null, null, e.getMessage()));
-			}
-		}
-		return results;
-	}
-
-	/**
-	 * Requests every code marked 저장 in the classification CSV once with size=1, to get its total count.
-	 * Nothing is saved. A failed code does not stop the others.
-	 */
-	public CheckCountResponse checkCounts() {
-		List<CheckCountResponse.CodeCount> codes = new ArrayList<>();
-		Map<String, long[]> sums = new LinkedHashMap<>(); // app category -> {code count, item count}
-		long total = 0;
-
-		for (String[] row : readSaveRows()) {
-			String code = row[0];
-			String detail = row[4];
-			String appCategory = row[6];
-			long count = 0;
-			String error = null;
-			try {
-				count = client.searchPlaces(code, 1, 1).totalCount();
-			} catch (RuntimeException e) {
-				log.warn("VWorld count check failed: category={}", code, e);
-				error = e.getMessage();
-			}
-			codes.add(new CheckCountResponse.CodeCount(code, detail, appCategory, count, error));
-			long[] sum = sums.computeIfAbsent(appCategory, k -> new long[2]);
-			sum[0]++;
-			sum[1] += count;
-			total += count;
-		}
-
-		Map<String, CheckCountResponse.CategorySum> byAppCategory = new LinkedHashMap<>();
-		sums.forEach((k, v) -> byAppCategory.put(k, new CheckCountResponse.CategorySum((int) v[0], v[1])));
-		log.info("VWorld count check finished: codes={} total={}", codes.size(), total);
-		return new CheckCountResponse(codes, byAppCategory, total);
 	}
 
 	/**

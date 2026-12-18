@@ -1,7 +1,5 @@
 package com.traveltogether.ingest.vworld.config;
 
-import java.util.List;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -13,7 +11,6 @@ public record VworldProperties(
 		String addressUrl,
 		String apiKey,
 		int size,
-		int maxCallsPerRun,
-		List<String> categoryCodes
+		int maxCallsPerRun
 ) {
 }

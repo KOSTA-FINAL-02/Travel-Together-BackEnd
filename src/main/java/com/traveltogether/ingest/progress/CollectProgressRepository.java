@@ -1,5 +1,6 @@
 package com.traveltogether.ingest.progress;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Repository
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class CollectProgressRepository {
 
 	private static final RowMapper<CollectProgress> ROW_MAPPER = (rs, rowNum) -> new CollectProgress(

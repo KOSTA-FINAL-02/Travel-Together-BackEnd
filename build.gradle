@@ -29,7 +29,8 @@ dependencies {
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.3'
 	implementation 'org.springframework.boot:spring-boot-starter-restclient'
 	implementation 'org.geotools:gt-shapefile:35.3'
-	runtimeOnly 'org.postgresql:postgresql'
+	// implementation (not runtimeOnly): PlaceSnapshotLoader uses the driver's COPY API
+	implementation 'org.postgresql:postgresql'
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
