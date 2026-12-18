@@ -3,6 +3,7 @@ package com.traveltogether.place.service.impl;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.dto.request.CreateBookmarkRequestDto;
+import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
 import com.traveltogether.place.entity.Bookmark;
 import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.repository.BookmarkRepository;
@@ -11,6 +12,7 @@ import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -55,5 +57,24 @@ public class BookmarkServiceImpl implements BookmarkService {
             throw new CustomException(ErrorCode.ALREADY_BOOKMARKED_PLACE);
         }
 
+    }
+
+    /**
+     * 전체 북마크 조회
+     *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetBookmarksResponseDto> getBookmarks(Long memberId, Long tripId) {
+        // 여행 멤버인지 확인
+        tripMemberService.getActiveTripMember(tripId, memberId);
+
+        // 북마크 조회
+        List<Bookmark> bookmarks = bookmarkRepository.findByTripIdOrderByIdDesc(tripId);
+
+
+        return bookmarks.stream().map(bookmark -> GetBookmarksResponseDto.from(bookmark, bookmark.getPlace())).toList();
     }
 }
