@@ -11,6 +11,16 @@ public interface TripMemberService {
     Long createTripMember(Long memberId, JoinTripRequestDto requestDto);
 
     /**
+     * 여행 나가기
+     */
+    void deleteTripMember(Long memberId, Long tripId);
+
+    /**
+     * 여행 강퇴
+     */
+    void deleteTripMemberByHost (Long memberId, Long tripMemberId, Long tripId);
+
+    /**
      * 여행의 현재 멤버 조회 (멤버가 아니거나 나갔으면 FORBIDDEN)
      */
     TripMember getActiveTripMember(Long tripId, Long memberId);

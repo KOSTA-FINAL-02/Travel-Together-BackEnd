@@ -7,6 +7,7 @@ import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.enums.TripRole;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
@@ -42,6 +43,11 @@ public class TripMemberServiceImpl implements TripMemberService {
             throw new CustomException(ErrorCode.ALREADY_JOINED);
         }
 
+        // 나간 이력이 있으면 재참여 불가
+        if (tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNotNull(trip.getId(), memberId)) {
+            throw new CustomException(ErrorCode.CANNOT_REJOIN);
+        }
+
 
         // 저장
         TripMember tripMember = TripMember.createGuest(trip, member);
@@ -49,6 +55,59 @@ public class TripMemberServiceImpl implements TripMemberService {
 
 
         return trip.getId();
+    }
+
+    /**
+     * 여행 나가기
+     *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional
+    public void deleteTripMember(Long memberId, Long tripId) {
+        // 여행 멤버 여부 확인
+        TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_MEMBER_NOT_FOUND));
+
+        // 호스트가 아닌지 확인(호스트는 나갈 수 없다)
+        if(tripMember.getRole() == TripRole.HOST){
+            throw new CustomException(ErrorCode.HOST_CANNOT_LEAVE);
+        }
+
+        // 여행 나가기
+        tripMember.leave();
+
+    }
+
+    /**
+     * 여행 강퇴
+     *
+     * @param memberId
+     * @param tripMemberId
+     * @param tripId
+     */
+    @Override
+    @Transactional
+    public void deleteTripMemberByHost(Long memberId, Long tripMemberId, Long tripId) {
+        // 방장 여행 멤버 여부 확인
+        TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_MEMBER_NOT_FOUND));
+
+        // 호스트인지 확인
+        if(tripMember.getRole() != TripRole.HOST){
+            throw new CustomException(ErrorCode.GUEST_CANNOT_KICK);
+        }
+
+        // 강퇴 멤버 여행 멤버 여부 확인
+        TripMember kickTripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, tripMemberId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_MEMBER_NOT_FOUND));
+
+        // 호스트가 아닌지 확인(호스트는 나갈 수 없다)
+        if(kickTripMember.getRole() == TripRole.HOST){
+            throw new CustomException(ErrorCode.HOST_CANNOT_LEAVE);
+        }
+
+        // 여행 나가기
+        kickTripMember.leave();
+
     }
 
     /**
