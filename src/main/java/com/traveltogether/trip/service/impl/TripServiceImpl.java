@@ -1,5 +1,6 @@
 package com.traveltogether.trip.service.impl;
 
+import com.traveltogether.course.service.CourseService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
@@ -38,6 +39,7 @@ public class TripServiceImpl implements TripService {
     private final MemberService memberService;
     private final RegionService regionService;
     private final TripMemberRepository tripMemberRepository;
+    private final CourseService courseService;
 
     /**
      * 여행 생성
@@ -64,7 +66,7 @@ public class TripServiceImpl implements TripService {
         tripMemberRepository.save(tripMember);
 
         // 일차별 코스 생성
-
+        courseService.createCourses(trip);
 
         return trip.getId();
     }
@@ -136,6 +138,9 @@ public class TripServiceImpl implements TripService {
             }
 
             trip.updateDate(startDate, endDate);
+
+            // 일차별 코스 날짜 수정
+            courseService.updateCourseDates(trip);
         }
 
         // 지역 수정
