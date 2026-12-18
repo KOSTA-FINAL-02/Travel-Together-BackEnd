@@ -2,6 +2,7 @@ package com.traveltogether.trip.service;
 
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.entity.TripMember;
+import java.util.List;
 
 public interface TripMemberService {
 
@@ -21,8 +22,13 @@ public interface TripMemberService {
     void deleteTripMemberByHost (Long memberId, Long tripMemberId, Long tripId);
 
     /**
-     * 여행의 현재 멤버 조회 (멤버가 아니거나 나갔으면 FORBIDDEN)
+     * 여행의 현재 멤버 여부 조회 (멤버가 아니거나 나갔으면 FORBIDDEN)
      */
     TripMember getActiveTripMember(Long tripId, Long memberId);
+
+    /**
+     * 여행의 현재 멤버 목록조회
+     */
+    List<TripMember> getActiveTripMembers(Long tripId);
 
 }
