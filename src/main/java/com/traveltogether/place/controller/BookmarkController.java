@@ -10,6 +10,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,7 +29,6 @@ public class BookmarkController {
      * @param member
      * @param tripId
      * @param requestDto
-     * @return
      */
     @PostMapping
     public ResponseEntity<BaseResponseDto<Long>> createBookmark(@AuthenticationPrincipal
@@ -39,14 +39,25 @@ public class BookmarkController {
     }
 
     /**
-     * 북마크 조회
+     * 북마크 조북
      * @param member
      * @param tripId
-     * @return
      */
     @GetMapping
     public ResponseEntity<BaseResponseDto<List<GetBookmarksResponseDto>>> getBookmarks(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
         return BaseResponseDto.ok(bookmarkService.getBookmarks(member.memberId(), tripId));
+    }
+
+    /**
+     * 북마크 삭제
+     * @param member
+     * @param tripId
+     * @param placeId
+     */
+    @DeleteMapping("/{place_id}")
+    public ResponseEntity<BaseResponseDto<Void>> deleteBookmark(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id")Long tripId, @PathVariable("place_id") Long placeId){
+        bookmarkService.deleteBookmark(member.memberId(), tripId, placeId);
+        return BaseResponseDto.ok(null);
     }
 
 }
