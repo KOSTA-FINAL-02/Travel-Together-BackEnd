@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.traveltogether.global.exception.CustomException;
@@ -15,6 +16,7 @@ import com.traveltogether.global.exception.ErrorCode;
  * never run at once and overwrite each other's collect_progress. Works within one server instance.
  */
 @Component
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class CollectLock {
 
 	private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();

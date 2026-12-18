@@ -3,6 +3,7 @@ package com.traveltogether.ingest.tourapi.repository;
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Repository
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class TourApiPlaceRepository {
 
 	private static final String UPSERT_SQL = """

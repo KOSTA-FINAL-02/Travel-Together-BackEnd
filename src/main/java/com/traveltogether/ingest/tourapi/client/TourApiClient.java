@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -27,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Slf4j
 @Component
 @EnableConfigurationProperties(TourApiProperties.class)
+@ConditionalOnProperty(name = "ingest.auto-collect.enabled", havingValue = "true")
 public class TourApiClient {
 
 	private static final String SUCCESS_CODE = "0000";

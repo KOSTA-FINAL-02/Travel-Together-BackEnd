@@ -1,0 +1,7 @@
+# Only for the machine that builds the place data: adds PostGIS to the database of compose.yml.
+# Same container and volume as compose.yml, so the data stays.
+# Start: docker compose -f compose.yml -f compose.ingest.yml up -d --build
+services:
+  postgres:
+    image: travel-together-postgres:pg18-postgis
+    build: ./db
