@@ -15,4 +15,9 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
     @Query("select b.place.id from Bookmark b where b.trip.id = :tripId and b.place.id in :placeIds")
     Set<Long> findBookmarkedPlaceIds(@Param("tripId") Long tripId, @Param("placeIds") List<Long> placeIds);
 
+    /**
+     * 장소 북마크 여부 조회
+     */
+    boolean existsByTripIdAndPlaceId(Long tripId, Long placeId);
+
 }
