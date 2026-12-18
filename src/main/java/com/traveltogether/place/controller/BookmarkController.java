@@ -23,6 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookmarkController {
     private final BookmarkService bookmarkService;
 
+    /**
+     * 북마크 생성
+     * @param member
+     * @param tripId
+     * @param requestDto
+     * @return
+     */
     @PostMapping
     public ResponseEntity<BaseResponseDto<Long>> createBookmark(@AuthenticationPrincipal
         CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
@@ -31,6 +38,12 @@ public class BookmarkController {
         return BaseResponseDto.created(bookmarkId, "북마크가 추가되었습니다.");
     }
 
+    /**
+     * 북마크 조회
+     * @param member
+     * @param tripId
+     * @return
+     */
     @GetMapping
     public ResponseEntity<BaseResponseDto<List<GetBookmarksResponseDto>>> getBookmarks(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
         return BaseResponseDto.ok(bookmarkService.getBookmarks(member.memberId(), tripId));
