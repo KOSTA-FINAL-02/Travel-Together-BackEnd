@@ -50,6 +50,10 @@ public class TripMember extends BaseEntity {
     private LocalDateTime leftAt;
     private LocalDateTime respondedAt;
 
+    // 멤버 본인의 예산
+    @Column(name = "budget", nullable = false)
+    private int budget;
+
 
     @OneToMany(mappedBy = "tripMember", cascade = CascadeType.REMOVE)
     private List<AvailableDate> availableDates = new ArrayList<>();
@@ -69,6 +73,11 @@ public class TripMember extends BaseEntity {
     // 멤버
     public static TripMember createGuest(Trip trip, Member member) {
         return new TripMember(trip, member, TripRole.GUEST);
+    }
+
+    // 예산 수정
+    public void updateBudget(int budget) {
+        this.budget = budget;
     }
 
 }
