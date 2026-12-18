@@ -130,6 +130,7 @@ public class TripMemberServiceImpl implements TripMemberService {
      * @param tripId
      */
     @Override
+    @Transactional(readOnly = true)
     public List<TripMember> getActiveTripMembers(Long tripId) {
         return tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
     }
