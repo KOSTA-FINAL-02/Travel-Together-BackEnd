@@ -30,6 +30,27 @@ class ExpenseServiceImplTest {
 		assertThat(tripMember.getBudget()).isEqualTo(30000);
 	}
 
+	/** 저장된 본인 예산을 돌려준다. 입력한 적 없으면 0이다 */
+	@Test
+	void getBudgetTest() {
+		TripMember tripMember = TripMember.createGuest(null, null);
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(tripMember);
+		assertThat(expenseService.getBudget(2L, 1L)).isZero();
+
+		tripMember.updateBudget(30000);
+		assertThat(expenseService.getBudget(2L, 1L)).isEqualTo(30000);
+	}
+
+	/** 여행 멤버가 아니면 조회도 FORBIDDEN이다 */
+	@Test
+	void getBudgetNotMemberTest() {
+		when(tripMemberService.getActiveTripMember(1L, 3L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> expenseService.getBudget(3L, 1L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+	}
+
 	/** 여행 멤버가 아니면 FORBIDDEN이고 예산은 바뀌지 않는다 */
 	@Test
 	void updateBudgetNotMemberTest() {

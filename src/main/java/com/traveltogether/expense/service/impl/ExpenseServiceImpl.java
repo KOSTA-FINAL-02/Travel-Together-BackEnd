@@ -30,4 +30,16 @@ public class ExpenseServiceImpl implements ExpenseService {
 		tripMember.updateBudget(budget);
 		return tripMember.getBudget();
 	}
+
+	/**
+	 * 여행 본인 예산 조회
+	 *
+	 * @param memberId
+	 * @param tripId
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public int getBudget(Long memberId, Long tripId) {
+		return tripMemberService.getActiveTripMember(tripId, memberId).getBudget();
+	}
 }
