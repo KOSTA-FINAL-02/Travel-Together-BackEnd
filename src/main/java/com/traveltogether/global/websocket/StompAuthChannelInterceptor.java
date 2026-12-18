@@ -39,8 +39,9 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 	/**
 	 * 구독할 수 있는 여행방 주소(지금은 채팅만). 브로커가 와일드카드(/topic/trips/**)도 받아 주므로 정확한 형태만 허용한다.
 	 * 다른 도메인의 실시간 주소가 생기면 여기에 경로를 더한다. 예: /topic/trips/{trip_id}/courses
+	 * 브로커는 주소를 문자열로 비교하므로, 메시지가 가는 /topic/trips/1/...과 다른 앞자리 0(/01)은 받지 않는다.
 	 */
-	private static final Pattern TRIP_TOPIC = Pattern.compile("^/topic/trips/(\\d{1,18})/messages$");
+	private static final Pattern TRIP_TOPIC = Pattern.compile("^/topic/trips/([1-9]\\d{0,17})/messages$");
 
 	private final JwtProvider jwtProvider;
 	private final MemberService memberService;
