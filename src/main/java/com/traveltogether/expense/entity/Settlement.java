@@ -20,6 +20,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** 정산: 지출 하나에서 참여자 한 명이 결제자에게 보낼 금액. 지출·참여자 조합은 하나만 가능하다 */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -31,6 +32,7 @@ public class Settlement extends BaseEntity {
 	@Column(name = "settlement_id")
 	private Long id;
 
+	// 정산 대상 지출
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "expense_id", nullable = false)
 	private Expense expense;
@@ -40,6 +42,7 @@ public class Settlement extends BaseEntity {
 	@JoinColumn(name = "member_id", nullable = false)
 	private Member member;
 
+	// 보낼 금액(기본은 지출 금액의 1/N)
 	@Column(name = "amount", nullable = false)
 	private Integer amount;
 
@@ -54,6 +57,7 @@ public class Settlement extends BaseEntity {
 		this.amount = amount;
 	}
 
+	/** 정산 완료 처리: 완료일을 지금으로 기록한다 */
 	public void settle() {
 		this.endedAt = LocalDateTime.now();
 	}
