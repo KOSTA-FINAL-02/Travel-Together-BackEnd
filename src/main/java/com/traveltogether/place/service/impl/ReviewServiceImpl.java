@@ -5,6 +5,7 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.place.dto.request.CreateReviewRequestDto;
+import com.traveltogether.place.dto.response.GetReviewsResponseDto;
 import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.entity.Review;
 import com.traveltogether.place.entity.ReviewChip;
@@ -59,9 +60,23 @@ public class ReviewServiceImpl implements ReviewService {
         // 리뷰 칩 저장
         chips.forEach(review :: addReviewChip);
 
-
-
-
         return reviewRepository.save(review).getId();
+    }
+
+    /**
+     * 장소에 대한 리뷰 조회
+     *
+     * @param placeId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetReviewsResponseDto> getReviews(Long placeId) {
+        // 장소 유효성
+        placeService.getPlace(placeId);
+
+        // 리뷰 조회
+        List<Review> reviews= reviewRepository.findByPlaceIdOrderByIdDesc(placeId);
+
+        return reviews.stream().map(GetReviewsResponseDto::from).toList();
     }
 }
