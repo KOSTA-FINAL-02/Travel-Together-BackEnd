@@ -7,7 +7,7 @@ import com.traveltogether.trip.enums.TripStatus;
 import java.time.LocalDate;
 import java.util.List;
 
-public record GetTripsResponseDto(@JsonProperty("trip_id") Long tripId,
+public record GetTripDetailResponseDto(@JsonProperty("trip_id") Long tripId,
                                   @JsonProperty("trip_name") String tripName,
                                   int duration,
                                   @JsonProperty("start_date") LocalDate startDate,
@@ -21,11 +21,11 @@ public record GetTripsResponseDto(@JsonProperty("trip_id") Long tripId,
 
     }
     // Entity -> DTO
-    public static GetTripsResponseDto from(Trip trip, List<TripMember> members){
+    public static GetTripDetailResponseDto from(Trip trip, List<TripMember> members){
         TripStatus status = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now())
             ? TripStatus.COMPLETED : TripStatus.UPCOMING;
 
-        return new GetTripsResponseDto(trip.getId(), trip.getTripName(), trip.getDuration(), trip.getStartDate(), trip.getEndDate(),
+        return new GetTripDetailResponseDto(trip.getId(), trip.getTripName(), trip.getDuration(), trip.getStartDate(), trip.getEndDate(),
                                        trip.getRegion() != null ? trip.getRegion().getId() : null, trip.getRegion() != null ? trip.getRegion().getRegionName() : null, status, members.stream().map(member -> new TripMemberSummary(member.getMember().getNickname())).toList());
     }
 
