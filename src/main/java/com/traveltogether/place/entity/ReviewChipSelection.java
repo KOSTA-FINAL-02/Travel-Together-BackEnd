@@ -34,4 +34,11 @@ public class ReviewChipSelection {
 
 
 
+    // 리뷰 칩 객체 생성
+    public static ReviewChipSelection of(Review review, ReviewChip reviewChip) {
+        ReviewChipSelection selection = new ReviewChipSelection();
+        selection.review = review;
+        selection.reviewChip = reviewChip;
+        return selection;
+    }
 }

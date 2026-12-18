@@ -43,4 +43,17 @@ public class Review extends BaseEntity {
     @OneToMany(mappedBy ="review", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReviewChipSelection> reviewChipSelections = new ArrayList<>();
 
+    // 리뷰 객체 생성
+    public static Review create(Member member, Place place, String content){
+        Review review = new Review();
+        review.member = member;
+        review.place = place;
+        review.content = content;
+        return review;
+    }
+
+    // 리뷰에 칩 붙이기
+    public void addReviewChip(ReviewChip reviewChip){
+        reviewChipSelections.add(ReviewChipSelection.of(this, reviewChip));
+    }
 }
