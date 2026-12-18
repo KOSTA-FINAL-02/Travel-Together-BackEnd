@@ -46,4 +46,4 @@ out/
 ingest-report/
 
 ### Place snapshot (not in git: size, VWorld redistribution terms unconfirmed) ###
-ingest-snapshot/
+place-snapshot/
