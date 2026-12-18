@@ -1,5 +1,6 @@
 package com.traveltogether.trip.service.impl;
 
+import com.traveltogether.course.service.CourseService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
@@ -38,6 +39,7 @@ public class TripServiceImpl implements TripService {
     private final MemberService memberService;
     private final RegionService regionService;
     private final TripMemberRepository tripMemberRepository;
+    private final CourseService courseService;
 
     /**
      * 여행 생성
@@ -64,7 +66,7 @@ public class TripServiceImpl implements TripService {
         tripMemberRepository.save(tripMember);
 
         // 일차별 코스 생성
-        courseService.createCourseDates(trip);
+        courseService.createCourses(trip);
 
 
         return trip.getId();
@@ -137,7 +139,7 @@ public class TripServiceImpl implements TripService {
             }
 
             trip.updateDate(startDate, endDate);
-            courseService.updateCourses(trip);
+            courseService.updateCourseDates(trip);
         }
 
         // 지역 수정
@@ -168,7 +170,18 @@ public class TripServiceImpl implements TripService {
     /**
      * 여행 유효성 검사
      */
-    private Trip findTrip(Long tripId){
+    public Trip findTrip(Long tripId){
         return tripRepository.findById(tripId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_NOT_FOUND));
+    }
+
+    /**
+     * 여행 멤버 확인 (다른 도메인에서 사용)
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public void validateTripMember(Long memberId, Long tripId) {
+        if (!tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
     }
 }
