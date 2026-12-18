@@ -4,6 +4,7 @@ import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.entity.Trip;
 import java.util.List;
 
 public interface TripService {
@@ -25,5 +26,15 @@ public interface TripService {
     GetTripResponseDto updateTrip(Long memberId, Long tripId, UpdateTripRequestDto requestDto);
 
 
+    /**
+     * 여행 유효성 검사
+     * @param tripId
+     * @return
+     */
+    Trip findTrip(Long tripId);
 
+    /**
+     * 여행 멤버 확인 (현재 참여 중이 아니면 FORBIDDEN)
+     */
+    void validateTripMember(Long memberId, Long tripId);
 }

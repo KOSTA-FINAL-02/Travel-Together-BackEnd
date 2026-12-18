@@ -11,6 +11,7 @@ import com.traveltogether.trip.enums.TripRole;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,7 +112,7 @@ public class TripMemberServiceImpl implements TripMemberService {
     }
 
     /**
-     * 여행의 현재 멤버 조회
+     * 여행의 현재 멤버 여부조회
      *
      * @param tripId
      * @param memberId
@@ -121,5 +122,16 @@ public class TripMemberServiceImpl implements TripMemberService {
     public TripMember getActiveTripMember(Long tripId, Long memberId) {
         return tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId)
             .orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+    }
+
+    /**
+     * 여행의 현재 멤버 목록조회
+     *
+     * @param tripId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<TripMember> getActiveTripMembers(Long tripId) {
+        return tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
     }
 }
