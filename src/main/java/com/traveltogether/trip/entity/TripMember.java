@@ -24,8 +24,11 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
+/** 변경된 컬럼만 UPDATE한다. 예산 저장과 탈퇴·강퇴(leftAt)가 서로의 값을 덮어쓰지 않게 하려는 것이다 */
 @Entity
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "trip_member", uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "trip_id"}))
@@ -49,6 +52,10 @@ public class TripMember extends BaseEntity {
 
     private LocalDateTime leftAt;
     private LocalDateTime respondedAt;
+
+    // 멤버 본인의 예산
+    @Column(name = "budget", nullable = false)
+    private int budget;
 
 
     @OneToMany(mappedBy = "tripMember", cascade = CascadeType.REMOVE)
@@ -76,5 +83,10 @@ public class TripMember extends BaseEntity {
         this.leftAt = LocalDateTime.now();
     }
 
+
+    // 예산 수정
+    public void updateBudget(int budget) {
+        this.budget = budget;
+    }
 
 }

@@ -109,4 +109,17 @@ public class TripMemberServiceImpl implements TripMemberService {
         kickTripMember.leave();
 
     }
+
+    /**
+     * 여행의 현재 멤버 조회
+     *
+     * @param tripId
+     * @param memberId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public TripMember getActiveTripMember(Long tripId, Long memberId) {
+        return tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId)
+            .orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+    }
 }
