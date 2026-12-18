@@ -1,5 +1,7 @@
 package com.traveltogether.place.service.impl;
 
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.dto.response.GetPlacesResponseDto;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
 import com.traveltogether.place.entity.Place;
@@ -70,6 +72,17 @@ public class PlaceServiceImpl implements PlaceService {
         Pageable stablePageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                                                  pageable.getSort().and(Sort.by("id"))); // 프론트가 보낸 정렬
         return placeRepository.findPlaces(regionId, categoryId, pattern, stablePageable).getContent();
+    }
+
+    /**
+     * 장소 id로 단건 조회
+     *
+     * @param placeId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Place getPlace(Long placeId) {
+        return placeRepository.findById(placeId).orElseThrow(() -> new CustomException(ErrorCode.PLACE_NOT_FOUND));
     }
 }
 
