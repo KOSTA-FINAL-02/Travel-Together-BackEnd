@@ -1,6 +1,7 @@
 package com.traveltogether.place.entity;
 
 import com.traveltogether.global.entity.BaseEntity;
+import com.traveltogether.member.entity.Member;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,16 +29,16 @@ public class Review extends BaseEntity {
     @Column(name = "review_id")
     private Long id;
 
-    /*@ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", nullable = false)
-    private Member member;*/
+    private Member member;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "place_id", nullable = false)
     private Place place;
 
+    @Column(nullable = false)
     private String content;
-
 
     @OneToMany(mappedBy ="review", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReviewChipSelection> reviewChipSelections = new ArrayList<>();
