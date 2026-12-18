@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -74,7 +75,7 @@ public class TripServiceImpl implements TripService {
      * @param memberId
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<GetTripDetailResponseDto> getMyTrips(Long memberId) {
 
         // 내가 속한 여행 조회
