@@ -5,9 +5,12 @@ import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
+import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.service.AvailableDateService;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
 import jakarta.validation.Valid;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TripController {
     private final TripService tripService;
     private final TripMemberService tripMemberService;
+    private final AvailableDateService availableDateService;
 
     /**
      * 여행 생성
@@ -94,6 +99,27 @@ public class TripController {
     CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @PathVariable("member_id") Long memberId){
         tripMemberService.deleteTripMemberByHost(member.memberId(), memberId, tripId);
         return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 가능한 날짜 저장(교체)
+     */
+    @PutMapping("/{trip_id}/available-dates")
+    public ResponseEntity<BaseResponseDto<Void>> updateAvailableDate(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
+        UpdateAvailableDatesRequestDto requestDto){
+
+        availableDateService.updateAvailableDate(member.memberId(), tripId, requestDto);
+        return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 가능한 날짜 조회
+     */
+    @GetMapping("/{trip_id}/available-dates")
+    public ResponseEntity<BaseResponseDto<List<GetAvailableDatesResponseDto>>> getAvailableDate(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+
+
+        return BaseResponseDto.ok(availableDateService.getAvailableDates(member.memberId(), tripId));
     }
 
 }

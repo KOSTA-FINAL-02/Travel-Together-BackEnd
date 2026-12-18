@@ -64,6 +64,7 @@ public class TripServiceImpl implements TripService {
         tripMemberRepository.save(tripMember);
 
         // 일차별 코스 생성
+        courseService.createCourseDates(trip);
 
 
         return trip.getId();
@@ -136,6 +137,7 @@ public class TripServiceImpl implements TripService {
             }
 
             trip.updateDate(startDate, endDate);
+            courseService.updateCourses(trip);
         }
 
         // 지역 수정
