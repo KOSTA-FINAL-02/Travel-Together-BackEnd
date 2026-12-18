@@ -7,6 +7,7 @@ import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.service.AvailableDateService;
@@ -101,14 +102,24 @@ public class TripController {
     }
 
     /**
-     * 가능한 날짜 추가
+     * 가능한 날짜 저장(교체)
      */
     @PutMapping("/{trip_id}/available-dates")
-    public ResponseEntity<BaseResponseDto<Void>> updateAvailableDate(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @RequestBody
+    public ResponseEntity<BaseResponseDto<Void>> updateAvailableDate(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
         UpdateAvailableDatesRequestDto requestDto){
 
-        availableDateService.UpdateAvailableDate(member.memberId(), tripId, requestDto);
+        availableDateService.updateAvailableDate(member.memberId(), tripId, requestDto);
         return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 가능한 날짜 조회
+     */
+    @GetMapping("/{trip_id}/available-dates")
+    public ResponseEntity<BaseResponseDto<List<GetAvailableDatesResponseDto>>> getAvailableDate(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+
+
+        return BaseResponseDto.ok(availableDateService.getAvailableDates(member.memberId(), tripId));
     }
 
 }

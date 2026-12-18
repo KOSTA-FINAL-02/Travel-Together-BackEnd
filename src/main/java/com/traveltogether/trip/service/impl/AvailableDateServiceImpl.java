@@ -9,7 +9,10 @@ import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.repository.AvailableDateRepository;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.service.AvailableDateService;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +30,7 @@ public class AvailableDateServiceImpl implements AvailableDateService {
      */
     @Override
     @Transactional
-    public void UpdateAvailableDate(Long memberId, Long tripId, UpdateAvailableDatesRequestDto requestDto) {
+    public void updateAvailableDate(Long memberId, Long tripId, UpdateAvailableDatesRequestDto requestDto) {
         // 여행 멤버 유효성체크
         TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(
             ErrorCode.FORBIDDEN));
@@ -51,7 +54,26 @@ public class AvailableDateServiceImpl implements AvailableDateService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<GetAvailableDatesResponseDto> GetAvailableDates(Long tripId) {
-        return List.of();
+    public List<GetAvailableDatesResponseDto> getAvailableDates(Long memberId, Long tripId) {
+        // 멤버 확인
+        if(!tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId)){
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        // 여행 전체 멤버 조회
+        List<TripMember> tripMembers = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
+
+        // 멤버들의 가능 날짜 전체 조회
+        List<AvailableDate> availableDates = availableDateRepository.findByTripMemberInOrderByDateAsc(tripMembers);
+
+        // 멤버별 날짜 묶기
+        Map<Long, List<LocalDate>> datesByTripMemberId = availableDates.stream()
+            .collect(Collectors.groupingBy(availableDate -> availableDate.getTripMember().getId(),
+                                           Collectors.mapping(AvailableDate::getDate, Collectors.toList())));
+
+        return tripMembers.stream()
+            .map(tripMember -> GetAvailableDatesResponseDto.of(tripMember,
+                                                               datesByTripMemberId.getOrDefault(tripMember.getId(), List.of())))
+            .toList();
     }
 }

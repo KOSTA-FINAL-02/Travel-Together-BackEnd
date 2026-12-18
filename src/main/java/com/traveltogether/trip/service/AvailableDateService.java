@@ -9,11 +9,11 @@ public interface AvailableDateService {
     /**
      * 가능한 날짜 추가
      */
-    void UpdateAvailableDate(Long memberId, Long tripId, UpdateAvailableDatesRequestDto requestDto);
+    void updateAvailableDate(Long memberId, Long tripId, UpdateAvailableDatesRequestDto requestDto);
 
     /**
      * 멤버 전체의 가능한 날짜 조회
      */
-    List<GetAvailableDatesResponseDto> GetAvailableDates(Long tripId);
+    List<GetAvailableDatesResponseDto> getAvailableDates(Long memberId, Long tripId);
 
 }
