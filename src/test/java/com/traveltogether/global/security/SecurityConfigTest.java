@@ -25,6 +25,8 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.controller.TripController;
+import com.traveltogether.trip.service.AvailableDateService;
+import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
 
 import jakarta.servlet.Filter;
@@ -46,6 +48,13 @@ class SecurityConfigTest {
 
 	@MockitoBean
 	private MemberService memberService;
+
+	// TripController가 주입받는 나머지 서비스. 없으면 컨텍스트 로딩이 실패한다
+	@MockitoBean
+	private TripMemberService tripMemberService;
+
+	@MockitoBean
+	private AvailableDateService availableDateService;
 
 	private MockMvc mockMvc;
 

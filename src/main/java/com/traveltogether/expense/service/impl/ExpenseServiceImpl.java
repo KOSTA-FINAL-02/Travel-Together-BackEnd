@@ -110,7 +110,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 		// 금액을 하나라도 보냈다면 모두 보내야 하고, 합계가 지출 금액과 같아야 한다
 		boolean useGiven = !useAll && splits.stream().anyMatch(s -> s.amount() != null);
 		if (useGiven) {
-			int sum = 0;
+			// 최대 21억짜리 금액 여러 개를 더해도 넘치지 않도록 long으로 합산한다
+			long sum = 0L;
 			for (SplitRequestDto split : splits) {
 				if (split.amount() == null) {
 					throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);

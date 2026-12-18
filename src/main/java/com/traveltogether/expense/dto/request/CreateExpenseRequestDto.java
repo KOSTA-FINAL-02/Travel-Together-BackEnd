@@ -35,7 +35,7 @@ public record CreateExpenseRequestDto(
 	@JsonProperty("course_place_id") Long coursePlaceId,
 
 	@Valid
-	@JsonProperty("split_with_user_id") List<SplitRequestDto> splitWithUserId) {
+	@JsonProperty("split_with_user_id") List<@NotNull(message = "분담자를 입력해 주세요.") SplitRequestDto> splitWithUserId) {
 
 	/**
 	 * 분담자 한 명. member_id는 회원 ID(여행 멤버여야 함)이고,

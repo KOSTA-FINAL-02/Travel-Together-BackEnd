@@ -1,6 +1,5 @@
 package com.traveltogether.global.exception;
 
-import org.aspectj.weaver.ast.Not;
 import org.springframework.http.HttpStatus;
 
 import lombok.Getter;

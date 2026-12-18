@@ -192,4 +192,17 @@ class ExpenseServiceImplTest {
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 		verify(expenseRepository, never()).save(any());
 	}
+
+	/** 분담 금액이 큰 값이라 int로 더하면 넘쳐서 합계가 맞아 보여도 거절한다 */
+	@Test
+	void createExpenseSumOverflowTest() {
+		givenActiveMembers(1L, 2L, 3L);
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(1,
+			new SplitRequestDto(1L, BigDecimal.valueOf(2147483647)),
+			new SplitRequestDto(2L, BigDecimal.valueOf(2147483647)),
+			new SplitRequestDto(3L, BigDecimal.valueOf(3)))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_AMOUNT));
+	}
 }
