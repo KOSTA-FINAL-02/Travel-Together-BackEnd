@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.traveltogether.trip.entity.TripMember;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +13,7 @@ import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.trip.entity.Trip;
+import com.traveltogether.trip.service.TripMemberService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,14 +22,17 @@ import lombok.RequiredArgsConstructor;
 public class CourseServiceImpl implements CourseService {
 
 	private final CourseRepository courseRepository;
+	private final TripMemberService tripMemberService;
 
 	/**
 	 * 여행의 모든 일차 코스 조회. 장소가 없는 일차도 포함한다.
+	 * 여행의 현재 멤버가 아니면(여행이 없는 경우 포함) FORBIDDEN.
 	 */
 	@Override
 	@Transactional(readOnly = true)
 	public List<GetCourseResponseDto> getCourses(Long tripId, Long memberId) {
-		// TODO: 여행 멤버 확인. trip 도메인에 멤버 확인 메서드가 생기면 추가한다(인수인계 문서 보류 ①)
+		tripMemberService.getActiveTripMember(tripId, memberId);
+
 		return courseRepository.findAllWithPlacesByTripId(tripId).stream()
 			.map(GetCourseResponseDto::from)
 			.toList();
