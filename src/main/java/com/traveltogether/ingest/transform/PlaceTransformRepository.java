@@ -368,11 +368,14 @@ public class PlaceTransformRepository {
 				AND (p.x, p.y) IS DISTINCT FROM (r.fix_x::numeric(10, 7), r.fix_y::numeric(10, 7))
 			""";
 
-	/** Deletes the places left without a region, unless another table points at them. */
+	/**
+	 * Deletes the places left with no address and no region (mostly coordinates outside South Korea), unless
+	 * another table points at them. Places with an address keep region_id NULL and stay in the issue CSV.
+	 */
 	private static final String DELETE_NO_REGION_SQL = """
 			DELETE FROM place p
 			USING tmp_place_region r
-			WHERE p.place_id = r.place_id AND r.region_id IS NULL
+			WHERE p.place_id = r.place_id AND r.region_id IS NULL AND r.addr IS NULL
 				AND NOT EXISTS (SELECT 1 FROM bookmark x WHERE x.place_id = p.place_id)
 				AND NOT EXISTS (SELECT 1 FROM course_place x WHERE x.place_id = p.place_id)
 				AND NOT EXISTS (SELECT 1 FROM review x WHERE x.place_id = p.place_id)
@@ -524,7 +527,7 @@ public class PlaceTransformRepository {
 		return jdbcTemplate.update(APPLY_COORD_SQL);
 	}
 
-	/** @return places deleted because they have no region */
+	/** @return places deleted because they have no address and no region */
 	public int deleteNoRegion() {
 		return jdbcTemplate.update(DELETE_NO_REGION_SQL);
 	}

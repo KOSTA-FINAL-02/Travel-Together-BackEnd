@@ -35,7 +35,8 @@ import lombok.extern.slf4j.Slf4j;
  * 교통 has no CategoryCode and is skipped, and so are the groups in EXCLUDED_GROUPS.
  * Region: the legal eup/myeon/dong boundary that holds the coordinates (emd_boundary, PostGIS). Places whose
  * address sigungu disagrees, or that have no region, are looked up by address (VWorld address API) and fixed;
- * places still without a region are deleted. Every place that needs a look goes to a CSV in ingest.report-dir.
+ * places still without a region are deleted when they have no address (an address keeps them, region_id NULL).
+ * Every place that needs a look goes to a CSV in ingest.report-dir.
  * Holds the PLACE_TRANSFORM lock, so two runs never overlap.
  */
 @Slf4j
@@ -80,7 +81,7 @@ public class PlaceTransformService {
 	/**
 	 * Loads the boundaries if needed, upserts TourAPI first, then VWorld (which skips places TourAPI already has),
 	 * sets region_id of every place from its coordinates, fixes the places that need it by address, writes them to
-	 * a CSV, and deletes the places left without a region.
+	 * a CSV, and deletes the places left with no address and no region.
 	 */
 	@Transactional
 	public PlaceTransformResponse transform() {
@@ -110,7 +111,8 @@ public class PlaceTransformService {
 			log.info("Region match: {} fixes: {} geocodeCalls={} report={}", methods, fixes, geocodeCalls,
 				report.toAbsolutePath());
 			if (regionUnmatched > 0) {
-				log.warn("{} places without a region were kept because another table points at them", regionUnmatched);
+				log.warn("{} places kept without a region (they have an address, or another table points at them); "
+					+ "see {}", regionUnmatched, report.toAbsolutePath());
 			}
 			return new PlaceTransformResponse(tourApi, vworld, categoryByCode.size(), regionMatched, regionUnmatched,
 				deleted, report.toAbsolutePath().toString());
