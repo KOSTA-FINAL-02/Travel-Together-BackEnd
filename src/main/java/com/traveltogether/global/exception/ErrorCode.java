@@ -32,6 +32,7 @@ public enum ErrorCode {
 	TRIP_MEMBER_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "여행에 참여 중인 회원이 아닙니다."),
 	PLACE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다."),
 	BOOKMARK_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "북마크를 찾을 수 없습니다."),
+	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
