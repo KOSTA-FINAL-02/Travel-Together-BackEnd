@@ -2,16 +2,24 @@ package com.traveltogether.global.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.security.Principal;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
@@ -46,6 +54,47 @@ class StompAuthChannelInterceptorTest {
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
+	}
+
+	/** 등록 직후 확인에서 멤버가 아니면(그 사이 강퇴) 같은 연결·구독 id의 UNSUBSCRIBE를 브로커에 넣는다 */
+	@Test
+	void afterSubscribeRemovedTest() {
+		SimpleBrokerMessageHandler broker = mock(SimpleBrokerMessageHandler.class);
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		interceptor.afterMessageHandled(subscribe("/topic/trips/1/messages"), channel, broker, null);
+
+		ArgumentCaptor<Message<?>> captor = ArgumentCaptor.forClass(Message.class);
+		verify(broker).handleMessage(captor.capture());
+		SimpMessageHeaderAccessor sent = SimpMessageHeaderAccessor.wrap(captor.getValue());
+		assertThat(sent.getMessageType()).isEqualTo(SimpMessageType.UNSUBSCRIBE);
+		assertThat(sent.getSessionId()).isEqualTo("sess-1");
+		assertThat(sent.getSubscriptionId()).isEqualTo("sub-1");
+	}
+
+	/** 등록 직후에도 멤버면 구독을 그대로 둔다 */
+	@Test
+	void afterSubscribeMemberTest() {
+		SimpleBrokerMessageHandler broker = mock(SimpleBrokerMessageHandler.class);
+
+		interceptor.afterMessageHandled(subscribe("/topic/trips/1/messages"), channel, broker, null);
+
+		verify(tripMemberService).getActiveTripMember(1L, 2L);
+		verify(broker, never()).handleMessage(any());
+	}
+
+	/** 브로커가 아닌 핸들러(@MessageMapping 처리 등), 처리 중 예외, 개인 에러 채널은 다시 확인하지 않는다 */
+	@Test
+	void afterSubscribeSkipTest() {
+		MessageHandler other = mock(MessageHandler.class);
+		SimpleBrokerMessageHandler broker = mock(SimpleBrokerMessageHandler.class);
+
+		interceptor.afterMessageHandled(subscribe("/topic/trips/1/messages"), channel, other, null);
+		interceptor.afterMessageHandled(subscribe("/topic/trips/1/messages"), channel, broker,
+			new IllegalStateException());
+		interceptor.afterMessageHandled(subscribe("/user/queue/errors"), channel, broker, null);
+
+		verifyNoInteractions(tripMemberService, other, broker);
 	}
 
 	/** 회원 2가 연결 sess-1에서 구독 sub-1로 보낸 SUBSCRIBE 프레임 */

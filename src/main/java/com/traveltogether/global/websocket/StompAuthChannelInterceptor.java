@@ -7,9 +7,15 @@ import java.util.regex.Pattern;
 
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.AbstractBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
-import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ExecutorChannelInterceptor;
+import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
@@ -28,10 +34,11 @@ import lombok.RequiredArgsConstructor;
  * STOMP 프레임 인증·인가.
  * 브라우저·앱의 WebSocket은 핸드셰이크에 헤더를 넣을 수 없어, 연결 직후 CONNECT 프레임의 Authorization 헤더로 인증한다.
  * 여기서 예외를 던지면 서버가 ERROR 프레임을 보내고 연결을 끊는다.
+ * 브로커 스레드에서 처리가 끝난 뒤에도 불리도록(afterMessageHandled) ExecutorChannelInterceptor로 둔다.
  */
 @Component
 @RequiredArgsConstructor
-public class StompAuthChannelInterceptor implements ChannelInterceptor {
+public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String APP_PREFIX = "/app/";
@@ -69,6 +76,32 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 		return message;
 	}
 
+	/**
+	 * 브로커가 여행방 구독을 등록한 직후 멤버인지 다시 확인하고, 아니면 그 구독을 지운다.
+	 * preSend 검사와 등록은 다른 스레드에서 차례로 일어나, 그 사이에 강퇴가 커밋되면 강퇴 쪽 구독 해제
+	 * (ChatService.deleteSubscriptions)는 아직 등록되지 않은 구독을 놓친다. 등록 뒤 확인은 그 강퇴 커밋을 반드시 본다.
+	 * 알림(40304)은 강퇴 쪽에서 이미 보내므로 여기서는 지우기만 한다.
+	 */
+	@Override
+	public void afterMessageHandled(Message<?> message, MessageChannel channel, MessageHandler handler,
+		Exception ex) {
+		MessageHeaders headers = message.getHeaders();
+		Principal user = SimpMessageHeaderAccessor.getUser(headers);
+		if (ex != null || !(handler instanceof AbstractBrokerMessageHandler) || user == null
+			|| SimpMessageHeaderAccessor.getMessageType(headers) != SimpMessageType.SUBSCRIBE) {
+			return;
+		}
+		Long tripId = parseTripId(SimpMessageHeaderAccessor.getDestination(headers));
+		if (tripId == null) {
+			return;
+		}
+		try {
+			tripMemberService.getActiveTripMember(tripId, Long.valueOf(user.getName()));
+		} catch (CustomException e) {
+			handler.handleMessage(unsubscribeMessage(headers));
+		}
+	}
+
 	/** JwtAuthenticationFilter와 같은 기준: 토큰이 유효하고 DB 회원의 이메일과 같아야 한다 */
 	private UsernamePasswordAuthenticationToken authenticate(String header) {
 		if (header == null || !header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
@@ -87,11 +120,26 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 		if (ERROR_QUEUE.equals(destination)) {
 			return;
 		}
-		Matcher matcher = destination == null ? null : TRIP_TOPIC.matcher(destination);
-		if (matcher == null || !matcher.matches()) {
+		Long tripId = parseTripId(destination);
+		if (tripId == null) {
 			throw new CustomException(ErrorCode.FORBIDDEN);
 		}
-		tripMemberService.getActiveTripMember(Long.valueOf(matcher.group(1)), memberId);
+		tripMemberService.getActiveTripMember(tripId, memberId);
+	}
+
+	/** 여행방 주소면 여행 id, 아니면 null */
+	private Long parseTripId(String destination) {
+		Matcher matcher = destination == null ? null : TRIP_TOPIC.matcher(destination);
+		return matcher != null && matcher.matches() ? Long.valueOf(matcher.group(1)) : null;
+	}
+
+	/** 클라이언트가 보내는 UNSUBSCRIBE와 같은 메시지. 같은 연결·구독 id로 브로커에서 그 구독을 지운다 */
+	private Message<byte[]> unsubscribeMessage(MessageHeaders subscribeHeaders) {
+		SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.UNSUBSCRIBE);
+		accessor.setSessionId(SimpMessageHeaderAccessor.getSessionId(subscribeHeaders));
+		accessor.setSubscriptionId(SimpMessageHeaderAccessor.getSubscriptionId(subscribeHeaders));
+		accessor.setUser(SimpMessageHeaderAccessor.getUser(subscribeHeaders));
+		return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
 	}
 
 	/** CONNECT에서 인증한 회원 id. 회원 id를 사용자 이름으로 쓴다(CustomMemberDetails.getUsername) */
