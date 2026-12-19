@@ -3,6 +3,7 @@ package com.traveltogether.course.service.impl;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +76,8 @@ public class CoursePlaceServiceImpl implements CoursePlaceService {
 			places.computeIfAbsent(placeId, placeService::getPlace);
 		}
 
-		bookmarkService.createBookmarksIfAbsent(tripId, placeIds);
+		// 북마크는 id 순서로 넣는다. 같은 여행의 다른 일차에 [A, B]와 [B, A]가 동시에 오면 서로의 INSERT를 기다리는 교착 상태가 생긴다
+		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(placeIds));
 
 		int position = getNextPosition(course, CourseSection.DINNER);
 		for (Long placeId : placeIds) {
