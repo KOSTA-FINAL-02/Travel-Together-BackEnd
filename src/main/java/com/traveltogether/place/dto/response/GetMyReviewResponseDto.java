@@ -12,6 +12,7 @@ public record GetMyReviewResponseDto(@JsonProperty("review_id") Long reviewId,
                                      @JsonProperty("category_name") String categoryName,
                                      String content,
                                      @JsonProperty("created_at") LocalDateTime createdAt,
+                                     @JsonProperty("updated_at") LocalDateTime updatedAt,
                                      @JsonProperty("review_chips") List<GetReviewResponseDto.ReviewChipSummary> reviewChips) {
     // Entity -> DTO
     public static GetMyReviewResponseDto from(Review review) {
@@ -23,6 +24,7 @@ public record GetMyReviewResponseDto(@JsonProperty("review_id") Long reviewId,
             review.getPlace().getCategory().getCategoryName(),
             review.getContent(),
             review.getCreatedAt(),
+            review.getUpdatedAt(),
             review.getReviewChipSelections().stream()
                 .map(selection -> new GetReviewResponseDto.ReviewChipSummary(selection.getReviewChip().getId(),
                                                                              selection.getReviewChip().getCode(), selection.getReviewChip().getLabel()))

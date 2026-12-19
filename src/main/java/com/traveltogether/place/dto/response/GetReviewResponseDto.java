@@ -10,6 +10,7 @@ public record GetReviewResponseDto(@JsonProperty("review_id") Long reviewId,
                                    String nickname,
                                    String content,
                                    @JsonProperty("created_at") LocalDateTime createdAt,
+                                   @JsonProperty("updated_at") LocalDateTime updatedAt,
                                    @JsonProperty("review_chips") List<ReviewChipSummary> reviewChips) {
 
     public record ReviewChipSummary(@JsonProperty("review_chip_id") Long reviewChipId,
@@ -25,6 +26,7 @@ public record GetReviewResponseDto(@JsonProperty("review_id") Long reviewId,
             review.getMember().getNickname(),
             review.getContent(),
             review.getCreatedAt(),
+            review.getUpdatedAt(),
             review.getReviewChipSelections().stream()
                 .map(selection -> new ReviewChipSummary(selection.getReviewChip().getId(),
                                                         selection.getReviewChip().getCode(), selection.getReviewChip().getLabel()))
