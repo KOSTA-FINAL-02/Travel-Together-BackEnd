@@ -21,7 +21,7 @@ public record GetTripDetailResponseDto(@JsonProperty("trip_id") Long tripId,
     public record TripMemberSummary(@JsonProperty("member_id") Long memberId ,String nickname, TripRole role/*, @JsonProperty("profile_img") String profileImg*/){
     }
     // Entity -> DTO
-    public static GetTripDetailResponseDto from(Trip trip, List<TripMember> members) {
+    public static GetTripDetailResponseDto from(Trip trip, List<TripMember> members, boolean isHost) {
         TripStatus status = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now())
             ? TripStatus.COMPLETED : TripStatus.UPCOMING;
 
@@ -33,7 +33,7 @@ public record GetTripDetailResponseDto(@JsonProperty("trip_id") Long tripId,
                                             trip.getRegion() != null ? trip.getRegion().getId() : null,
                                             trip.getRegion() != null ? trip.getRegion().getRegionName() : null,
                                             status,
-                                            trip.getInvitationCode(),
+                                            isHost ? trip.getInvitationCode() : null,
                                             members.stream().map(member -> new TripMemberSummary(member.getMember().getId(), member.getMember().getNickname(), member.getRole())).toList());
     }
 }

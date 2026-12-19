@@ -106,13 +106,19 @@ public class TripServiceImpl implements TripService {
         // 여행 유효성
         Trip trip = findTrip(tripId);
 
-        // 여행 멤버인지 체크
-        validateTripMember(memberId, tripId);
-
         // 현재 구성원 조회
         List<TripMember> members = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
 
-        return GetTripDetailResponseDto.from(trip, members);
+        // 요청자가 여행 멤버인지 확인 (아니면 FORBIDDEN)
+        TripMember requester = members.stream()
+            .filter(member -> member.getMember().getId().equals(memberId))
+            .findFirst()
+            .orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+
+        // 초대 코드는 방장에게만 공개
+        boolean isHost = requester.getRole() == TripRole.HOST;
+
+        return GetTripDetailResponseDto.from(trip, members, isHost);
     }
 
     /**
