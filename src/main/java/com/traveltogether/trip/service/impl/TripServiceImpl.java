@@ -10,7 +10,7 @@ import com.traveltogether.place.service.RegionService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
-import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.enums.TripRole;
@@ -79,7 +79,7 @@ public class TripServiceImpl implements TripService {
      */
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<GetTripDetailResponseDto> getMyTrips(Long memberId) {
+    public List<GetTripsDetailResponseDto> getMyTrips(Long memberId) {
 
         // 내가 속한 여행 조회
         List<Trip> trips =tripRepository.findMyTrips(memberId);
@@ -88,7 +88,7 @@ public class TripServiceImpl implements TripService {
         Map<Long, List<TripMember>> membersByTripId = tripMemberRepository.findByTripInAndLeftAtIsNull(trips).stream().collect(
             Collectors.groupingBy(tripMember -> tripMember.getTrip().getId()));
 
-        return trips.stream().map(trip -> GetTripDetailResponseDto.from(trip, membersByTripId.getOrDefault(trip.getId(), List.of()))).toList();
+        return trips.stream().map(trip -> GetTripsDetailResponseDto.from(trip, membersByTripId.getOrDefault(trip.getId(), List.of()))).toList();
     }
 
     /**

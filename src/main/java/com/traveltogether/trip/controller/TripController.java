@@ -9,7 +9,7 @@ import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
-import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.service.AvailableDateService;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
@@ -51,7 +51,7 @@ public class TripController {
      * 내 여행 조회
      */
     @GetMapping
-    public ResponseEntity<BaseResponseDto<List<GetTripDetailResponseDto>>> getMyTrips(@AuthenticationPrincipal
+    public ResponseEntity<BaseResponseDto<List<GetTripsDetailResponseDto>>> getMyTrips(@AuthenticationPrincipal
     CustomMemberDetails member){
 
         return BaseResponseDto.ok(tripService.getMyTrips(member.memberId()));
