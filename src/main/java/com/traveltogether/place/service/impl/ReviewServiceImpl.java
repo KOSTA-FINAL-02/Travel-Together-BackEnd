@@ -172,4 +172,17 @@ public class ReviewServiceImpl implements ReviewService {
         }
         return chips;
     }
+
+    /**
+     * 리뷰 삭제
+     *
+     * @param memberId
+     * @param reviewId
+     */
+    @Override
+    @Transactional
+    public void deleteReview(Long memberId, Long reviewId) {
+        Review review = getOwnedReview(memberId, reviewId);
+        reviewRepository.delete(review);
+    }
 }

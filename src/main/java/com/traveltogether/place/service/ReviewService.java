@@ -32,4 +32,9 @@ public interface ReviewService {
      * 리뷰 수정 - 마이페이지
      */
     GetMyReviewResponseDto updateMyReview(Long memberId, Long reviewId, UpdateReviewRequestDto requestDto);
+
+    /**
+     * 리뷰 삭제
+     */
+    void deleteReview(Long memberId, Long reviewId);
 }
