@@ -86,7 +86,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public Long updateExpense(Long memberId, Long tripId, Long expenseId, UpdateExpenseRequestDto requestDto) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
-		Expense expense = getExpenseInTrip(tripId, expenseId);
+		// 동일 지출에 대한 동시 수정이 정산 행을 섞지 않도록 부모 지출 행을 잠근다
+		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
 		validatePayer(expense, memberId);
 
 		int total = requestDto.amount().intValueExact();
@@ -118,7 +119,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public void deleteExpense(Long memberId, Long tripId, Long expenseId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
-		Expense expense = getExpenseInTrip(tripId, expenseId);
+		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
 		validatePayer(expense, memberId);
 
 		// 여행이 이미 시작된 경우 수정만 가능하고 삭제는 허용하지 않는다
@@ -130,9 +131,9 @@ public class ExpenseServiceImpl implements ExpenseService {
 		expenseRepository.delete(expense);
 	}
 
-	/** 특정 여행에 속한 지출 조회. 없으면 EXPENSE_NOT_FOUND */
-	private Expense getExpenseInTrip(Long tripId, Long expenseId) {
-		return expenseRepository.findByIdAndTripId(expenseId, tripId)
+	/** 특정 여행에 속한 지출을 비관적 쓰기 락으로 조회. 없으면 EXPENSE_NOT_FOUND */
+	private Expense getExpenseInTripForUpdate(Long tripId, Long expenseId) {
+		return expenseRepository.findByIdAndTripIdForUpdate(expenseId, tripId)
 			.orElseThrow(() -> new CustomException(ErrorCode.EXPENSE_NOT_FOUND));
 	}
 

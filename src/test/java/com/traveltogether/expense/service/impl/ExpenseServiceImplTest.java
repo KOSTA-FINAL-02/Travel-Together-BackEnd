@@ -251,7 +251,7 @@ class ExpenseServiceImplTest {
 			.amount(1000)
 			.date(LocalDate.now())
 			.build();
-		when(expenseRepository.findByIdAndTripId(10L, tripId)).thenReturn(Optional.of(expense));
+		when(expenseRepository.findByIdAndTripIdForUpdate(10L, tripId)).thenReturn(Optional.of(expense));
 		return expense;
 	}
 
@@ -316,7 +316,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void deleteExpenseNotFoundTest() {
 		givenActiveMembers(1L, 2L);
-		when(expenseRepository.findByIdAndTripId(99L, 1L)).thenReturn(Optional.empty());
+		when(expenseRepository.findByIdAndTripIdForUpdate(99L, 1L)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 99L))
 			.isInstanceOfSatisfying(CustomException.class,
