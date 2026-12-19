@@ -1,7 +1,8 @@
 package com.traveltogether.place.service;
 
 import com.traveltogether.place.dto.request.CreateReviewRequestDto;
-import com.traveltogether.place.dto.response.GetReviewsResponseDto;
+import com.traveltogether.place.dto.request.UpdateReviewRequestDto;
+import com.traveltogether.place.dto.response.GetReviewResponseDto;
 import java.util.List;
 
 public interface ReviewService {
@@ -14,5 +15,10 @@ public interface ReviewService {
     /**
      * 장소에 대한 리뷰 조회
      */
-    List<GetReviewsResponseDto> getReviews(Long placeId);
+    List<GetReviewResponseDto> getReviews(Long placeId);
+
+    /**
+     * 후기 수정 - 상세 페이지
+     */
+    GetReviewResponseDto updateReview(Long memberId, Long placeId, Long reviewId, UpdateReviewRequestDto requestDto);
 }

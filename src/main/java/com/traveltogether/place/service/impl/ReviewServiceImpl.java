@@ -5,7 +5,8 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.place.dto.request.CreateReviewRequestDto;
-import com.traveltogether.place.dto.response.GetReviewsResponseDto;
+import com.traveltogether.place.dto.request.UpdateReviewRequestDto;
+import com.traveltogether.place.dto.response.GetReviewResponseDto;
 import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.entity.Review;
 import com.traveltogether.place.entity.ReviewChip;
@@ -42,18 +43,8 @@ public class ReviewServiceImpl implements ReviewService {
         // 장소 유효성
         Place place = placeService.getPlace(placeId);
 
-        // 칩 id 중복 제거
-        List<Long> chipIds = requestDto.reviewChipIds() == null
-            ? List.of()
-            : requestDto.reviewChipIds().stream().distinct().toList();
-
-        // 이 장소의 카테고리에 속한 칩인지 확인
-        List<ReviewChip> chips = chipIds.isEmpty()
-            ? List.of()
-            : reviewChipRepository.findByIdInAndCategoryId(chipIds, place.getCategory().getId());
-        if (chips.size() != chipIds.size()) {
-            throw new CustomException(ErrorCode.INVALID_REVIEW_CHIP);
-        }
+        // 칩 유효성 검증
+        List<ReviewChip> chips = getValidReviewChips(requestDto.reviewChipIds(), place);
 
         // 리뷰 생성
         Review review = Review.create(member, place, requestDto.content());
@@ -70,13 +61,70 @@ public class ReviewServiceImpl implements ReviewService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<GetReviewsResponseDto> getReviews(Long placeId) {
+    public List<GetReviewResponseDto> getReviews(Long placeId) {
         // 장소 유효성
         placeService.getPlace(placeId);
 
         // 리뷰 조회
         List<Review> reviews= reviewRepository.findByPlaceIdOrderByIdDesc(placeId);
 
-        return reviews.stream().map(GetReviewsResponseDto::from).toList();
+        return reviews.stream().map(GetReviewResponseDto::from).toList();
+    }
+
+    /**
+     * 후기 수정 - 상세 페이지
+     *
+     * @param memberId
+     * @param placeId
+     * @param reviewId
+     * @param requestDto
+     */
+    @Override
+    @Transactional
+    public GetReviewResponseDto updateReview(Long memberId, Long placeId, Long reviewId,
+        UpdateReviewRequestDto requestDto) {
+
+        // 리뷰 유효성 체크
+        Review review = reviewRepository.findById(reviewId).orElseThrow(() -> new CustomException(ErrorCode.REVIEW_NOT_FOUND));
+
+        // 장소 유효성
+        if(!review.getPlace().getId().equals(placeId)){
+            throw new CustomException(ErrorCode.REVIEW_NOT_FOUND);
+        }
+
+
+        // 작성자 본인인지 확인
+        if(!review.getMember().getId().equals(memberId)){
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        List<ReviewChip> chips = getValidReviewChips(requestDto.reviewChipIds(), review.getPlace());
+
+        review.update(requestDto.content(), chips);
+
+        return GetReviewResponseDto.from(review);
+    }
+
+
+    /**
+     * 요청한 칩 id를 검증해서 칩 목록으로 변환 (중복 제거, 장소 카테고리의 칩인지 확인)
+     */
+    private List<ReviewChip> getValidReviewChips(List<Long> reviewChipIds, Place place) {
+        // 칩 id 중복 제거
+        List<Long> chipIds = reviewChipIds == null
+            ? List.of()
+            : reviewChipIds.stream().distinct().toList();
+
+        // 칩이 목록이면 칩 확인 DB 조회 건너뛰고 빈 배열 리턴
+        if (chipIds.isEmpty()) {
+            return List.of();
+        }
+
+        // 이 장소의 카테고리에 속한 칩인지 확인 (없는 id나 다른 카테고리 칩이 섞이면 개수가 달라져요)
+        List<ReviewChip> chips = reviewChipRepository.findByIdInAndCategoryId(chipIds, place.getCategory().getId());
+        if (chips.size() != chipIds.size()) {
+            throw new CustomException(ErrorCode.INVALID_REVIEW_CHIP);
+        }
+        return chips;
     }
 }
