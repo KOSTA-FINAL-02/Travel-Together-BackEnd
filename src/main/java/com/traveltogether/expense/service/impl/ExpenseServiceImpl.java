@@ -81,7 +81,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 					.build());
 			}
 		});
-		settlementRepository.saveAll(settlements);
+		// 결제자 본인만 분담하면 정산 행이 없으므로 저장 호출을 생략한다
+		if (!settlements.isEmpty()) {
+			settlementRepository.saveAll(settlements);
+		}
 		return expense.getId();
 	}
 
