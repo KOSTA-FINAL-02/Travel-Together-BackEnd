@@ -27,6 +27,7 @@ import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
@@ -76,6 +77,9 @@ class ChatWebSocketTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private SimpUserRegistry userRegistry;
 
 	private final JsonMapper jsonMapper = JsonMapper.builder().build();
 	private final List<Long> memberIds = new ArrayList<>();
@@ -234,6 +238,18 @@ class ChatWebSocketTest {
 		assertThat(message.get("content").asString()).isEqualTo("강퇴 뒤 메시지");
 		assertThat(guestReceived.poll(1, TimeUnit.SECONDS)).isNull();
 		assertThat(guest.isConnected()).isTrue();
+	}
+
+	/**
+	 * 강퇴 해제는 회원의 연결 id를 SimpUserRegistry에서 가져온다. 연결은 CONNECTED 응답 전에 기록되므로,
+	 * 클라이언트가 CONNECTED를 받은 시점(구독을 보낼 수 있게 된 시점)에는 이미 그 회원의 연결이 있어야 한다
+	 */
+	@Test
+	void connectRegistersSessionTest() throws Exception {
+		connect(guestToken, new ErrorFrames());
+
+		assertThat(userRegistry.getUser(String.valueOf(guestId))).isNotNull()
+			.satisfies(user -> assertThat(user.getSessions()).hasSize(1));
 	}
 
 	/** 이전 메시지를 size개씩 오래된→최신 순으로 주고, before_id로 그 이전을 이어서 준다 */

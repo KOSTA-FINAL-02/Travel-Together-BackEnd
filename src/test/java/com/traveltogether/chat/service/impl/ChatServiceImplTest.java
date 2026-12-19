@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,10 +20,13 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
+import org.springframework.messaging.simp.broker.SubscriptionRegistry;
 import org.springframework.messaging.simp.user.SimpSession;
-import org.springframework.messaging.simp.user.SimpSubscription;
 import org.springframework.messaging.simp.user.SimpUser;
 import org.springframework.messaging.simp.user.SimpUserRegistry;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
 import com.traveltogether.chat.dto.response.DeleteSubscriptionsResponseDto;
@@ -51,8 +53,10 @@ class ChatServiceImplTest {
 	private final SimpMessageSendingOperations messagingTemplate = mock(SimpMessageSendingOperations.class);
 	private final SimpUserRegistry userRegistry = mock(SimpUserRegistry.class);
 	private final MessageChannel brokerChannel = mock(MessageChannel.class);
+	private final SimpleBrokerMessageHandler broker = mock(SimpleBrokerMessageHandler.class);
+	private final SubscriptionRegistry subscriptionRegistry = mock(SubscriptionRegistry.class);
 	private final ChatServiceImpl chatService = new ChatServiceImpl(messageRepository, tripMemberService,
-		eventPublisher, messagingTemplate, userRegistry, brokerChannel);
+		eventPublisher, messagingTemplate, userRegistry, brokerChannel, broker);
 
 	private final Trip trip = Trip.builder().tripName("제주 여행").duration(2).invitationCode("CODE").build();
 	private final Member member = Member.builder().email("jimin@test.com").nickname("지민").build();
@@ -152,43 +156,58 @@ class ChatServiceImplTest {
 		chatService.deleteSubscriptions(1L, 2L);
 
 		verify(eventPublisher).publishEvent(new SubscriptionsDeletedEvent(1L, 2L));
-		verifyNoInteractions(userRegistry, brokerChannel);
+		verifyNoInteractions(userRegistry, brokerChannel, broker);
 	}
 
 	/**
-	 * 그 회원의 해당 여행 구독(/topic/trips/1/ 아래 모든 경로)만 UNSUBSCRIBE로 지우고, 본인에게 REMOVED_FROM_TRIP과 trip_id를 보낸다.
-	 * 다른 여행(9번, 그리고 앞자리가 같은 10번)의 구독은 남긴다
+	 * 브로커 구독 목록에서 그 여행방 주소를 구독한 것 중 그 회원의 연결(session-1)만 UNSUBSCRIBE로 지우고,
+	 * 본인에게 REMOVED_FROM_TRIP과 trip_id를 보낸다. 같은 방을 구독한 다른 회원의 연결(session-9)은 남긴다
 	 */
 	@Test
 	void unsubscribeTest() {
-		SimpUser user = mock(SimpUser.class);
-		SimpSession session = mock(SimpSession.class);
-		SimpSubscription chat = subscription(session, "sub-1", "/topic/trips/1/messages");
-		SimpSubscription course = subscription(session, "sub-2", "/topic/trips/1/courses");
-		SimpSubscription otherTrip = subscription(session, "sub-3", "/topic/trips/9/messages");
-		SimpSubscription similarTrip = subscription(session, "sub-4", "/topic/trips/10/messages");
-		when(userRegistry.getUser("2")).thenReturn(user);
-		when(user.getName()).thenReturn("2");
-		when(user.getSessions()).thenReturn(Set.of(session));
-		when(session.getId()).thenReturn("session-1");
-		when(session.getSubscriptions()).thenReturn(Set.of(chat, course, otherTrip, similarTrip));
+		connected("session-1");
+		MultiValueMap<String, String> found = new LinkedMultiValueMap<>();
+		found.add("session-1", "sub-1");
+		found.add("session-9", "sub-0");
+		when(subscriptionRegistry.findSubscriptions(any())).thenReturn(found);
 
 		chatService.unsubscribe(new SubscriptionsDeletedEvent(1L, 2L));
 
+		ArgumentCaptor<org.springframework.messaging.Message<?>> lookup = ArgumentCaptor.forClass(
+			org.springframework.messaging.Message.class);
+		verify(subscriptionRegistry).findSubscriptions(lookup.capture());
+		assertThat(SimpMessageHeaderAccessor.getDestination(lookup.getValue().getHeaders()))
+			.isEqualTo("/topic/trips/1/messages");
 		ArgumentCaptor<org.springframework.messaging.Message<?>> sent = ArgumentCaptor.forClass(
 			org.springframework.messaging.Message.class);
-		verify(brokerChannel, times(2)).send(sent.capture());
-		assertThat(sent.getAllValues()).allSatisfy(message -> {
-			SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.wrap(message);
-			assertThat(accessor.getMessageType()).isEqualTo(SimpMessageType.UNSUBSCRIBE);
-			assertThat(accessor.getSessionId()).isEqualTo("session-1");
-		});
-		assertThat(sent.getAllValues())
-			.extracting(message -> SimpMessageHeaderAccessor.wrap(message).getSubscriptionId())
-			.containsExactlyInAnyOrder("sub-1", "sub-2");
+		verify(brokerChannel).send(sent.capture());
+		SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.wrap(sent.getValue());
+		assertThat(accessor.getMessageType()).isEqualTo(SimpMessageType.UNSUBSCRIBE);
+		assertThat(accessor.getSessionId()).isEqualTo("session-1");
+		assertThat(accessor.getSubscriptionId()).isEqualTo("sub-1");
 		ErrorCode errorCode = ErrorCode.REMOVED_FROM_TRIP;
 		verify(messagingTemplate).convertAndSendToUser("2", "/queue/errors",
 			new BaseResponseDto<>(errorCode.getCode(), errorCode.getMessage(), DeleteSubscriptionsResponseDto.of(1L)));
+	}
+
+	/**
+	 * 리뷰 1번 상황: 구독이 브로커에는 등록됐지만 SimpUserRegistry에는 아직 기록되지 않았다(연결만 있음).
+	 * 브로커 구독 목록에서 찾으므로 이 구독도 지운다
+	 */
+	@Test
+	void unsubscribeBeforeUserRegistryTest() {
+		SimpSession session = connected("session-1");
+		MultiValueMap<String, String> found = new LinkedMultiValueMap<>();
+		found.add("session-1", "sub-1");
+		when(subscriptionRegistry.findSubscriptions(any())).thenReturn(found);
+
+		chatService.unsubscribe(new SubscriptionsDeletedEvent(1L, 2L));
+
+		assertThat(session.getSubscriptions()).isEmpty();
+		ArgumentCaptor<org.springframework.messaging.Message<?>> sent = ArgumentCaptor.forClass(
+			org.springframework.messaging.Message.class);
+		verify(brokerChannel).send(sent.capture());
+		assertThat(SimpMessageHeaderAccessor.wrap(sent.getValue()).getSubscriptionId()).isEqualTo("sub-1");
 	}
 
 	/** 연결 중이 아니면 아무것도 보내지 않는다 */
@@ -201,12 +220,17 @@ class ChatServiceImplTest {
 		verifyNoInteractions(brokerChannel, messagingTemplate);
 	}
 
-	private SimpSubscription subscription(SimpSession session, String id, String destination) {
-		SimpSubscription subscription = mock(SimpSubscription.class);
-		when(subscription.getSession()).thenReturn(session);
-		when(subscription.getId()).thenReturn(id);
-		when(subscription.getDestination()).thenReturn(destination);
-		return subscription;
+	/** 회원 2가 연결 하나(sessionId)로 접속해 있고, SimpUserRegistry에는 그 연결의 구독 기록이 아직 없다 */
+	private SimpSession connected(String sessionId) {
+		SimpUser user = mock(SimpUser.class);
+		SimpSession session = mock(SimpSession.class);
+		when(userRegistry.getUser("2")).thenReturn(user);
+		when(user.getName()).thenReturn("2");
+		when(user.getSessions()).thenReturn(Set.of(session));
+		when(session.getId()).thenReturn(sessionId);
+		when(session.getSubscriptions()).thenReturn(Set.of());
+		when(broker.getSubscriptionRegistry()).thenReturn(subscriptionRegistry);
+		return session;
 	}
 
 	private Message text(String content) {
