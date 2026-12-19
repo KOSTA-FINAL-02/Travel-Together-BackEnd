@@ -100,19 +100,14 @@ public class ReviewServiceImpl implements ReviewService {
         UpdateReviewRequestDto requestDto) {
 
         // 리뷰 유효성 체크
-        Review review = reviewRepository.findById(reviewId).orElseThrow(() -> new CustomException(ErrorCode.REVIEW_NOT_FOUND));
+        Review review = getOwnedReview(memberId, reviewId);
 
         // 장소 유효성
         if(!review.getPlace().getId().equals(placeId)){
             throw new CustomException(ErrorCode.REVIEW_NOT_FOUND);
         }
 
-
-        // 작성자 본인인지 확인
-        if(!review.getMember().getId().equals(memberId)){
-            throw new CustomException(ErrorCode.FORBIDDEN);
-        }
-
+        // 칩 유효성 체크
         List<ReviewChip> chips = getValidReviewChips(requestDto.reviewChipIds(), review.getPlace());
 
         review.update(requestDto.content(), chips);
@@ -120,6 +115,41 @@ public class ReviewServiceImpl implements ReviewService {
         return GetReviewResponseDto.from(review);
     }
 
+    /**
+     * 리뷰 수정 - 마이페이지
+     *
+     * @param memberId
+     * @param reviewId
+     * @param requestDto
+     */
+    @Override
+    @Transactional
+    public GetMyReviewResponseDto updateMyReview(Long memberId, Long reviewId,
+        UpdateReviewRequestDto requestDto) {
+        // 리뷰 유효성 체크
+        Review review = getOwnedReview(memberId, reviewId);
+
+        // 칩 유효성 체크
+        List<ReviewChip> chips = getValidReviewChips(requestDto.reviewChipIds(), review.getPlace());
+
+        // 수정
+        review.update(requestDto.content(), chips);
+
+        return GetMyReviewResponseDto.from(review);
+    }
+
+    /**
+     * 리뷰 조회와 작성자 확인 (리뷰가 없으면 404, 작성자가 아니면 403)
+     */
+    private Review getOwnedReview(Long memberId, Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+            .orElseThrow(() -> new CustomException(ErrorCode.REVIEW_NOT_FOUND));
+
+        if (!review.getMember().getId().equals(memberId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        return review;
+    }
 
     /**
      * 요청한 칩 id를 검증해서 칩 목록으로 변환 (중복 제거, 장소 카테고리의 칩인지 확인)

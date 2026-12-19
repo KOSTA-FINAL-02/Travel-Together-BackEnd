@@ -24,7 +24,12 @@ public interface ReviewService {
     List<GetMyReviewResponseDto> getMyReviews(Long memberId);
 
     /**
-     * 후기 수정 - 상세 페이지
+     * 리뷰 수정 - 상세 페이지
      */
     GetReviewResponseDto updateReview(Long memberId, Long placeId, Long reviewId, UpdateReviewRequestDto requestDto);
+
+    /**
+     * 리뷰 수정 - 마이페이지
+     */
+    GetMyReviewResponseDto updateMyReview(Long memberId, Long reviewId, UpdateReviewRequestDto requestDto);
 }
