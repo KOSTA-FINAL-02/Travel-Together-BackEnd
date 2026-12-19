@@ -7,6 +7,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -35,8 +36,9 @@ public class GlobalExceptionHandler {
 		return BaseResponseDto.error(errorCode, message);
 	}
 
-	// JSON 형식 오류, 경로 변수·쿼리 파라미터 타입 불일치
-	@ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+	// JSON 형식 오류, 경로 변수·쿼리 파라미터 타입 불일치, 필수 쿼리 파라미터 누락
+	@ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+		MissingServletRequestParameterException.class})
 	public ResponseEntity<BaseResponseDto<Void>> handleBadRequest(Exception e) {
 		ErrorCode errorCode = ErrorCode.INVALID_INPUT;
 		return BaseResponseDto.error(errorCode);

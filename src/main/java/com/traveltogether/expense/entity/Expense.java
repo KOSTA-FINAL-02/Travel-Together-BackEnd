@@ -68,4 +68,12 @@ public class Expense extends BaseEntity {
 		this.amount = amount;
 		this.date = date;
 	}
+
+	/** 지출 내역 수정. 여행이 진행 중일 때도 수정은 허용한다 */
+	public void update(Long coursePlaceId, String title, Integer amount, LocalDate date) {
+		this.coursePlaceId = coursePlaceId;
+		this.title = title;
+		this.amount = amount;
+		this.date = date;
+	}
 }
