@@ -111,6 +111,7 @@ public class ReviewServiceImpl implements ReviewService {
         List<ReviewChip> chips = getValidReviewChips(requestDto.reviewChipIds(), review.getPlace());
 
         review.update(requestDto.content(), chips);
+        reviewRepository.flush(); // update 바로 보내기(updatedAt 시간 적용 위함)
 
         return GetReviewResponseDto.from(review);
     }
@@ -134,6 +135,7 @@ public class ReviewServiceImpl implements ReviewService {
 
         // 수정
         review.update(requestDto.content(), chips);
+        reviewRepository.flush(); // update 바로 보내기(updatedAt 시간 적용 위함)
 
         return GetMyReviewResponseDto.from(review);
     }
