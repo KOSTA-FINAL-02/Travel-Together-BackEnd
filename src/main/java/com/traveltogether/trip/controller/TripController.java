@@ -9,6 +9,7 @@ import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.service.AvailableDateService;
@@ -110,6 +111,14 @@ public class TripController {
     CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @PathVariable("member_id") Long memberId){
         tripMemberService.deleteTripMemberByHost(member.memberId(), memberId, tripId);
         return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 여행 멤버 조회
+     */
+    @GetMapping("/{trip_id}/members")
+    public ResponseEntity<BaseResponseDto<List<GetTripMemberResponseDto>>> getTripMembers(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+        return BaseResponseDto.ok(tripMemberService.getTripMembers(member.memberId(), tripId));
     }
 
     /**
