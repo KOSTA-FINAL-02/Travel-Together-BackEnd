@@ -6,14 +6,19 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
+import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -22,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class CourseController {
 
 	private final CourseService courseService;
+	private final CoursePlaceService coursePlaceService;
 
 	/**
 	 * 여행의 모든 일차 코스 조회
@@ -32,5 +38,19 @@ public class CourseController {
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(courseService.getCourses(tripId, member.memberId()));
+	}
+
+	/**
+	 * 일차에 장소 추가. 응답은 추가가 반영된 그 일차 전체다
+	 */
+	@PostMapping("/{course_id}/places")
+	public ResponseEntity<BaseResponseDto<GetCourseResponseDto>> createCoursePlaces(
+		@PathVariable("trip_id") Long tripId,
+		@PathVariable("course_id") Long courseId,
+		@Valid @RequestBody CreateCoursePlacesRequestDto request,
+		@AuthenticationPrincipal CustomMemberDetails member) {
+
+		return BaseResponseDto.ok(
+			coursePlaceService.createCoursePlaces(tripId, courseId, member.memberId(), request));
 	}
 }
