@@ -14,6 +14,7 @@ public enum ErrorCode {
 	INVALID_INPUT(40000, HttpStatus.BAD_REQUEST, "잘못된 입력값입니다."),
 	INVALID_INVITATION_CODE(40001, HttpStatus.BAD_REQUEST, "코드가 유효하지 않습니다."),
 	INVALID_REVIEW_CHIP(40002, HttpStatus.BAD_REQUEST, "리뷰 칩이 유효하지 않습니다."),
+	COURSE_PLACE_LIMIT_EXCEEDED(40003, HttpStatus.BAD_REQUEST, "하루 일정에 담을 수 있는 장소 수를 넘었습니다."),
 
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
@@ -33,6 +34,7 @@ public enum ErrorCode {
 	PLACE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다."),
 	BOOKMARK_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "북마크를 찾을 수 없습니다."),
 	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
+	COURSE_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
