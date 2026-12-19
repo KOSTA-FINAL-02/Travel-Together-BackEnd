@@ -8,8 +8,10 @@ import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
-import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
+import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
+import com.traveltogether.trip.dto.response.GetTripResponseDto;
+import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.service.AvailableDateService;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
@@ -51,10 +53,20 @@ public class TripController {
      * 내 여행 조회
      */
     @GetMapping
-    public ResponseEntity<BaseResponseDto<List<GetTripDetailResponseDto>>> getMyTrips(@AuthenticationPrincipal
+    public ResponseEntity<BaseResponseDto<List<GetTripsDetailResponseDto>>> getMyTrips(@AuthenticationPrincipal
     CustomMemberDetails member){
 
         return BaseResponseDto.ok(tripService.getMyTrips(member.memberId()));
+    }
+
+    /**
+     * 여행 단건 조회
+     * @param member
+     * @param tripId
+     */
+    @GetMapping("/{trip_id}")
+    public ResponseEntity<BaseResponseDto<GetTripDetailResponseDto>> getTripDetail(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+        return(BaseResponseDto.ok(tripService.getTripDetail(member.memberId(), tripId)));
     }
 
     /**
@@ -99,6 +111,14 @@ public class TripController {
     CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @PathVariable("member_id") Long memberId){
         tripMemberService.deleteTripMemberByHost(member.memberId(), memberId, tripId);
         return BaseResponseDto.ok(null);
+    }
+
+    /**
+     * 여행 멤버 조회
+     */
+    @GetMapping("/{trip_id}/members")
+    public ResponseEntity<BaseResponseDto<List<GetTripMemberResponseDto>>> getTripMembers(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+        return BaseResponseDto.ok(tripMemberService.getTripMembers(member.memberId(), tripId));
     }
 
     /**
