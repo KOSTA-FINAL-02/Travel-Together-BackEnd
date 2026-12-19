@@ -15,4 +15,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"member", "reviewChipSelections", "reviewChipSelections.reviewChip"})
     List<Review> findByPlaceIdOrderByIdDesc(Long placeId);
 
+    /**
+     * 내 리뷰 목록 조회
+     */
+    @EntityGraph(attributePaths = {"place", "place.category", "reviewChipSelections", "reviewChipSelections.reviewChip"})
+    List<Review> findByMemberIdOrderByIdDesc(Long memberId);
+
 }

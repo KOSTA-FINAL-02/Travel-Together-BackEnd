@@ -14,6 +14,7 @@ public enum ErrorCode {
 	INVALID_INPUT(40000, HttpStatus.BAD_REQUEST, "잘못된 입력값입니다."),
 	INVALID_INVITATION_CODE(40001, HttpStatus.BAD_REQUEST, "코드가 유효하지 않습니다."),
 	INVALID_REVIEW_CHIP(40002, HttpStatus.BAD_REQUEST, "리뷰 칩이 유효하지 않습니다."),
+	COURSE_PLACE_LIMIT_EXCEEDED(40003, HttpStatus.BAD_REQUEST, "하루 일정에 담을 수 있는 장소 수를 넘었습니다."),
 	INVALID_VOTE_OPTION(40004, HttpStatus.BAD_REQUEST, "투표 항목이 올바르지 않습니다."),
 	INVALID_VOTE_END_AT(40005, HttpStatus.BAD_REQUEST, "마감 시각은 지금 이후여야 합니다."),
 	MULTIPLE_CHOICE_NOT_ALLOWED(40006, HttpStatus.BAD_REQUEST, "여러 항목을 고를 수 없는 투표입니다."),
@@ -26,6 +27,7 @@ public enum ErrorCode {
 	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),
 	GUEST_CANNOT_KICK(40302, HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
 	CANNOT_REJOIN(40303, HttpStatus.FORBIDDEN, "다시 참여할 수 없는 여행입니다."),
+	REMOVED_FROM_TRIP(40304, HttpStatus.FORBIDDEN, "여행에서 나갔거나 강퇴되었습니다."),
 	NOT_VOTE_CREATOR(40305, HttpStatus.FORBIDDEN, "투표를 만든 사람만 수정·삭제할 수 있습니다."),
 
 	// 404 Not Found
@@ -37,6 +39,8 @@ public enum ErrorCode {
 	PLACE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다."),
 	BOOKMARK_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "북마크를 찾을 수 없습니다."),
 	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
+	REVIEW_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
+	COURSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
 	VOTE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
 
 
