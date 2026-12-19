@@ -16,6 +16,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -50,6 +52,24 @@ public class Review extends BaseEntity {
         review.place = place;
         review.content = content;
         return review;
+    }
+
+    // 리뷰 객체 수정
+    public void update(String content, List<ReviewChip> chips){
+        this.content = content;
+
+        // 새 목록에 없는 칩 선택은 삭제 - orphanRemoval
+        Set<Long> newChipIds = chips.stream().map(ReviewChip::getId).collect(Collectors.toSet());
+        reviewChipSelections.removeIf(selection -> !newChipIds.contains(selection.getReviewChip().getId()));
+
+        // 기존에 없던 칩만 추가
+        Set<Long> keptChipIds = reviewChipSelections.stream()
+            .map(selection -> selection.getReviewChip().getId())
+            .collect(Collectors.toSet());
+        chips.stream()
+            .filter(chip -> !keptChipIds.contains(chip.getId()))
+            .forEach(this::addReviewChip);
+
     }
 
     // 리뷰에 칩 붙이기
