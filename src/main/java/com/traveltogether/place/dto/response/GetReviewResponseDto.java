@@ -5,12 +5,12 @@ import com.traveltogether.place.entity.Review;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public record GetReviewsResponseDto(@JsonProperty("review_id") Long reviewId,
-                                    @JsonProperty("member_id") Long memberId,
-                                    String nickname,
-                                    String content,
-                                    @JsonProperty("created_at") LocalDateTime createdAt,
-                                    @JsonProperty("review_chips") List<ReviewChipSummary> reviewChips) {
+public record GetReviewResponseDto(@JsonProperty("review_id") Long reviewId,
+                                   @JsonProperty("member_id") Long memberId,
+                                   String nickname,
+                                   String content,
+                                   @JsonProperty("created_at") LocalDateTime createdAt,
+                                   @JsonProperty("review_chips") List<ReviewChipSummary> reviewChips) {
 
     public record ReviewChipSummary(@JsonProperty("review_chip_id") Long reviewChipId,
                                     String code,
@@ -18,8 +18,8 @@ public record GetReviewsResponseDto(@JsonProperty("review_id") Long reviewId,
     }
 
     // Entity -> DTO
-    public static GetReviewsResponseDto from(Review review) {
-        return new GetReviewsResponseDto(
+    public static GetReviewResponseDto from(Review review) {
+        return new GetReviewResponseDto(
             review.getId(),
             review.getMember().getId(),
             review.getMember().getNickname(),
