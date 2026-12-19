@@ -6,6 +6,7 @@ import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.place.dto.request.CreateReviewRequestDto;
 import com.traveltogether.place.dto.request.UpdateReviewRequestDto;
+import com.traveltogether.place.dto.response.GetMyReviewResponseDto;
 import com.traveltogether.place.dto.response.GetReviewResponseDto;
 import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.entity.Review;
@@ -69,6 +70,20 @@ public class ReviewServiceImpl implements ReviewService {
         List<Review> reviews= reviewRepository.findByPlaceIdOrderByIdDesc(placeId);
 
         return reviews.stream().map(GetReviewResponseDto::from).toList();
+    }
+
+
+    /**
+     * 마이페이지 리뷰 조회
+     *
+     * @param memberId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetMyReviewResponseDto> getMyReviews(Long memberId) {
+        List<Review> reviews = reviewRepository.findByMemberIdOrderByIdDesc(memberId);
+
+        return reviews.stream().map(GetMyReviewResponseDto::from).toList();
     }
 
     /**

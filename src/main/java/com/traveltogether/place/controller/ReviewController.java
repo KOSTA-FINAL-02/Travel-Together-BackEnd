@@ -43,6 +43,7 @@ public class ReviewController {
         return BaseResponseDto.ok(reviewService.getReviews(placeId));
     }
 
+
     /**
      * 리뷰 수정 - 장소 상세 페이지
      */
