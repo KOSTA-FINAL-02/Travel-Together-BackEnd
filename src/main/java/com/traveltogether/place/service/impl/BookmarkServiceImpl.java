@@ -12,6 +12,8 @@ import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -94,5 +96,20 @@ public class BookmarkServiceImpl implements BookmarkService {
         Bookmark bookmark = bookmarkRepository.findByTripIdAndPlaceId(tripId, placeId)
             .orElseThrow(() -> new CustomException(ErrorCode.BOOKMARK_NOT_FOUND));
         bookmarkRepository.delete(bookmark);
+    }
+
+    /**
+     * 아직 북마크되지 않은 장소만 북마크 - course 도메인의 코스 장소 추가에서 호출
+     * 이미 있는 장소는 건너뛰고 예외를 던지지 않는다. 멤버 확인·장소 확인은 호출하는 쪽이 끝낸 뒤 부른다
+     *
+     * @param tripId
+     * @param placeIds
+     */
+    @Override
+    @Transactional
+    public void createBookmarksIfAbsent(Long tripId, Collection<Long> placeIds) {
+        for (Long placeId : new LinkedHashSet<>(placeIds)) {
+            bookmarkRepository.insertIfAbsent(tripId, placeId);
+        }
     }
 }

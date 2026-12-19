@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,5 +33,19 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
      * 여행의 장소 북마크 조회 (삭제용, 엔티티 필요)
      */
     Optional<Bookmark> findByTripIdAndPlaceId(Long tripId, Long placeId);
+
+
+    /**
+     * 북마크가 없을 때만 추가한다. 이미 있으면 아무것도 하지 않는다(동시 요청에도 에러 없음)
+     * @param tripId
+     * @param placeId
+     */
+    @Modifying
+    @Query(value = """
+        INSERT INTO bookmark (trip_id, place_id)
+        VALUES (:tripId, :placeId)
+        ON CONFLICT (trip_id, place_id) DO NOTHING
+    """, nativeQuery = true)
+    int insertIfAbsent(@Param("tripId") Long tripId, @Param("placeId") Long placeId);
 
 }
