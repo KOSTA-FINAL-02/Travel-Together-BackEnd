@@ -1,17 +1,15 @@
 package com.traveltogether.member.entity;
 
 import com.traveltogether.global.entity.BaseEntity;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import com.traveltogether.place.entity.Review;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** 회원. 앱 가입 정보와 정산에 쓰는 이름·계좌번호 */
 @Getter
@@ -53,4 +51,7 @@ public class Member extends BaseEntity {
 		this.password = password;
 		this.nickname = nickname;
 	}
+
+	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)
+	private List<Review> reviews = new ArrayList<>();
 }
