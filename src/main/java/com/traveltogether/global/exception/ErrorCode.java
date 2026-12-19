@@ -24,6 +24,8 @@ public enum ErrorCode {
 	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),
 	GUEST_CANNOT_KICK(40302, HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
 	CANNOT_REJOIN(40303, HttpStatus.FORBIDDEN, "다시 참여할 수 없는 여행입니다."),
+	TRIP_ALREADY_STARTED_CANNOT_LEAVE(40304, HttpStatus.FORBIDDEN, "여행이 시작된 이후에는 모임에서 나가거나 강퇴할 수 없습니다."),
+	CANNOT_DELETE_EXPENSE(40305, HttpStatus.FORBIDDEN, "여행이 시작된 이후에는 지출을 삭제할 수 없습니다."),
 
 	// 404 Not Found
 	NOT_FOUND(40400, HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
@@ -35,6 +37,7 @@ public enum ErrorCode {
 	BOOKMARK_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "북마크를 찾을 수 없습니다."),
 	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
 	REVIEW_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
+	EXPENSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,6 +19,8 @@ import org.mockito.ArgumentCaptor;
 import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
+import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
@@ -234,5 +237,89 @@ class ExpenseServiceImplTest {
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.COURSE_PLACE_NOT_FOUND));
 		verify(expenseRepository, never()).save(any());
 		verify(settlementRepository, never()).saveAll(any());
+	}
+
+	/** 특정 여행·결제자·시작일의 지출 객체 생성 */
+	private Expense givenExpense(long tripId, long payerId, LocalDate startDate) {
+		Trip trip = mock(Trip.class);
+		when(trip.getStartDate()).thenReturn(startDate);
+		Member payer = member(payerId);
+		Expense expense = Expense.builder()
+			.trip(trip)
+			.member(payer)
+			.title("라면")
+			.amount(1000)
+			.date(LocalDate.now())
+			.build();
+		when(expenseRepository.findByIdAndTripId(10L, tripId)).thenReturn(Optional.of(expense));
+		return expense;
+	}
+
+	/** 여행이 시작된 이후에도 지출 수정은 가능하고 기존 정산을 삭제한 뒤 재분배한다 */
+	@Test
+	void updateExpenseAfterTripStartTest() {
+		givenActiveMembers(1L, 2L);
+		Expense expense = givenExpense(1L, 1L, LocalDate.now());
+		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
+			LocalDate.now(), null, null);
+
+		expenseService.updateExpense(1L, 1L, 10L, updateDto);
+
+		assertThat(expense.getTitle()).isEqualTo("김밥");
+		assertThat(expense.getAmount()).isEqualTo(4000);
+		verify(settlementRepository).deleteByExpenseId(10L);
+		List<Settlement> settlements = savedSettlements();
+		assertThat(settlements).hasSize(1);
+		assertThat(settlements.get(0).getAmount()).isEqualTo(2000);
+	}
+
+	/** 결제자가 아니면 지출을 수정할 수 없다 */
+	@Test
+	void updateExpenseNotPayerTest() {
+		givenActiveMembers(2L, 1L);
+		givenExpense(1L, 1L, LocalDate.now());
+		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
+			LocalDate.now(), null, null);
+
+		assertThatThrownBy(() -> expenseService.updateExpense(2L, 1L, 10L, updateDto))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+	}
+
+	/** 여행이 시작된 이후(오늘이 시작일 이상)에는 지출을 삭제할 수 없다 */
+	@Test
+	void deleteExpenseAfterTripStartTest() {
+		givenActiveMembers(1L, 2L);
+		givenExpense(1L, 1L, LocalDate.now());
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CANNOT_DELETE_EXPENSE));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+		verify(expenseRepository, never()).delete(any());
+	}
+
+	/** 여행 시작 전에는 결제자 본인이 지출과 정산 내역을 삭제할 수 있다 */
+	@Test
+	void deleteExpenseBeforeTripStartTest() {
+		givenActiveMembers(1L, 2L);
+		Expense expense = givenExpense(1L, 1L, LocalDate.now().plusDays(1));
+
+		expenseService.deleteExpense(1L, 1L, 10L);
+
+		verify(settlementRepository).deleteByExpenseId(10L);
+		verify(expenseRepository).delete(expense);
+	}
+
+	/** 해당 여행에 지출이 없으면 EXPENSE_NOT_FOUND 예외가 난다 */
+	@Test
+	void deleteExpenseNotFoundTest() {
+		givenActiveMembers(1L, 2L);
+		when(expenseRepository.findByIdAndTripId(99L, 1L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 99L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EXPENSE_NOT_FOUND));
 	}
 }
