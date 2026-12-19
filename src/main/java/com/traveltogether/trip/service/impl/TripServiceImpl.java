@@ -9,6 +9,7 @@ import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.service.RegionService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.entity.Trip;
@@ -89,6 +90,29 @@ public class TripServiceImpl implements TripService {
             Collectors.groupingBy(tripMember -> tripMember.getTrip().getId()));
 
         return trips.stream().map(trip -> GetTripsDetailResponseDto.from(trip, membersByTripId.getOrDefault(trip.getId(), List.of()))).toList();
+    }
+
+
+    /**
+     * 여행 단건 조회
+     *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public GetTripDetailResponseDto getTripDetail(Long memberId, Long tripId) {
+
+        // 여행 유효성
+        Trip trip = findTrip(tripId);
+
+        // 여행 멤버인지 체크
+        validateTripMember(memberId, tripId);
+
+        // 현재 구성원 조회
+        List<TripMember> members = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
+
+        return GetTripDetailResponseDto.from(trip, members);
     }
 
     /**
