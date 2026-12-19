@@ -39,4 +39,17 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 	 */
 	@Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
 	Optional<Course> findWithLockByIdAndTripId(Long id, Long tripId);
+
+	/**
+	 * 일차 하나를 코스 장소·장소·카테고리까지 한 번에 조회한다. 잠금은 걸지 않는다.
+	 * 장소를 추가한 뒤 응답을 만들 때, 지연 로딩으로 장소마다 조회가 나가지 않도록 미리 채우는 데 쓴다.
+	 */
+	@Query("""
+		select c from Course c
+		left join fetch c.coursePlaces cp
+		left join fetch cp.place p
+		left join fetch p.category
+		where c.id = :courseId
+		""")
+	Optional<Course> findWithPlacesById(@Param("courseId") Long courseId);
 }
