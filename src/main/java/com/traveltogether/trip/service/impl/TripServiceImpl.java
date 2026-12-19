@@ -100,7 +100,7 @@ public class TripServiceImpl implements TripService {
      * @param tripId
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public GetTripDetailResponseDto getTripDetail(Long memberId, Long tripId) {
 
         // 여행 유효성

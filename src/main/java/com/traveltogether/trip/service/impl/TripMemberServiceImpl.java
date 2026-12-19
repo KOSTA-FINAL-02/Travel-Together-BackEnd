@@ -15,6 +15,7 @@ import com.traveltogether.trip.service.TripMemberService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -119,7 +120,7 @@ public class TripMemberServiceImpl implements TripMemberService {
      * @param tripId
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<GetTripMemberResponseDto> getTripMembers(Long memberId, Long tripId) {
         // 여행 멤버인지 확인
         getActiveTripMember(tripId, memberId);
