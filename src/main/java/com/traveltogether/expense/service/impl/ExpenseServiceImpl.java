@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.entity.Expense;
@@ -23,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 예산 입력·수정 구현. 멤버 조회는 trip 도메인의 Service를 거치고 Repository는 직접 쓰지 않는다 */
+/** 지출 등록·예산 입력·수정 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
 @Service
 @RequiredArgsConstructor
 public class ExpenseServiceImpl implements ExpenseService {
@@ -31,6 +32,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final TripMemberService tripMemberService;
 	private final ExpenseRepository expenseRepository;
 	private final SettlementRepository settlementRepository;
+	/** 코스 장소가 이 여행의 것인지 확인하는 course 도메인 서비스 */
+	private final CoursePlaceService coursePlaceService;
 
 	/**
 	 * 지출 등록 및 정산 자동 분배
@@ -46,6 +49,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 		// 여행의 현재 멤버만 지출을 등록할 수 있다. 아니면 FORBIDDEN
 		TripMember payer = tripMemberService.getActiveTripMember(tripId, memberId);
 		int total = requestDto.amount().intValueExact();
+
+		// 코스 장소를 연결했다면 이 여행에 속한 장소여야 한다. 없거나 다른 여행의 장소면 COURSE_PLACE_NOT_FOUND
+		if (requestDto.coursePlaceId() != null) {
+			coursePlaceService.getCoursePlace(tripId, requestDto.coursePlaceId());
+		}
 
 		// 1. 현재 멤버 기준으로 분담자를 검증하고, 2. 분담자별 금액을 계산한다
 		Map<Long, Member> activeMembers = getActiveMembers(tripId);

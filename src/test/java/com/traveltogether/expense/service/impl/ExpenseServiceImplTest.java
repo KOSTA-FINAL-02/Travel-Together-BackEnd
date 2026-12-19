@@ -15,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.entity.Settlement;
@@ -35,8 +36,9 @@ class ExpenseServiceImplTest {
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
 	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
 	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
+	private final CoursePlaceService coursePlaceService = mock(CoursePlaceService.class);
 	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService, expenseRepository,
-		settlementRepository);
+		settlementRepository, coursePlaceService);
 
 	/** 멤버의 예산이 입력한 값으로 바뀐다. 처음 생성된 멤버의 예산은 0이다 */
 	@Test
@@ -204,5 +206,33 @@ class ExpenseServiceImplTest {
 			new SplitRequestDto(3L, BigDecimal.valueOf(3)))))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_AMOUNT));
+	}
+
+	/** 코스 장소를 연결하면 이 여행의 장소인지 확인하고, 연결하지 않으면 확인하지 않는다 */
+	@Test
+	void createExpenseCoursePlaceTest() {
+		givenActiveMembers(1L, 2L);
+
+		expenseService.createExpense(1L, 1L, new CreateExpenseRequestDto("라면", BigDecimal.valueOf(3000),
+			LocalDate.of(2026, 12, 14), 5L, null));
+		verify(coursePlaceService).getCoursePlace(1L, 5L);
+
+		expenseService.createExpense(1L, 1L, request(3000));
+		verify(coursePlaceService, org.mockito.Mockito.times(1)).getCoursePlace(any(), any());
+	}
+
+	/** 없거나 다른 여행의 코스 장소면 거절하고 지출과 정산을 저장하지 않는다 */
+	@Test
+	void createExpenseInvalidCoursePlaceTest() {
+		givenActiveMembers(1L, 2L);
+		when(coursePlaceService.getCoursePlace(1L, 9L))
+			.thenThrow(new CustomException(ErrorCode.COURSE_PLACE_NOT_FOUND));
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, new CreateExpenseRequestDto("라면",
+			BigDecimal.valueOf(3000), LocalDate.of(2026, 12, 14), 9L, null)))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.COURSE_PLACE_NOT_FOUND));
+		verify(expenseRepository, never()).save(any());
+		verify(settlementRepository, never()).saveAll(any());
 	}
 }
