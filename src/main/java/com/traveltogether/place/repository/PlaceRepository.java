@@ -1,6 +1,7 @@
 package com.traveltogether.place.repository;
 
 import com.traveltogether.place.entity.Place;
+import java.util.Optional;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,5 +21,16 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
         """)
     Slice<Place> findPlaces(@Param("regionId") Long regionId, @Param("categoryId") Long categoryId,
         @Param("keyword") String keyword, Pageable pageable);
+
+    /**
+     * 장소 단건 조회 - 카테고리와 지역을 함께 가져온다
+     */
+    @Query("""
+        select p from Place p
+        join fetch p.category
+        left join fetch p.region
+        where p.id = :placeId
+        """)
+    Optional<Place> findWithCategoryAndRegionById(@Param("placeId") Long placeId);
 
 }

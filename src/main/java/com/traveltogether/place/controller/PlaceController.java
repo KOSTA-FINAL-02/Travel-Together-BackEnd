@@ -2,6 +2,7 @@ package com.traveltogether.place.controller;
 
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
+import com.traveltogether.place.dto.response.GetPlaceResponseDto;
 import com.traveltogether.place.dto.response.GetPlacesResponseDto;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
 import com.traveltogether.place.service.PlaceService;
@@ -51,5 +52,15 @@ public class PlaceController {
 
 		return BaseResponseDto.ok(
 			placeService.getTripPlaces(member.memberId(), tripId, regionId, categoryId, keyword, pageable));
+	}
+
+	/**
+	 * 장소 상세 조회 (TOUR 장소는 실시간 정보 포함)
+	 */
+	@GetMapping("/{place_id}")
+	public ResponseEntity<BaseResponseDto<GetPlaceResponseDto>> getPlaceDetail(
+		@PathVariable("place_id") Long placeId) {
+
+		return BaseResponseDto.ok(placeService.getPlaceDetail(placeId));
 	}
 }
