@@ -13,7 +13,7 @@ public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(40000, HttpStatus.BAD_REQUEST, "잘못된 입력값입니다."),
 	INVALID_INVITATION_CODE(40001, HttpStatus.BAD_REQUEST, "코드가 유효하지 않습니다."),
-	INVALID_SPLIT_AMOUNT(40004, HttpStatus.BAD_REQUEST, "분담 금액이 올바르지 않습니다. 모두 생략하거나, 합계가 지출 금액과 같아야 합니다."),
+	INVALID_SPLIT_AMOUNT(40004, HttpStatus.BAD_REQUEST, "분담 금액이 올바르지 않습니다. 모든 분담자의 금액을 입력해야 하고, 합계가 지출 금액과 같아야 합니다."),
 	INVALID_SPLIT_MEMBER(40005, HttpStatus.BAD_REQUEST, "분담자는 여행의 현재 멤버여야 하고 중복될 수 없습니다."),
 	INVALID_REVIEW_CHIP(40002, HttpStatus.BAD_REQUEST, "리뷰 칩이 유효하지 않습니다."),
 	COURSE_PLACE_LIMIT_EXCEEDED(40003, HttpStatus.BAD_REQUEST, "하루 일정에 담을 수 있는 장소 수를 넘었습니다."),

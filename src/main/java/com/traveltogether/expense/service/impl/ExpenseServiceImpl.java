@@ -1,6 +1,7 @@
 package com.traveltogether.expense.service.impl;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ExpenseServiceImpl implements ExpenseService {
+	/** 여행 시작일 판정 기준 시간대. 서버 기본 시간대(UTC 등)에 따라 하루 어긋나지 않게 한국 시간으로 고정한다 */
+	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
 	/** 여행 멤버 조회를 맡는 trip 도메인 서비스 */
 	private final TripMemberService tripMemberService;
 	private final ExpenseRepository expenseRepository;
@@ -79,7 +83,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 	}
 
 	/**
-	 * 지출 수정 및 정산 재분배
+	 * 지출 수정 및 정산 내역 재저장
 	 * 여행이 시작된 이후에도 수정은 허용한다. 결제자 본인만 수정할 수 있다
 	 */
 	@Override
@@ -146,7 +150,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 	/** 여행 시작 여부 확인 (시작일이 지정되어 있고 오늘이 시작일 이상이면 진행 중) */
 	private boolean isTripStarted(Trip trip) {
-		return trip.getStartDate() != null && !LocalDate.now().isBefore(trip.getStartDate());
+		return trip.getStartDate() != null && !LocalDate.now(SEOUL).isBefore(trip.getStartDate());
 	}
 
 	/** 결제자 본인 몫과 0원을 제외한 정산 내역을 저장한다 */

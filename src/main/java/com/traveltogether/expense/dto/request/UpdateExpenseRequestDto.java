@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -35,6 +36,7 @@ public record UpdateExpenseRequestDto(
 
 	@JsonProperty("course_place_id") Long coursePlaceId,
 
+	@NotEmpty(message = "분담자 목록을 입력해 주세요.")
 	@Valid
 	@JsonProperty("split_with_user_id") List<@NotNull(message = "분담자를 입력해 주세요.") SplitRequestDto> splitWithUserId) {
 }

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 지출 등록·정산 자동 분배, 여행 멤버 본인의 예산 입력·수정 */
+/** 지출 API: 지출 등록·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
@@ -40,7 +40,7 @@ public class ExpenseController {
 	}
 
 	/**
-	 * 지출 수정 및 정산 재분배
+	 * 지출 수정 및 정산 내역 재저장
 	 * 여행이 시작된 이후에도 수정은 가능하다. 결제자 본인만 수정할 수 있다
 	 */
 	@PatchMapping("/expenses/{expense_id}")

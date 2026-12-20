@@ -16,7 +16,7 @@ public interface ExpenseService {
 	Long createExpense(Long memberId, Long tripId, CreateExpenseRequestDto requestDto);
 
 	/**
-	 * 지출 수정 및 정산 재분배
+	 * 지출 수정 및 정산 내역 재저장
 	 * 여행이 진행 중일 때도 수정은 가능하다. 결제자 본인만 수정할 수 있다
 	 *
 	 * @return 수정된 지출 id

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -226,6 +227,11 @@ class ExpenseServiceImplTest {
 		verify(settlementRepository, never()).saveAll(any());
 	}
 
+	/** 서비스와 같은 한국 시간 기준 오늘 */
+	private LocalDate today() {
+		return LocalDate.now(ZoneId.of("Asia/Seoul"));
+	}
+
 	/** 특정 여행·결제자·시작일의 지출 객체 생성 */
 	private Expense givenExpense(long tripId, long payerId, LocalDate startDate) {
 		Trip trip = mock(Trip.class);
@@ -242,11 +248,11 @@ class ExpenseServiceImplTest {
 		return expense;
 	}
 
-	/** 여행이 시작된 이후에도 지출 수정은 가능하고 기존 정산을 삭제한 뒤 재분배한다 */
+	/** 여행이 시작된 이후에도 지출 수정은 가능하고 기존 정산을 삭제한 뒤 새 부담액으로 다시 저장한다 */
 	@Test
 	void updateExpenseAfterTripStartTest() {
 		givenActiveMembers(1L, 2L);
-		Expense expense = givenExpense(1L, 1L, LocalDate.now());
+		Expense expense = givenExpense(1L, 1L, today());
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
 			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
@@ -264,7 +270,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void updateExpenseNotPayerTest() {
 		givenActiveMembers(2L, 1L);
-		givenExpense(1L, 1L, LocalDate.now());
+		givenExpense(1L, 1L, today());
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
 			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
@@ -278,7 +284,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void deleteExpenseAfterTripStartTest() {
 		givenActiveMembers(1L, 2L);
-		givenExpense(1L, 1L, LocalDate.now());
+		givenExpense(1L, 1L, today());
 
 		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
 			.isInstanceOfSatisfying(CustomException.class,
@@ -291,7 +297,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void deleteExpenseBeforeTripStartTest() {
 		givenActiveMembers(1L, 2L);
-		Expense expense = givenExpense(1L, 1L, LocalDate.now().plusDays(1));
+		Expense expense = givenExpense(1L, 1L, today().plusDays(1));
 
 		expenseService.deleteExpense(1L, 1L, 10L);
 
