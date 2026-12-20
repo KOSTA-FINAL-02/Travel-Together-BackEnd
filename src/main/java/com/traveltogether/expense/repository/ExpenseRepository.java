@@ -31,4 +31,11 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 	@Query("select e from Expense e join fetch e.member where e.trip.id = :tripId and e.date = :date order by e.id asc")
 	List<Expense> findAllByTripIdAndDate(@Param("tripId") Long tripId, @Param("date") LocalDate date);
 
+	/**
+	 * 코스 장소에 연결된 지출이 하나라도 있는지 확인한다.
+	 * 코스 도메인이 장소를 삭제하기 전에 ExpenseService를 거쳐 호출한다(연결된 지출이 있으면 삭제를 거절).
+	 * Expense.coursePlaceId 필드 이름으로 Spring Data가 쿼리를 만든다: select ... where course_place_id = ? limit 1
+	 */
+	boolean existsByCoursePlaceId(Long coursePlaceId);
+
 }
