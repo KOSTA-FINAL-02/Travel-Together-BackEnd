@@ -140,7 +140,8 @@ public class PlaceServiceImpl implements PlaceService {
             return null;
         }
 
-        GetPlaceDetailResponseDto cached = findCachedDetail(place.getId());
+        CategoryCode category = place.getCategory().getCode();
+        GetPlaceDetailResponseDto cached = findCachedDetail(place.getId(), category);
         if (cached != null) {
             return cached;
         }
@@ -154,9 +155,9 @@ public class PlaceServiceImpl implements PlaceService {
 
         try {
             // 등록하는 사이에 앞선 조회가 끝나 캐시에 넣었을 수 있어 한 번 더 확인한다
-            GetPlaceDetailResponseDto detail = findCachedDetail(place.getId());
+            GetPlaceDetailResponseDto detail = findCachedDetail(place.getId(), category);
             if (detail == null) {
-                detail = loadPlaceDetail(place);
+                detail = loadPlaceDetail(place, category);
             }
             mine.complete(detail);
             return detail;
@@ -170,16 +171,22 @@ public class PlaceServiceImpl implements PlaceService {
         }
     }
 
-    private GetPlaceDetailResponseDto findCachedDetail(Long placeId) {
+    /**
+     * 캐시된 상세 정보. 만료됐거나, 담을 때와 카테고리가 달라졌으면(수집 변환이 재분류한 경우) 없는 것으로 본다.
+     * 카테고리마다 상세 매핑이 달라 이전 분류의 정보가 새 분류의 기본 정보와 섞이면 안 된다
+     */
+    private GetPlaceDetailResponseDto findCachedDetail(Long placeId, CategoryCode category) {
         CachedDetail cached = detailCache.get(placeId);
-        return cached != null && cached.expiresAt().isAfter(Instant.now()) ? cached.detail() : null;
+        if (cached == null || cached.category() != category || !cached.expiresAt().isAfter(Instant.now())) {
+            return null;
+        }
+        return cached.detail();
     }
 
     /**
      * TourAPI에서 실제로 불러와 캐시에 넣는다
      */
-    private GetPlaceDetailResponseDto loadPlaceDetail(Place place) {
-        CategoryCode category = place.getCategory().getCode();
+    private GetPlaceDetailResponseDto loadPlaceDetail(Place place, CategoryCode category) {
         String contentId = place.getSourceId();
         String contentTypeId = toContentTypeId(category);
 
@@ -204,7 +211,7 @@ public class PlaceServiceImpl implements PlaceService {
             if (detailCache.size() >= DETAIL_CACHE_MAX_SIZE) {
                 detailCache.clear();
             }
-            detailCache.put(place.getId(), new CachedDetail(detail, Instant.now().plus(DETAIL_CACHE_TTL)));
+            detailCache.put(place.getId(), new CachedDetail(category, detail, Instant.now().plus(DETAIL_CACHE_TTL)));
         }
         return detail;
     }
@@ -282,6 +289,6 @@ public class PlaceServiceImpl implements PlaceService {
         }
     }
 
-    private record CachedDetail(GetPlaceDetailResponseDto detail, Instant expiresAt) {
+    private record CachedDetail(CategoryCode category, GetPlaceDetailResponseDto detail, Instant expiresAt) {
     }
 }

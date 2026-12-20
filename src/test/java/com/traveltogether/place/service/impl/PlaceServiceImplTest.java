@@ -239,4 +239,22 @@ class PlaceServiceImplTest {
 		assertThat(elapsedSeconds).isLessThan(15);
 		placeService.shutdownDetailExecutor();
 	}
+
+	/** 캐시 뒤에 카테고리가 바뀌면(재분류) 이전 분류의 캐시를 쓰지 않고 새로 받는다 */
+	@Test
+	void recategorizedPlaceIgnoresCacheTest() {
+		place(10L, PlaceSource.TOUR, "800", CategoryCode.SHOP);
+		when(tourDetailClient.fetchOverview("800")).thenReturn("소개글");
+		when(tourDetailClient.fetchIntro("800", "38")).thenReturn(Map.of("opentime", "09:00~18:00"));
+		assertThat(placeService.getPlaceDetail(10L).placeDetail().openTime()).isEqualTo("09:00~18:00");
+
+		// 같은 장소가 레저로 재분류되었다
+		place(10L, PlaceSource.TOUR, "800", CategoryCode.LEISURE);
+		when(tourDetailClient.fetchIntro("800", "28")).thenReturn(Map.of("usetimeleports", "10:00~17:00"));
+		GetPlaceResponseDto result = placeService.getPlaceDetail(10L);
+
+		assertThat(result.placeDetail().openTime()).isEqualTo("10:00~17:00");
+		verify(tourDetailClient, times(1)).fetchIntro("800", "38");
+		verify(tourDetailClient, times(1)).fetchIntro("800", "28");
+	}
 }
