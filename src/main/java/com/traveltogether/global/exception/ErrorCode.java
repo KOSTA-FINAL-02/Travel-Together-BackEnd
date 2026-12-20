@@ -39,7 +39,7 @@ public enum ErrorCode {
 	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
 	REVIEW_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
 	EXPENSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
-	COURSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
+	COURSE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
