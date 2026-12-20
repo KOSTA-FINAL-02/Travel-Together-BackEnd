@@ -26,7 +26,6 @@ public enum ErrorCode {
 	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),
 	GUEST_CANNOT_KICK(40302, HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
 	CANNOT_REJOIN(40303, HttpStatus.FORBIDDEN, "다시 참여할 수 없는 여행입니다."),
-	TRIP_ALREADY_STARTED_CANNOT_LEAVE(40304, HttpStatus.FORBIDDEN, "여행이 시작된 이후에는 모임에서 나가거나 강퇴할 수 없습니다."),
 	CANNOT_DELETE_EXPENSE(40305, HttpStatus.FORBIDDEN, "여행이 시작된 이후에는 지출을 삭제할 수 없습니다."),
 	REMOVED_FROM_TRIP(40304, HttpStatus.FORBIDDEN, "여행에서 나갔거나 강퇴되었습니다."),
 
