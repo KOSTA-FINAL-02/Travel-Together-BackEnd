@@ -17,7 +17,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceService;
+import com.traveltogether.course.service.CourseService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
@@ -42,8 +44,21 @@ class ExpenseServiceImplTest {
 	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
 	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
 	private final CoursePlaceService coursePlaceService = mock(CoursePlaceService.class);
+	private final CourseService courseService = mock(CourseService.class);
 	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService, expenseRepository,
-		settlementRepository, coursePlaceService);
+		settlementRepository, coursePlaceService, courseService);
+
+	/** day가 없으면 모든 일차, 있으면 그 일차만 돌려준다. 없는 일차는 빈 리스트다 */
+	@Test
+	void getCoursePlacesTest() {
+		GetCourseResponseDto day1 = new GetCourseResponseDto(10L, 1, null, 0L, List.of());
+		GetCourseResponseDto day2 = new GetCourseResponseDto(11L, 2, null, 0L, List.of());
+		when(courseService.getCourses(1L, 2L)).thenReturn(List.of(day1, day2));
+
+		assertThat(expenseService.getCoursePlaces(2L, 1L, null)).containsExactly(day1, day2);
+		assertThat(expenseService.getCoursePlaces(2L, 1L, 2)).containsExactly(day2);
+		assertThat(expenseService.getCoursePlaces(2L, 1L, 9)).isEmpty();
+	}
 
 	/** 멤버의 예산이 입력한 값으로 바뀐다. 처음 생성된 멤버의 예산은 0이다 */
 	@Test
