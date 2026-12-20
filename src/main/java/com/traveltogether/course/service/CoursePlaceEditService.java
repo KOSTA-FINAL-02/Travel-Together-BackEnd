@@ -14,7 +14,7 @@ public interface CoursePlaceEditService {
 		CreateCoursePlacesRequestDto request);
 
 	/**
-	 * 일차에서 장소 삭제 - 일차 화면의 휴지통에서 호출. 연결된 지출도 DB 규칙(CASCADE)으로 함께 지워진다
+	 * 일차에서 장소 삭제 - 일차 화면의 휴지통에서 호출. 지출이 연결된 장소는 거절한다(지출은 결제자가 지출 화면에서 지우거나 연결을 푼다)
 	 */
 	GetCourseResponseDto deleteCoursePlace(Long tripId, Long courseId, Long coursePlaceId, Long memberId);
 

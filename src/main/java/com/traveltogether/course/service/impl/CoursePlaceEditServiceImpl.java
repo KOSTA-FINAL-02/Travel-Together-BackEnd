@@ -18,8 +18,10 @@ import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.entity.CoursePlace;
 import com.traveltogether.course.enums.CourseSection;
+import com.traveltogether.course.repository.CoursePlaceRepository;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CoursePlaceEditService;
+import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.entity.Place;
@@ -45,9 +47,11 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		Comparator.comparing(CoursePlace::getPosition).thenComparing(CoursePlace::getId);
 
 	private final CourseRepository courseRepository;
+	private final CoursePlaceRepository coursePlaceRepository;
 	private final TripMemberService tripMemberService;
 	private final PlaceService placeService;
 	private final BookmarkService bookmarkService;
+	private final ExpenseService expenseService;
 
 	/**
 	 * 일차에 장소 추가. 요청 순서대로 DINNER 맨 끝에 붙이고, 같은 장소도 한 줄 더 추가한다.
@@ -94,7 +98,8 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	/**
 	 * 일차에서 장소 삭제. 지운 뒤 세 구간 모두 position을 1부터 빈칸 없이 다시 매긴다.
 	 * 일차를 잠가서 같은 일차의 다른 동작과 한 요청씩 처리하고, version을 1 올린다.
-	 * 지출이 그 장소를 연결하는 중(FOR KEY SHARE)이면 지출 트랜잭션이 끝날 때까지 기다린 뒤 지운다.
+	 * 지출이 연결된 장소는 지우지 않는다(COURSE_PLACE_HAS_EXPENSE). DB의 CASCADE로 결제자 확인 없이 지출·정산이 지워지는 것을 막고,
+	 * 지출 행을 잠그지 않으므로 지출 수정(지출 행 → 장소 순서로 잠금)과 서로 기다리는 교착 상태도 생기지 않는다.
 	 */
 	@Override
 	@Transactional
@@ -104,11 +109,13 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		courseRepository.findWithPlacesById(courseId);
 		CoursePlace target = findCoursePlace(course, coursePlaceId);
 
-		course.removeCoursePlace(target);
-		// DELETE를 번호 UPDATE보다 먼저 보낸다. 그대로 두면 Hibernate는 UPDATE를 먼저 보내고,
-		// 같은 구간 장소 행을 먼저 잡은 채 CASCADE로 지출 행을 기다려 지출 수정과 엇갈릴 수 있다
-		courseRepository.flush();
+		// 확인하는 동안 새 지출이 연결되지 않게 장소 행을 잠근다. 지출이 연결 중이면 그 트랜잭션이 끝날 때까지 기다린다
+		coursePlaceRepository.findWithUpdateLockById(coursePlaceId);
+		if (expenseService.existsExpenseByCoursePlaceId(coursePlaceId)) {
+			throw new CustomException(ErrorCode.COURSE_PLACE_HAS_EXPENSE);
+		}
 
+		course.removeCoursePlace(target);
 		for (CourseSection section : CourseSection.values()) {
 			assignPositions(section, getSortedPlaces(course, section, null));
 		}
