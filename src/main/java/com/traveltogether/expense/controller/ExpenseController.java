@@ -1,6 +1,8 @@
 package com.traveltogether.expense.controller;
 
+import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
+import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
@@ -8,20 +10,58 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 여행 멤버 본인의 예산 입력·수정 */
+/** 지출 API: 지출 등록·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
 public class ExpenseController {
 	/** 예산 처리를 맡는 서비스 */
 	private final ExpenseService expenseService;
+
+	/**
+	 * 지출 등록 및 정산 내역 저장
+	 * 결제자는 토큰의 회원이다. 멤버별 부담액 목록을 그대로 저장하며 자동 분배하지 않는다. 응답은 등록된 지출 id다
+	 */
+	@PostMapping("/expenses")
+	public ResponseEntity<BaseResponseDto<Long>> createExpense(@AuthenticationPrincipal CustomMemberDetails member,
+		@PathVariable("trip_id") Long tripId, @Valid @RequestBody CreateExpenseRequestDto requestDto) {
+
+		return BaseResponseDto.created(expenseService.createExpense(member.memberId(), tripId, requestDto),
+			"지출이 등록되었습니다.");
+	}
+
+	/**
+	 * 지출 수정 및 정산 내역 재저장
+	 * 여행이 시작된 이후에도 수정은 가능하다. 결제자 본인만 수정할 수 있다
+	 */
+	@PatchMapping("/expenses/{expense_id}")
+	public ResponseEntity<BaseResponseDto<Long>> updateExpense(@AuthenticationPrincipal CustomMemberDetails member,
+		@PathVariable("trip_id") Long tripId, @PathVariable("expense_id") Long expenseId,
+		@Valid @RequestBody UpdateExpenseRequestDto requestDto) {
+
+		return BaseResponseDto.ok(expenseService.updateExpense(member.memberId(), tripId, expenseId, requestDto));
+	}
+
+	/**
+	 * 지출 삭제
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
+	 */
+	@DeleteMapping("/expenses/{expense_id}")
+	public ResponseEntity<BaseResponseDto<Void>> deleteExpense(@AuthenticationPrincipal CustomMemberDetails member,
+		@PathVariable("trip_id") Long tripId, @PathVariable("expense_id") Long expenseId) {
+
+		expenseService.deleteExpense(member.memberId(), tripId, expenseId);
+		return BaseResponseDto.ok(null);
+	}
 
 	/**
 	 * 여행 본인 예산 조회

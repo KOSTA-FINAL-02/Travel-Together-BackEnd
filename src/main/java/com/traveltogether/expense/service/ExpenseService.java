@@ -1,7 +1,33 @@
 package com.traveltogether.expense.service;
 
-/** 지출 서비스: 예산 입력·수정 */
+import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
+import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+
+/** 지출 서비스: 지출 등록·수정·삭제, 예산 입력·수정·조회 */
 public interface ExpenseService {
+
+	/**
+	 * 지출 등록 및 정산 내역 저장
+	 * 결제자는 요청한 회원이다. 멤버별 부담액 목록(합계 = 총액)을 그대로 검증해 저장하며 자동 분배하지 않는다.
+	 * 결제자 본인 몫을 뺀 나머지가 Settlement로 저장된다
+	 *
+	 * @return 등록된 지출 id
+	 */
+	Long createExpense(Long memberId, Long tripId, CreateExpenseRequestDto requestDto);
+
+	/**
+	 * 지출 수정 및 정산 내역 재저장
+	 * 여행이 진행 중일 때도 수정은 가능하다. 결제자 본인만 수정할 수 있다
+	 *
+	 * @return 수정된 지출 id
+	 */
+	Long updateExpense(Long memberId, Long tripId, Long expenseId, UpdateExpenseRequestDto requestDto);
+
+	/**
+	 * 지출 삭제
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
+	 */
+	void deleteExpense(Long memberId, Long tripId, Long expenseId);
 
 	/**
 	 * 여행 본인 예산 입력·수정
