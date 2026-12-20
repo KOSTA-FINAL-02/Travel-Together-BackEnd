@@ -2,6 +2,7 @@ package com.traveltogether.expense.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -20,6 +21,7 @@ import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
@@ -89,6 +91,7 @@ class ExpenseServiceImplTest {
 	private Member member(long id) {
 		Member member = mock(Member.class);
 		when(member.getId()).thenReturn(id);
+		when(member.getNickname()).thenReturn("닉네임" + id);
 		return member;
 	}
 
@@ -307,5 +310,88 @@ class ExpenseServiceImplTest {
 		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 99L))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EXPENSE_NOT_FOUND));
+	}
+
+	/** id·결제자·제목만 있는 지출 mock */
+	private Expense listedExpense(long expenseId, long payerId, String title) {
+		Expense expense = mock(Expense.class);
+		when(expense.getId()).thenReturn(expenseId);
+		Member payer = member(payerId);
+		when(expense.getMember()).thenReturn(payer);
+		when(expense.getTitle()).thenReturn(title);
+		when(expense.getAmount()).thenReturn(1000);
+		when(expense.getDate()).thenReturn(LocalDate.of(2026, 12, 14));
+		return expense;
+	}
+
+	/** 지출에 연결된 정산(분담자, 금액) mock */
+	private Settlement listedSettlement(Expense expense, long memberId, int amount) {
+		Settlement settlement = mock(Settlement.class);
+		when(settlement.getExpense()).thenReturn(expense);
+		Member splitMember = member(memberId);
+		when(settlement.getMember()).thenReturn(splitMember);
+		when(settlement.getAmount()).thenReturn(amount);
+		return settlement;
+	}
+
+	/** 날짜 없이 호출하면 여행 전체 지출을 가져오고, 멤버별 정산이 지출별로 묶여 DTO로 나온다 */
+	@Test
+	void getExpensesTest() {
+		Expense first = listedExpense(10L, 1L, "라면");
+		Expense second = listedExpense(11L, 2L, "택시");
+		when(expenseRepository.findAllByTripId(1L)).thenReturn(List.of(first, second));
+		List<Settlement> settlements = List.of(
+			listedSettlement(first, 2L, 500), listedSettlement(first, 3L, 500), listedSettlement(second, 1L, 1000));
+		when(settlementRepository.findAllByExpenseIdIn(List.of(10L, 11L))).thenReturn(settlements);
+
+		List<GetExpenseResponseDto> result = expenseService.getExpenses(1L, 1L, null);
+
+		assertThat(result).extracting(GetExpenseResponseDto::title).containsExactly("라면", "택시");
+		assertThat(result.get(0).payerId()).isEqualTo(1L);
+		assertThat(result.get(0).payerNickname()).isEqualTo("닉네임1");
+		assertThat(result.get(0).splits()).extracting(GetExpenseResponseDto.SplitResponseDto::nickname)
+			.containsExactly("닉네임2", "닉네임3");
+		assertThat(result.get(0).splits()).extracting(GetExpenseResponseDto.SplitResponseDto::memberId,
+			GetExpenseResponseDto.SplitResponseDto::amount).containsExactly(tuple(2L, 500), tuple(3L, 500));
+		assertThat(result.get(1).splits()).extracting(GetExpenseResponseDto.SplitResponseDto::memberId)
+			.containsExactly(1L);
+		verify(expenseRepository, never()).findAllByTripIdAndDate(any(), any());
+	}
+
+	/** 날짜를 주면 그날 조회 쿼리만 호출하고 전체 조회는 호출하지 않는다 */
+	@Test
+	void getExpensesByDateTest() {
+		LocalDate date = LocalDate.of(2026, 12, 14);
+		Expense expense = listedExpense(10L, 1L, "라면");
+		when(expenseRepository.findAllByTripIdAndDate(1L, date)).thenReturn(List.of(expense));
+		when(settlementRepository.findAllByExpenseIdIn(List.of(10L))).thenReturn(List.of());
+
+		List<GetExpenseResponseDto> result = expenseService.getExpenses(1L, 1L, date);
+
+		assertThat(result).hasSize(1);
+		assertThat(result.get(0).splits()).isEmpty();
+		verify(expenseRepository).findAllByTripIdAndDate(1L, date);
+		verify(expenseRepository, never()).findAllByTripId(any());
+	}
+
+	/** 지출이 없으면 빈 리스트이고 정산은 조회하지 않는다 */
+	@Test
+	void getExpensesEmptyTest() {
+		when(expenseRepository.findAllByTripId(1L)).thenReturn(List.of());
+
+		assertThat(expenseService.getExpenses(1L, 1L, null)).isEmpty();
+		verify(settlementRepository, never()).findAllByExpenseIdIn(any());
+	}
+
+	/** 여행 멤버가 아니면 FORBIDDEN이고 지출을 조회하지 않는다 */
+	@Test
+	void getExpensesNotMemberTest() {
+		when(tripMemberService.getActiveTripMember(1L, 3L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> expenseService.getExpenses(3L, 1L, null))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(expenseRepository, never()).findAllByTripId(any());
+		verify(expenseRepository, never()).findAllByTripIdAndDate(any(), any());
 	}
 }
