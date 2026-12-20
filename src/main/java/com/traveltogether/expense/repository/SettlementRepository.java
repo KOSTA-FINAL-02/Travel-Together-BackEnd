@@ -1,5 +1,8 @@
 package com.traveltogether.expense.repository;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,5 +20,9 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
 	@Modifying(flushAutomatically = true)
 	@Query("delete from Settlement s where s.expense.id = :expenseId")
 	void deleteByExpenseId(@Param("expenseId") Long expenseId);
+
+	/** 여러 지출의 정산 내역을 한 번에 조회(id 오름차순). 분담자 닉네임용으로 member를 함께 가져온다 */
+	@Query("select s from Settlement s join fetch s.member where s.expense.id in :expenseIds order by s.id asc")
+	List<Settlement> findAllByExpenseIdIn(@Param("expenseIds") Collection<Long> expenseIds);
 
 }
