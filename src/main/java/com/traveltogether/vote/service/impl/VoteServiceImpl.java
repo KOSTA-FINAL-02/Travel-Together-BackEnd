@@ -139,6 +139,8 @@ public class VoteServiceImpl implements VoteService {
 	@Transactional(readOnly = true)
 	public GetVoteDetailResponseDto getVote(Long memberId, Long tripId, Long voteId) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
+		// 마감 판단 시각은 선택을 읽기 전에 정한다. 목록 조회와 같은 이유다
+		LocalDateTime now = LocalDateTime.now();
 		Vote vote = getVoteEntity(tripId, voteId);
 
 		List<VoteOption> options = voteOptionRepository.findByVoteIdOrderBySortOrderAsc(voteId);
@@ -157,7 +159,7 @@ public class VoteServiceImpl implements VoteService {
 				selectedOptionIds.contains(option.getId())))
 			.toList();
 
-		return GetVoteDetailResponseDto.of(vote, memberId, LocalDateTime.now(), participantCount, optionSummaries);
+		return GetVoteDetailResponseDto.of(vote, memberId, now, participantCount, optionSummaries);
 	}
 
 	/**
