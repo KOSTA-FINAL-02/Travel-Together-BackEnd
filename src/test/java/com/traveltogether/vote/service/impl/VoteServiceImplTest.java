@@ -242,7 +242,7 @@ class VoteServiceImplTest {
 		verify(voteRepository, never()).deleteById(any());
 	}
 
-	/** 삭제는 선택을 먼저 지우고 투표를 지운다 */
+	/** 삭제는 투표하기와 같은 투표 잠금을 먼저 잡고, 선택을 지운 뒤 투표를 지운다 */
 	@Test
 	void deleteVoteTest() {
 		savedVote(false, LocalDateTime.now().plusDays(1));
@@ -250,6 +250,7 @@ class VoteServiceImplTest {
 		voteService.deleteVote(CREATOR_ID, TRIP_ID, VOTE_ID);
 
 		InOrder order = inOrder(voteChoiceRepository, voteRepository);
+		order.verify(voteRepository).findWithLockByIdAndTripMemberTripId(VOTE_ID, TRIP_ID);
 		order.verify(voteChoiceRepository).deleteByVoteId(VOTE_ID);
 		order.verify(voteRepository).deleteById(VOTE_ID);
 	}

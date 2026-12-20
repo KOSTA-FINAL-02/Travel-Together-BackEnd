@@ -22,7 +22,7 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
 	Optional<Vote> findByIdAndTripMemberTripId(Long voteId, Long tripId);
 
 	/**
-	 * 여행에 속한 투표 하나를 잠그고 조회한다. 투표하기에서 쓴다.
+	 * 여행에 속한 투표 하나를 잠그고 조회한다. 투표하기와 투표 삭제에서 쓴다.
 	 * 같은 투표에 동시에 낸 선택은 한쪽이 끝날 때까지 기다리므로, 뒤에 온 요청의 삭제가 앞 요청이 저장한 선택까지 지운다.
 	 * 잠금 쿼리에 바깥 조인이 붙지 않도록 만든 사람은 함께 불러오지 않는다
 	 */

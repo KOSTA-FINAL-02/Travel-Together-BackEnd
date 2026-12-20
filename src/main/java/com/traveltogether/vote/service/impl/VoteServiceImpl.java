@@ -101,6 +101,9 @@ public class VoteServiceImpl implements VoteService {
 	@Transactional(readOnly = true)
 	public List<GetVoteResponseDto> getVotes(Long memberId, Long tripId) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
+		// 마감 판단 시각은 득표를 읽기 전에 정한다. 읽은 뒤에 정하면, 읽은 뒤 마감 전에 들어온 재투표가 빠진 득표로
+		// 마감·승자를 정해 예전 1위를 승자로 내려줄 수 있다
+		LocalDateTime now = LocalDateTime.now();
 
 		List<Vote> votes = voteRepository.findByTripMemberTripId(tripId);
 		if (votes.isEmpty()) {
@@ -121,7 +124,6 @@ public class VoteServiceImpl implements VoteService {
 		// "3/4"의 분모. 지금 여행에 남아 있는 멤버 수다
 		long memberCount = tripMemberService.getActiveTripMembers(tripId).size();
 
-		LocalDateTime now = LocalDateTime.now();
 		return sortForList(votes, now).stream()
 			.map(vote -> GetVoteResponseDto.of(vote, now, participantCounts.getOrDefault(vote.getId(), 0L),
 				memberCount, toOptionResults(optionsByVoteId.getOrDefault(vote.getId(), List.of()), choiceCounts,
@@ -172,11 +174,14 @@ public class VoteServiceImpl implements VoteService {
 	 * 투표 삭제
 	 * 선택 → 항목 → 투표 순으로 지운다. 선택을 지우면 영속성 컨텍스트가 비워지므로 투표를 다시 읽어 지우고,
 	 * 항목은 투표의 cascade로 함께 지워진다
+	 * 투표하기와 같은 투표 잠금을 먼저 잡는다. 잠그지 않으면 선택을 지운 뒤 진행 중이던 투표하기가 선택을 새로 저장해,
+	 * 항목을 지울 때 외래 키에 걸려 삭제가 실패한다
 	 */
 	@Override
 	@Transactional
 	public void deleteVote(Long memberId, Long tripId, Long voteId) {
-		getVoteOfCreator(memberId, tripId, voteId);
+		tripMemberService.getActiveTripMember(tripId, memberId);
+		checkCreator(getVoteEntityWithLock(tripId, voteId), memberId);
 		voteChoiceRepository.deleteByVoteId(voteId);
 		voteRepository.deleteById(voteId);
 	}
@@ -191,8 +196,7 @@ public class VoteServiceImpl implements VoteService {
 	@Transactional
 	public void createVoteChoices(Long memberId, Long tripId, Long voteId, CreateVoteChoiceRequestDto requestDto) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
-		Vote vote = voteRepository.findWithLockByIdAndTripMemberTripId(voteId, tripId)
-			.orElseThrow(() -> new CustomException(ErrorCode.VOTE_NOT_FOUND));
+		Vote vote = getVoteEntityWithLock(tripId, voteId);
 
 		if (vote.isEnded(LocalDateTime.now())) {
 			throw new CustomException(ErrorCode.VOTE_ENDED);
@@ -227,16 +231,30 @@ public class VoteServiceImpl implements VoteService {
 	}
 
 	/**
-	 * 수정·삭제할 투표를 불러온다
+	 * 수정할 투표를 불러온다
 	 * 여행의 현재 멤버가 아니면 FORBIDDEN, 만든 사람이 아니면 NOT_VOTE_CREATOR
 	 */
 	private Vote getVoteOfCreator(Long memberId, Long tripId, Long voteId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Vote vote = getVoteEntity(tripId, voteId);
+		checkCreator(vote, memberId);
+		return vote;
+	}
+
+	/** 만든 사람이 아니면 NOT_VOTE_CREATOR */
+	private void checkCreator(Vote vote, Long memberId) {
 		if (!vote.isCreatedBy(memberId)) {
 			throw new CustomException(ErrorCode.NOT_VOTE_CREATOR);
 		}
-		return vote;
+	}
+
+	/**
+	 * 경로의 여행에 속한 투표를 잠그고 불러온다. 투표하기와 삭제에서 쓴다
+	 * 없거나 다른 여행의 투표면 VOTE_NOT_FOUND다
+	 */
+	private Vote getVoteEntityWithLock(Long tripId, Long voteId) {
+		return voteRepository.findWithLockByIdAndTripMemberTripId(voteId, tripId)
+			.orElseThrow(() -> new CustomException(ErrorCode.VOTE_NOT_FOUND));
 	}
 
 	/**
