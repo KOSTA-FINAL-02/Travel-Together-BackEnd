@@ -34,7 +34,7 @@ public record GetExpenseResponseDto(
 		}
 	}
 
-	public static GetExpenseResponseDto from(Expense expense, List<Settlement> settlements) {
+	public static GetExpenseResponseDto of(Expense expense, List<Settlement> settlements) {
 		return new GetExpenseResponseDto(expense.getId(), expense.getMember().getId(),
 			expense.getMember().getNickname(), expense.getTitle(), expense.getAmount(), expense.getDate(),
 			expense.getCoursePlaceId(), settlements.stream().map(SplitResponseDto::from).toList());
