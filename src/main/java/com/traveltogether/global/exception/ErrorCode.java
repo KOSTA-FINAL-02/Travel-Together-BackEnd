@@ -1,6 +1,5 @@
 package com.traveltogether.global.exception;
 
-import org.aspectj.weaver.ast.Not;
 import org.springframework.http.HttpStatus;
 
 import lombok.Getter;
@@ -13,11 +12,13 @@ public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(40000, HttpStatus.BAD_REQUEST, "잘못된 입력값입니다."),
 	INVALID_INVITATION_CODE(40001, HttpStatus.BAD_REQUEST, "코드가 유효하지 않습니다."),
+	INVALID_SPLIT_AMOUNT(40004, HttpStatus.BAD_REQUEST, "분담 금액이 올바르지 않습니다. 모든 분담자의 금액을 입력해야 하고, 합계가 지출 금액과 같아야 합니다."),
+	INVALID_SPLIT_MEMBER(40005, HttpStatus.BAD_REQUEST, "분담자는 여행의 현재 멤버여야 하고 중복될 수 없습니다."),
 	INVALID_REVIEW_CHIP(40002, HttpStatus.BAD_REQUEST, "리뷰 칩이 유효하지 않습니다."),
 	COURSE_PLACE_LIMIT_EXCEEDED(40003, HttpStatus.BAD_REQUEST, "하루 일정에 담을 수 있는 장소 수를 넘었습니다."),
-	INVALID_VOTE_OPTION(40004, HttpStatus.BAD_REQUEST, "투표 항목이 올바르지 않습니다."),
-	INVALID_VOTE_END_AT(40005, HttpStatus.BAD_REQUEST, "마감 시각은 지금 이후여야 합니다."),
-	MULTIPLE_CHOICE_NOT_ALLOWED(40006, HttpStatus.BAD_REQUEST, "여러 항목을 고를 수 없는 투표입니다."),
+	INVALID_VOTE_OPTION(40006, HttpStatus.BAD_REQUEST, "투표 항목이 올바르지 않습니다."),
+	INVALID_VOTE_END_AT(40007, HttpStatus.BAD_REQUEST, "마감 시각은 지금 이후여야 합니다."),
+	MULTIPLE_CHOICE_NOT_ALLOWED(40008, HttpStatus.BAD_REQUEST, "여러 항목을 고를 수 없는 투표입니다."),
 
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
@@ -41,7 +42,8 @@ public enum ErrorCode {
 	COURSE_PLACE_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "코스 장소를 찾을 수 없습니다."),
 	REVIEW_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
 	COURSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
-	VOTE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
+	EXPENSE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
+	VOTE_NOT_FOUND(40411, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
