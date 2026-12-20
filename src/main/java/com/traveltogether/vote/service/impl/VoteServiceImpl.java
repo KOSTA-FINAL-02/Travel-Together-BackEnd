@@ -1,12 +1,14 @@
 package com.traveltogether.vote.service.impl;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,11 +26,13 @@ import com.traveltogether.vote.dto.request.UpdateVoteRequestDto;
 import com.traveltogether.vote.dto.response.GetVoteDetailResponseDto;
 import com.traveltogether.vote.dto.response.GetVoteDetailResponseDto.VoteOptionSummary;
 import com.traveltogether.vote.dto.response.GetVoteResponseDto;
+import com.traveltogether.vote.dto.response.GetVoteResponseDto.VoteOptionResult;
 import com.traveltogether.vote.entity.Vote;
 import com.traveltogether.vote.entity.VoteChoice;
 import com.traveltogether.vote.entity.VoteOption;
 import com.traveltogether.vote.enums.VoteType;
 import com.traveltogether.vote.repository.VoteChoiceRepository;
+import com.traveltogether.vote.repository.VoteChoiceRepository.VoteOptionChoiceCount;
 import com.traveltogether.vote.repository.VoteChoiceRepository.VoteParticipantCount;
 import com.traveltogether.vote.repository.VoteOptionRepository;
 import com.traveltogether.vote.repository.VoteRepository;
@@ -90,27 +94,38 @@ public class VoteServiceImpl implements VoteService {
 
 	/**
 	 * 여행의 투표 목록 조회
-	 * 참여 인원과 내 참여 여부는 투표마다 따로 묻지 않고 한 번에 모아 센다
+	 * 진행 중인 투표를 마감이 가까운 순으로 먼저, 마감된 투표를 최근에 마감된 순으로 뒤에 둔다
+	 * 항목, 항목별 득표 수, 내가 고른 항목, 참여 인원은 투표마다 따로 묻지 않고 한 번에 모아 읽는다
 	 */
 	@Override
 	@Transactional(readOnly = true)
 	public List<GetVoteResponseDto> getVotes(Long memberId, Long tripId) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
 
-		List<Vote> votes = voteRepository.findByTripMemberTripIdOrderByCreatedAtDesc(tripId);
+		List<Vote> votes = voteRepository.findByTripMemberTripId(tripId);
 		if (votes.isEmpty()) {
 			return List.of();
 		}
 
 		List<Long> voteIds = votes.stream().map(Vote::getId).toList();
+		// 항목은 sort_order 순으로 읽었으므로 투표별로 묶어도 순서가 유지된다
+		Map<Long, List<VoteOption>> optionsByVoteId = voteOptionRepository.findByVoteIdInOrderBySortOrderAsc(voteIds)
+			.stream()
+			.collect(Collectors.groupingBy(option -> option.getVote().getId()));
+		Map<Long, Long> choiceCounts = voteChoiceRepository.countChoicesByVoteIds(voteIds).stream()
+			.collect(Collectors.toMap(VoteOptionChoiceCount::getVoteOptionId, VoteOptionChoiceCount::getChoiceCount));
+		Set<Long> selectedOptionIds = new HashSet<>(
+			voteChoiceRepository.findSelectedOptionIds(voteIds, tripMember.getId()));
 		Map<Long, Long> participantCounts = voteChoiceRepository.countParticipantsByVoteIds(voteIds).stream()
 			.collect(Collectors.toMap(VoteParticipantCount::getVoteId, VoteParticipantCount::getParticipantCount));
-		Set<Long> votedVoteIds = new HashSet<>(voteChoiceRepository.findVotedVoteIds(voteIds, tripMember.getId()));
+		// "3/4"의 분모. 지금 여행에 남아 있는 멤버 수다
+		long memberCount = tripMemberService.getActiveTripMembers(tripId).size();
 
 		LocalDateTime now = LocalDateTime.now();
-		return votes.stream()
+		return sortForList(votes, now).stream()
 			.map(vote -> GetVoteResponseDto.of(vote, now, participantCounts.getOrDefault(vote.getId(), 0L),
-				votedVoteIds.contains(vote.getId())))
+				memberCount, toOptionResults(optionsByVoteId.getOrDefault(vote.getId(), List.of()), choiceCounts,
+					selectedOptionIds, vote.isEnded(now))))
 			.toList();
 	}
 
@@ -231,6 +246,37 @@ public class VoteServiceImpl implements VoteService {
 	private Vote getVoteEntity(Long tripId, Long voteId) {
 		return voteRepository.findByIdAndTripMemberTripId(voteId, tripId)
 			.orElseThrow(() -> new CustomException(ErrorCode.VOTE_NOT_FOUND));
+	}
+
+	/** 진행 중인 투표(마감 임박 순) 뒤에 마감된 투표(최근 마감 순)를 둔다 */
+	private List<Vote> sortForList(List<Vote> votes, LocalDateTime now) {
+		Stream<Vote> ongoing = votes.stream()
+			.filter(vote -> !vote.isEnded(now))
+			.sorted(Comparator.comparing(Vote::getEndAt));
+		Stream<Vote> ended = votes.stream()
+			.filter(vote -> vote.isEnded(now))
+			.sorted(Comparator.comparing(Vote::getEndAt).reversed());
+		return Stream.concat(ongoing, ended).toList();
+	}
+
+	/**
+	 * 한 투표의 항목별 결과를 만든다
+	 * 이긴 항목은 마감된 투표에서만 정한다. 최다 득표 항목이 여럿이면 모두 이긴 항목이고, 아무도 투표하지 않았으면 없다
+	 */
+	private List<VoteOptionResult> toOptionResults(List<VoteOption> options, Map<Long, Long> choiceCounts,
+		Set<Long> selectedOptionIds, boolean isEnded) {
+		long maxCount = options.stream()
+			.mapToLong(option -> choiceCounts.getOrDefault(option.getId(), 0L))
+			.max()
+			.orElse(0L);
+
+		return options.stream()
+			.map(option -> {
+				long choiceCount = choiceCounts.getOrDefault(option.getId(), 0L);
+				boolean isWinner = isEnded && maxCount > 0 && choiceCount == maxCount;
+				return VoteOptionResult.of(option, choiceCount, selectedOptionIds.contains(option.getId()), isWinner);
+			})
+			.toList();
 	}
 
 	/** 투표 종류에 맞게 항목을 붙인다 */

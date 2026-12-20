@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -33,10 +34,14 @@ import com.traveltogether.vote.dto.request.CreateVoteChoiceRequestDto;
 import com.traveltogether.vote.dto.request.CreateVoteRequestDto;
 import com.traveltogether.vote.dto.request.CreateVoteRequestDto.VoteOptionRequest;
 import com.traveltogether.vote.dto.request.UpdateVoteRequestDto;
+import com.traveltogether.vote.dto.response.GetVoteResponseDto;
+import com.traveltogether.vote.dto.response.GetVoteResponseDto.VoteOptionResult;
 import com.traveltogether.vote.entity.Vote;
 import com.traveltogether.vote.entity.VoteOption;
 import com.traveltogether.vote.enums.VoteType;
 import com.traveltogether.vote.repository.VoteChoiceRepository;
+import com.traveltogether.vote.repository.VoteChoiceRepository.VoteOptionChoiceCount;
+import com.traveltogether.vote.repository.VoteChoiceRepository.VoteParticipantCount;
 import com.traveltogether.vote.repository.VoteOptionRepository;
 import com.traveltogether.vote.repository.VoteRepository;
 import com.traveltogether.vote.service.VoteService;
@@ -136,6 +141,48 @@ class VoteServiceImplTest {
 		when(tripMemberService.getActiveTripMember(TRIP_ID, 99L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
 
 		assertErrorCode(() -> voteService.createVote(99L, TRIP_ID, freeVote(List.of())), ErrorCode.FORBIDDEN);
+	}
+
+	/**
+	 * 목록은 진행 중(마감 임박 순) 뒤에 마감된 투표(최근 마감 순)를 두고,
+	 * 항목별 득표 수와 내 선택을 내려준다. 이긴 항목은 마감된 투표에서만, 동점이면 모두, 0표면 없다
+	 */
+	@Test
+	void getVotesTest() {
+		LocalDateTime now = LocalDateTime.now();
+		Vote ongoingLater = listVote(100L, now.plusDays(2), 501L, 502L);
+		Vote ongoingSooner = listVote(101L, now.plusHours(1), 511L, 512L);
+		Vote endedRecently = listVote(102L, now.minusHours(1), 521L, 522L, 523L);
+		Vote endedLongAgo = listVote(103L, now.minusDays(1), 531L, 532L);
+		List<Vote> votes = List.of(ongoingLater, endedRecently, ongoingSooner, endedLongAgo);
+		when(voteRepository.findByTripMemberTripId(TRIP_ID)).thenReturn(votes);
+		when(voteOptionRepository.findByVoteIdInOrderBySortOrderAsc(anyCollection()))
+			.thenReturn(votes.stream().flatMap(vote -> vote.getVoteOptions().stream()).toList());
+		when(voteChoiceRepository.countChoicesByVoteIds(anyCollection())).thenReturn(List.of(
+			choiceCount(501L, 1L), choiceCount(502L, 2L), choiceCount(521L, 2L), choiceCount(522L, 2L),
+			choiceCount(523L, 1L)));
+		when(voteChoiceRepository.findSelectedOptionIds(anyCollection(), any())).thenReturn(List.of(501L, 523L));
+		when(voteChoiceRepository.countParticipantsByVoteIds(anyCollection())).thenReturn(List.of(
+			participantCount(100L, 3L), participantCount(102L, 4L)));
+		when(tripMemberService.getActiveTripMembers(TRIP_ID)).thenReturn(List.of(creator, other,
+			mock(TripMember.class), mock(TripMember.class)));
+
+		List<GetVoteResponseDto> result = voteService.getVotes(OTHER_ID, TRIP_ID);
+
+		assertThat(result).extracting(GetVoteResponseDto::voteId).containsExactly(101L, 100L, 102L, 103L);
+		assertThat(result).extracting(GetVoteResponseDto::memberCount).containsOnly(4L);
+		assertThat(result).extracting(GetVoteResponseDto::participantCount).containsExactly(0L, 3L, 4L, 0L);
+		assertThat(result).extracting(GetVoteResponseDto::isVoted).containsExactly(false, true, true, false);
+
+		// 진행 중: 득표 수와 내 선택은 있고 이긴 항목은 없다
+		assertThat(result.get(1).options()).extracting(VoteOptionResult::choiceCount).containsExactly(1L, 2L);
+		assertThat(result.get(1).options()).extracting(VoteOptionResult::isSelected).containsExactly(true, false);
+		assertThat(result.get(1).options()).extracting(VoteOptionResult::isWinner).containsExactly(false, false);
+		// 마감, 동점: 최다 득표 항목 둘 다 이긴 항목이다
+		assertThat(result.get(2).options()).extracting(VoteOptionResult::isWinner).containsExactly(true, true, false);
+		// 마감, 0표: 이긴 항목이 없다
+		assertThat(result.get(3).options()).extracting(VoteOptionResult::choiceCount).containsExactly(0L, 0L);
+		assertThat(result.get(3).options()).extracting(VoteOptionResult::isWinner).containsExactly(false, false);
 	}
 
 	/** 없는 투표는 VOTE_NOT_FOUND다 */
@@ -270,6 +317,46 @@ class VoteServiceImplTest {
 		when(voteRepository.findByIdAndTripMemberTripId(VOTE_ID, TRIP_ID)).thenReturn(Optional.of(vote));
 		when(voteRepository.findWithLockByIdAndTripMemberTripId(VOTE_ID, TRIP_ID)).thenReturn(Optional.of(vote));
 		return vote;
+	}
+
+	/** 목록 테스트용 투표. 항목 글은 항목 id다 */
+	private Vote listVote(Long voteId, LocalDateTime endAt, Long... optionIds) {
+		Vote vote = Vote.builder().tripMember(creator).voteType(VoteType.FREE).title("투표" + voteId)
+			.allowMultiple(false).endAt(endAt).build();
+		ReflectionTestUtils.setField(vote, "id", voteId);
+		for (Long optionId : optionIds) {
+			vote.addOption(null, String.valueOf(optionId));
+			ReflectionTestUtils.setField(vote.getVoteOptions().getLast(), "id", optionId);
+		}
+		return vote;
+	}
+
+	private VoteOptionChoiceCount choiceCount(Long voteOptionId, Long count) {
+		return new VoteOptionChoiceCount() {
+			@Override
+			public Long getVoteOptionId() {
+				return voteOptionId;
+			}
+
+			@Override
+			public Long getChoiceCount() {
+				return count;
+			}
+		};
+	}
+
+	private VoteParticipantCount participantCount(Long voteId, Long count) {
+		return new VoteParticipantCount() {
+			@Override
+			public Long getVoteId() {
+				return voteId;
+			}
+
+			@Override
+			public Long getParticipantCount() {
+				return count;
+			}
+		};
 	}
 
 	private CreateVoteRequestDto freeVote(List<VoteOptionRequest> options) {

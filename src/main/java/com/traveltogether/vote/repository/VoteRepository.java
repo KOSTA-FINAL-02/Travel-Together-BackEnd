@@ -13,9 +13,9 @@ import jakarta.persistence.LockModeType;
 
 public interface VoteRepository extends JpaRepository<Vote, Long> {
 
-	/** 여행의 투표 목록. 만든 사람까지 함께 불러온다. 최신순 */
-	@EntityGraph(attributePaths = {"tripMember", "tripMember.member"})
-	List<Vote> findByTripMemberTripIdOrderByCreatedAtDesc(Long tripId);
+	/** 여행의 투표 목록. 만든 사람과 투표 장소(지역·분류까지)를 함께 불러온다. 정렬은 서비스에서 한다 */
+	@EntityGraph(attributePaths = {"tripMember", "tripMember.member", "place", "place.region", "place.category"})
+	List<Vote> findByTripMemberTripId(Long tripId);
 
 	/** 여행에 속한 투표 하나. 만든 사람까지 함께 불러온다. 다른 여행의 투표면 비어 있다 */
 	@EntityGraph(attributePaths = {"tripMember", "tripMember.member"})

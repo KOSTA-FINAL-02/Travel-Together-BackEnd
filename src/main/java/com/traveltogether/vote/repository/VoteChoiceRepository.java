@@ -19,6 +19,13 @@ public interface VoteChoiceRepository extends JpaRepository<VoteChoice, Long> {
 		Long getParticipantCount();
 	}
 
+	/** 항목별 득표 수 */
+	interface VoteOptionChoiceCount {
+		Long getVoteOptionId();
+
+		Long getChoiceCount();
+	}
+
 	/** 투표의 모든 선택 */
 	List<VoteChoice> findByVoteOptionVoteId(Long voteId);
 
@@ -27,10 +34,16 @@ public interface VoteChoiceRepository extends JpaRepository<VoteChoice, Long> {
 		+ "from VoteChoice vc where vc.voteOption.vote.id in :voteIds group by vc.voteOption.vote.id")
 	List<VoteParticipantCount> countParticipantsByVoteIds(@Param("voteIds") Collection<Long> voteIds);
 
-	/** 여러 투표 중 이 여행 멤버가 참여한 투표 id */
-	@Query("select distinct vc.voteOption.vote.id from VoteChoice vc "
+	/** 여러 투표의 항목별 득표 수. 아무도 고르지 않은 항목은 결과에 없다 */
+	@Query("select vc.voteOption.id as voteOptionId, count(vc) as choiceCount "
+		+ "from VoteChoice vc where vc.voteOption.vote.id in :voteIds group by vc.voteOption.id")
+	List<VoteOptionChoiceCount> countChoicesByVoteIds(@Param("voteIds") Collection<Long> voteIds);
+
+	/** 여러 투표 중 이 여행 멤버가 고른 항목 id */
+	@Query("select vc.voteOption.id from VoteChoice vc "
 		+ "where vc.voteOption.vote.id in :voteIds and vc.tripMember.id = :tripMemberId")
-	List<Long> findVotedVoteIds(@Param("voteIds") Collection<Long> voteIds, @Param("tripMemberId") Long tripMemberId);
+	List<Long> findSelectedOptionIds(@Param("voteIds") Collection<Long> voteIds,
+		@Param("tripMemberId") Long tripMemberId);
 
 	/** 이 여행 멤버가 투표에서 고른 항목을 모두 지운다 (다시 고를 때) */
 	@Modifying(flushAutomatically = true)

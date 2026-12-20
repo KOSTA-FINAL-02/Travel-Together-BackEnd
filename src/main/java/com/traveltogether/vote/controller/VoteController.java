@@ -49,7 +49,7 @@ public class VoteController {
 	}
 
 	/**
-	 * 여행의 투표 목록 조회 (최신순)
+	 * 여행의 투표 목록 조회 (진행 중 마감 임박 순, 그다음 마감된 투표 최근 마감 순)
 	 */
 	@GetMapping
 	public ResponseEntity<BaseResponseDto<List<GetVoteResponseDto>>> getVotes(
