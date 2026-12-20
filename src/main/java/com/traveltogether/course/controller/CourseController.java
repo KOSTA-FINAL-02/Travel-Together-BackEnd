@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
-import com.traveltogether.course.service.CoursePlaceService;
+import com.traveltogether.course.service.CoursePlaceEditService;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class CourseController {
 
 	private final CourseService courseService;
-	private final CoursePlaceService coursePlaceService;
+	private final CoursePlaceEditService coursePlaceEditService;
 
 	/**
 	 * 여행의 모든 일차 코스 조회
@@ -54,7 +54,7 @@ public class CourseController {
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(
-			coursePlaceService.createCoursePlaces(tripId, courseId, member.memberId(), request));
+			coursePlaceEditService.createCoursePlaces(tripId, courseId, member.memberId(), request));
 	}
 
 	/**
@@ -68,7 +68,7 @@ public class CourseController {
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(
-			coursePlaceService.deleteCoursePlace(tripId, courseId, coursePlaceId, member.memberId()));
+			coursePlaceEditService.deleteCoursePlace(tripId, courseId, coursePlaceId, member.memberId()));
 	}
 
 	/**
@@ -83,6 +83,6 @@ public class CourseController {
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(
-			coursePlaceService.updateCoursePlace(tripId, courseId, coursePlaceId, member.memberId(), request));
+			coursePlaceEditService.updateCoursePlace(tripId, courseId, coursePlaceId, member.memberId(), request));
 	}
 }
