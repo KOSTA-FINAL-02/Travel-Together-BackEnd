@@ -5,6 +5,7 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
+import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.enums.TripRole;
@@ -14,6 +15,7 @@ import com.traveltogether.trip.service.TripMemberService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -109,6 +111,24 @@ public class TripMemberServiceImpl implements TripMemberService {
         // 여행 나가기
         kickTripMember.leave();
 
+    }
+
+    /**
+     * 여행 멤버 목록 조회
+     *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<GetTripMemberResponseDto> getTripMembers(Long memberId, Long tripId) {
+        // 여행 멤버인지 확인
+        getActiveTripMember(tripId, memberId);
+
+        // 현재 구성원 조회
+        List<TripMember> members = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
+
+        return members.stream().map(GetTripMemberResponseDto::from).toList();
     }
 
     /**
