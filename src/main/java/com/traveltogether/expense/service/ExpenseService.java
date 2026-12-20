@@ -3,6 +3,7 @@ package com.traveltogether.expense.service;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
@@ -43,6 +44,15 @@ public interface ExpenseService {
 	List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date);
 
 	/**
+	 * 지출 등록 시 연결할 코스 장소 목록 조회
+	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다. day가 null이면 모든 일차, 있으면 그 일차만 반환한다.
+	 * 존재하지 않는 일차는 빈 리스트를 반환한다
+	 *
+	 * @param day 조회할 일차, 전체 조회면 null
+	 */
+	List<GetCourseResponseDto> getCoursePlaces(Long memberId, Long tripId, Integer day);
+
+	/**
 	 * 여행 본인 예산 입력·수정
 	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다
 	 *
@@ -55,14 +65,5 @@ public interface ExpenseService {
 	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다. 예산을 입력한 적이 없으면 0이다
 	 */
 	int getBudget(Long memberId, Long tripId);
-
-	/**
-	 * 코스 장소에 연결된 지출이 있는지 확인 - course 도메인의 코스 장소 삭제에서 호출
-	 * 지출이 연결된 장소는 삭제를 거절한다. 장소를 지울 때 DB의 CASCADE로 결제자 확인 없이 지출·정산이 지워지는 것을 막기 위해서다.
-	 * 여행 멤버 확인과 장소 확인은 호출하는 쪽(코스)이 먼저 끝내므로 여기서는 하지 않고, 예외도 던지지 않는다
-	 *
-	 * @return 연결된 지출이 하나라도 있으면 true
-	 */
-	boolean existsExpenseByCoursePlaceId(Long coursePlaceId);
 
 }
