@@ -169,12 +169,15 @@ public class VoteServiceImpl implements VoteService {
 	/**
 	 * 투표하기
 	 * 이 멤버가 이 투표에서 고른 항목을 모두 지운 뒤 새로 고른 항목을 저장한다
+	 * 투표 행을 잠근 뒤 지우고 저장한다. 잠그지 않으면 같은 멤버가 동시에 낸 두 요청이 서로의 선택을 못 보고 둘 다 저장되어,
+	 * 단일 선택 투표에도 선택이 두 개 남는다
 	 */
 	@Override
 	@Transactional
 	public void createVoteChoices(Long memberId, Long tripId, Long voteId, CreateVoteChoiceRequestDto requestDto) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
-		Vote vote = getVoteEntity(tripId, voteId);
+		Vote vote = voteRepository.findWithLockByIdAndTripMemberTripId(voteId, tripId)
+			.orElseThrow(() -> new CustomException(ErrorCode.VOTE_NOT_FOUND));
 
 		if (vote.isEnded(LocalDateTime.now())) {
 			throw new CustomException(ErrorCode.VOTE_ENDED);

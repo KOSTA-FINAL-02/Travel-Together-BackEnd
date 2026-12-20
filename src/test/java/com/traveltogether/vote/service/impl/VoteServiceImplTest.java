@@ -152,6 +152,7 @@ class VoteServiceImplTest {
 		Long otherTripId = 2L;
 		when(tripMemberService.getActiveTripMember(otherTripId, OTHER_ID)).thenReturn(other);
 		when(voteRepository.findByIdAndTripMemberTripId(VOTE_ID, otherTripId)).thenReturn(Optional.empty());
+		when(voteRepository.findWithLockByIdAndTripMemberTripId(VOTE_ID, otherTripId)).thenReturn(Optional.empty());
 
 		assertErrorCode(() -> voteService.getVote(OTHER_ID, otherTripId, VOTE_ID), ErrorCode.VOTE_NOT_FOUND);
 		assertErrorCode(() -> voteService.updateVote(OTHER_ID, otherTripId, VOTE_ID,
@@ -206,14 +207,15 @@ class VoteServiceImplTest {
 		order.verify(voteRepository).deleteById(VOTE_ID);
 	}
 
-	/** 투표하면 이전 선택을 지우고 새로 고른 항목을 저장한다 */
+	/** 투표하면 투표를 잠근 뒤 이전 선택을 지우고 새로 고른 항목을 저장한다 */
 	@Test
 	void createVoteChoicesTest() {
 		savedVote(true, LocalDateTime.now().plusDays(1));
 
 		voteService.createVoteChoices(OTHER_ID, TRIP_ID, VOTE_ID, new CreateVoteChoiceRequestDto(List.of(501L, 502L)));
 
-		InOrder order = inOrder(voteChoiceRepository);
+		InOrder order = inOrder(voteRepository, voteChoiceRepository);
+		order.verify(voteRepository).findWithLockByIdAndTripMemberTripId(VOTE_ID, TRIP_ID);
 		order.verify(voteChoiceRepository).deleteByVoteIdAndTripMemberId(VOTE_ID, other.getId());
 		order.verify(voteChoiceRepository).saveAll(anyList());
 	}
@@ -266,6 +268,7 @@ class VoteServiceImplTest {
 		ReflectionTestUtils.setField(vote.getVoteOptions().get(0), "id", 501L);
 		ReflectionTestUtils.setField(vote.getVoteOptions().get(1), "id", 502L);
 		when(voteRepository.findByIdAndTripMemberTripId(VOTE_ID, TRIP_ID)).thenReturn(Optional.of(vote));
+		when(voteRepository.findWithLockByIdAndTripMemberTripId(VOTE_ID, TRIP_ID)).thenReturn(Optional.of(vote));
 		return vote;
 	}
 
