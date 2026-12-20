@@ -15,9 +15,6 @@ import jakarta.persistence.LockModeType;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
-	/** 특정 여행에 속한 지출 단건 조회 */
-	Optional<Expense> findByIdAndTripId(Long expenseId, Long tripId);
-
 	/**
 	 * 수정·삭제 직렬화를 위한 비관적 쓰기 락 조회.
 	 * 부모 지출 필드가 바뀌지 않더라도 동일 지출의 동시 정산 교체가 겹치지 않도록 부모 행을 잠근다.
