@@ -1,7 +1,5 @@
 package com.traveltogether.expense.service.impl;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,7 +19,6 @@ import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
-import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
 import lombok.RequiredArgsConstructor;
@@ -32,9 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ExpenseServiceImpl implements ExpenseService {
-	/** 여행 시작일 판정 기준 시간대. 서버 기본 시간대(UTC 등)에 따라 하루 어긋나지 않게 한국 시간으로 고정한다 */
-	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-
 	/** 여행 멤버 조회를 맡는 trip 도메인 서비스 */
 	private final TripMemberService tripMemberService;
 	private final ExpenseRepository expenseRepository;
@@ -117,7 +111,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 	/**
 	 * 지출 삭제
-	 * 여행이 시작된 이후(오늘 >= startDate)에는 삭제할 수 없다. 결제자 본인만 삭제할 수 있다
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 다음 날 하는 방향이라 시작일 이후에도 삭제를 막지 않는다
+	 * (정산 완료 건이 생기면 그때 삭제·수정 제한을 정한다)
 	 */
 	@Override
 	@Transactional
@@ -125,11 +120,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
 		validatePayer(expense, memberId);
-
-		// 여행이 이미 시작된 경우 수정만 가능하고 삭제는 허용하지 않는다
-		if (isTripStarted(expense.getTrip())) {
-			throw new CustomException(ErrorCode.CANNOT_DELETE_EXPENSE);
-		}
 
 		settlementRepository.deleteByExpenseId(expenseId);
 		expenseRepository.delete(expense);
@@ -146,11 +136,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 		if (!expense.getMember().getId().equals(memberId)) {
 			throw new CustomException(ErrorCode.FORBIDDEN);
 		}
-	}
-
-	/** 여행 시작 여부 확인 (시작일이 지정되어 있고 오늘이 시작일 이상이면 진행 중) */
-	private boolean isTripStarted(Trip trip) {
-		return trip.getStartDate() != null && !LocalDate.now(SEOUL).isBefore(trip.getStartDate());
 	}
 
 	/** 결제자 본인 몫과 0원을 제외한 정산 내역을 저장한다 */

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -227,15 +226,9 @@ class ExpenseServiceImplTest {
 		verify(settlementRepository, never()).saveAll(any());
 	}
 
-	/** 서비스와 같은 한국 시간 기준 오늘 */
-	private LocalDate today() {
-		return LocalDate.now(ZoneId.of("Asia/Seoul"));
-	}
-
-	/** 특정 여행·결제자·시작일의 지출 객체 생성 */
-	private Expense givenExpense(long tripId, long payerId, LocalDate startDate) {
+	/** 특정 여행·결제자의 지출 객체 생성 */
+	private Expense givenExpense(long tripId, long payerId) {
 		Trip trip = mock(Trip.class);
-		when(trip.getStartDate()).thenReturn(startDate);
 		Member payer = member(payerId);
 		Expense expense = Expense.builder()
 			.trip(trip)
@@ -252,7 +245,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void updateExpenseAfterTripStartTest() {
 		givenActiveMembers(1L, 2L);
-		Expense expense = givenExpense(1L, 1L, today());
+		Expense expense = givenExpense(1L, 1L);
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
 			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
@@ -270,7 +263,7 @@ class ExpenseServiceImplTest {
 	@Test
 	void updateExpenseNotPayerTest() {
 		givenActiveMembers(2L, 1L);
-		givenExpense(1L, 1L, today());
+		givenExpense(1L, 1L);
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
 			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
@@ -280,29 +273,29 @@ class ExpenseServiceImplTest {
 		verify(settlementRepository, never()).deleteByExpenseId(any());
 	}
 
-	/** 여행이 시작된 이후(오늘이 시작일 이상)에는 지출을 삭제할 수 없다 */
+	/** 결제자 본인은 여행 시작 여부와 상관없이 지출과 정산 내역을 삭제할 수 있다 */
 	@Test
-	void deleteExpenseAfterTripStartTest() {
+	void deleteExpenseTest() {
 		givenActiveMembers(1L, 2L);
-		givenExpense(1L, 1L, today());
-
-		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
-			.isInstanceOfSatisfying(CustomException.class,
-				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CANNOT_DELETE_EXPENSE));
-		verify(settlementRepository, never()).deleteByExpenseId(any());
-		verify(expenseRepository, never()).delete(any());
-	}
-
-	/** 여행 시작 전에는 결제자 본인이 지출과 정산 내역을 삭제할 수 있다 */
-	@Test
-	void deleteExpenseBeforeTripStartTest() {
-		givenActiveMembers(1L, 2L);
-		Expense expense = givenExpense(1L, 1L, today().plusDays(1));
+		Expense expense = givenExpense(1L, 1L);
 
 		expenseService.deleteExpense(1L, 1L, 10L);
 
 		verify(settlementRepository).deleteByExpenseId(10L);
 		verify(expenseRepository).delete(expense);
+	}
+
+	/** 결제자가 아니면 지출을 삭제할 수 없다 */
+	@Test
+	void deleteExpenseNotPayerTest() {
+		givenActiveMembers(2L, 1L);
+		givenExpense(1L, 1L);
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(2L, 1L, 10L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+		verify(expenseRepository, never()).delete(any());
 	}
 
 	/** 해당 여행에 지출이 없으면 EXPENSE_NOT_FOUND 예외가 난다 */

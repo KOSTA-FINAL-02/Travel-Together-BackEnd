@@ -25,7 +25,7 @@ public interface ExpenseService {
 
 	/**
 	 * 지출 삭제
-	 * 여행이 시작된 이후에는 삭제할 수 없다(CANNOT_DELETE_EXPENSE). 결제자 본인만 삭제할 수 있다
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
 	 */
 	void deleteExpense(Long memberId, Long tripId, Long expenseId);
 
