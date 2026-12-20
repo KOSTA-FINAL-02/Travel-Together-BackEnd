@@ -11,7 +11,13 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -135,5 +141,42 @@ class PlaceServiceImplTest {
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PLACE_NOT_FOUND));
 		verify(tourDetailClient, never()).fetchOverview("99");
+	}
+
+	/** 같은 장소를 동시에 조회해도 TourAPI는 한 번씩만 부른다 */
+	@Test
+	void getPlaceDetailConcurrentTest() throws Exception {
+		place(6L, PlaceSource.TOUR, "400", CategoryCode.FOOD);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		when(tourDetailClient.fetchOverview("400")).thenAnswer(invocation -> {
+			started.countDown();
+			release.await(5, TimeUnit.SECONDS);
+			return "소개글";
+		});
+		when(tourDetailClient.fetchIntro("400", "39")).thenReturn(Map.of("firstmenu", "정식"));
+
+		ExecutorService executor = Executors.newFixedThreadPool(5);
+		try {
+			Future<GetPlaceResponseDto> first = executor.submit(() -> placeService.getPlaceDetail(6L));
+			// 첫 요청이 TourAPI를 부르는 중일 때 나머지가 들어온다
+			assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+			List<Future<GetPlaceResponseDto>> others = List.of(
+				executor.submit(() -> placeService.getPlaceDetail(6L)),
+				executor.submit(() -> placeService.getPlaceDetail(6L)),
+				executor.submit(() -> placeService.getPlaceDetail(6L)));
+			Thread.sleep(300);
+			release.countDown();
+
+			assertThat(first.get(5, TimeUnit.SECONDS).placeDetail().overview()).isEqualTo("소개글");
+			for (Future<GetPlaceResponseDto> other : others) {
+				assertThat(other.get(5, TimeUnit.SECONDS).placeDetail().overview()).isEqualTo("소개글");
+			}
+		} finally {
+			executor.shutdownNow();
+		}
+
+		verify(tourDetailClient, times(1)).fetchOverview("400");
+		verify(tourDetailClient, times(1)).fetchIntro("400", "39");
 	}
 }

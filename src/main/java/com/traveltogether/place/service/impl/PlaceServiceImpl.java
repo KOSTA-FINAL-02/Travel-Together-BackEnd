@@ -38,6 +38,9 @@ public class PlaceServiceImpl implements PlaceService {
     private static final int DETAIL_CACHE_MAX_SIZE = 5000;
 
     private final Map<Long, CachedDetail> detailCache = new ConcurrentHashMap<>();
+    // 같은 장소를 동시에 조회해도 TourAPI는 한 번만 부르도록, 진행 중인 조회를 장소별로 공유한다
+    private final Map<Long, CompletableFuture<GetPlaceDetailResponseDto>> inFlightDetails =
+        new ConcurrentHashMap<>();
     private final TourDetailClient tourDetailClient;
 
     private final PlaceRepository placeRepository;
@@ -123,11 +126,45 @@ public class PlaceServiceImpl implements PlaceService {
             return null;
         }
 
-        CachedDetail cached = detailCache.get(place.getId());
-        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
-            return cached.detail();
+        GetPlaceDetailResponseDto cached = findCachedDetail(place.getId());
+        if (cached != null) {
+            return cached;
         }
 
+        // 먼저 등록한 요청이 직접 조회하고, 나머지는 그 결과를 기다린다
+        CompletableFuture<GetPlaceDetailResponseDto> mine = new CompletableFuture<>();
+        CompletableFuture<GetPlaceDetailResponseDto> running = inFlightDetails.putIfAbsent(place.getId(), mine);
+        if (running != null) {
+            return running.join();
+        }
+
+        try {
+            // 등록하는 사이에 앞선 조회가 끝나 캐시에 넣었을 수 있어 한 번 더 확인한다
+            GetPlaceDetailResponseDto detail = findCachedDetail(place.getId());
+            if (detail == null) {
+                detail = loadPlaceDetail(place);
+            }
+            mine.complete(detail);
+            return detail;
+        } catch (RuntimeException e) {
+            // 기다리는 요청도 같은 실패를 받지 않고 기본 정보만 내려가도록 null로 끝낸다
+            mine.complete(null);
+            throw e;
+        } finally {
+            // 성공이든 실패든 끝나면 지워서 실패한 future가 남지 않게 한다
+            inFlightDetails.remove(place.getId(), mine);
+        }
+    }
+
+    private GetPlaceDetailResponseDto findCachedDetail(Long placeId) {
+        CachedDetail cached = detailCache.get(placeId);
+        return cached != null && cached.expiresAt().isAfter(Instant.now()) ? cached.detail() : null;
+    }
+
+    /**
+     * TourAPI에서 실제로 불러와 캐시에 넣는다
+     */
+    private GetPlaceDetailResponseDto loadPlaceDetail(Place place) {
         CategoryCode category = place.getCategory().getCode();
         String contentId = place.getSourceId();
         String contentTypeId = toContentTypeId(category);
