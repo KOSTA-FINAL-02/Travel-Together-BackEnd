@@ -16,6 +16,9 @@ public enum ErrorCode {
 	INVALID_SPLIT_MEMBER(40005, HttpStatus.BAD_REQUEST, "분담자는 여행의 현재 멤버여야 하고 중복될 수 없습니다."),
 	INVALID_REVIEW_CHIP(40002, HttpStatus.BAD_REQUEST, "리뷰 칩이 유효하지 않습니다."),
 	COURSE_PLACE_LIMIT_EXCEEDED(40003, HttpStatus.BAD_REQUEST, "하루 일정에 담을 수 있는 장소 수를 넘었습니다."),
+	INVALID_VOTE_OPTION(40006, HttpStatus.BAD_REQUEST, "투표 항목이 올바르지 않습니다."),
+	INVALID_VOTE_END_AT(40007, HttpStatus.BAD_REQUEST, "마감 시각은 지금 이후여야 합니다."),
+	MULTIPLE_CHOICE_NOT_ALLOWED(40008, HttpStatus.BAD_REQUEST, "여러 항목을 고를 수 없는 투표입니다."),
 
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
@@ -26,6 +29,7 @@ public enum ErrorCode {
 	GUEST_CANNOT_KICK(40302, HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
 	CANNOT_REJOIN(40303, HttpStatus.FORBIDDEN, "다시 참여할 수 없는 여행입니다."),
 	REMOVED_FROM_TRIP(40304, HttpStatus.FORBIDDEN, "여행에서 나갔거나 강퇴되었습니다."),
+	NOT_VOTE_CREATOR(40305, HttpStatus.FORBIDDEN, "투표를 만든 사람만 수정·삭제할 수 있습니다."),
 
 	// 404 Not Found
 	NOT_FOUND(40400, HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
@@ -39,6 +43,7 @@ public enum ErrorCode {
 	REVIEW_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
 	COURSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
 	EXPENSE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
+	VOTE_NOT_FOUND(40411, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
@@ -49,6 +54,7 @@ public enum ErrorCode {
 	DUPLICATE_EMAIL(40901, HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	ALREADY_JOINED(40902, HttpStatus.CONFLICT, "이미 참여 중인 여행입니다."),
 	ALREADY_BOOKMARKED_PLACE(40903, HttpStatus.CONFLICT, "이미 북마크 된 장소입니다."),
+	VOTE_ENDED(40904, HttpStatus.CONFLICT, "마감된 투표입니다."),
 
 	// 415 Unsupported Media Type
 	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),
