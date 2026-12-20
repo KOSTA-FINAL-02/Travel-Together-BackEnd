@@ -1,5 +1,7 @@
 package com.traveltogether.expense.repository;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,5 +25,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select e from Expense e where e.id = :expenseId and e.trip.id = :tripId")
 	Optional<Expense> findByIdAndTripIdForUpdate(@Param("expenseId") Long expenseId, @Param("tripId") Long tripId);
+
+	/** 여행의 전체 지출 조회(날짜·id 오름차순). 결제자 닉네임용으로 member를 함께 가져와 N+1을 막는다 */
+	@Query("select e from Expense e join fetch e.member where e.trip.id = :tripId order by e.date asc, e.id asc")
+	List<Expense> findAllByTripId(@Param("tripId") Long tripId);
+
+	/** 여행의 특정 날짜(일차) 지출 조회(id 오름차순). 결제자 member를 함께 가져온다 */
+	@Query("select e from Expense e join fetch e.member where e.trip.id = :tripId and e.date = :date order by e.id asc")
+	List<Expense> findAllByTripIdAndDate(@Param("tripId") Long tripId, @Param("date") LocalDate date);
 
 }
