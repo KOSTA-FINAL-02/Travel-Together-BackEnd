@@ -24,4 +24,13 @@ public interface CoursePlaceRepository extends JpaRepository<CoursePlace, Long> 
 		""", nativeQuery = true)
 	Optional<CoursePlace> findWithKeyShareLockByIdAndTripId(@Param("coursePlaceId") Long coursePlaceId,
 		@Param("tripId") Long tripId);
+
+	/**
+	 * 코스 장소 행을 FOR UPDATE로 잠그고 조회한다. 장소를 삭제하기 전 연결된 지출을 확인하는 동안, 새 지출이 연결되지 못하게 막는다.
+	 * 지출 등록·수정의 FOR KEY SHARE(getCoursePlace)와 충돌해야 하므로 잠금 종류를 SQL에 직접 쓴다.
+	 * JPA PESSIMISTIC_WRITE는 PostgreSQL에서 FOR NO KEY UPDATE로 나갈 수 있는데, 이것은 FOR KEY SHARE와 충돌하지 않는다.
+	 * 여행·일차 확인은 호출하는 쪽이 잠근 일차의 목록에서 먼저 끝낸다.
+	 */
+	@Query(value = "select * from course_place where course_place_id = :coursePlaceId for update", nativeQuery = true)
+	Optional<CoursePlace> findWithUpdateLockById(@Param("coursePlaceId") Long coursePlaceId);
 }
