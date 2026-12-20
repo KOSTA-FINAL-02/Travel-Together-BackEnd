@@ -1,5 +1,6 @@
 package com.traveltogether.place.service;
 
+import com.traveltogether.place.dto.response.GetPlaceResponseDto;
 import com.traveltogether.place.dto.response.GetPlacesResponseDto;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
 import com.traveltogether.place.entity.Place;
@@ -23,5 +24,9 @@ public interface PlaceService {
      * 장소 id로 단건 조회
      */
     Place getPlace(Long placeId);
-}
 
+    /**
+     * 장소 상세 조회 - TOUR 장소는 TourAPI에서 실시간 정보를 함께 가져온다
+     */
+    GetPlaceResponseDto getPlaceDetail(Long placeId);
+}

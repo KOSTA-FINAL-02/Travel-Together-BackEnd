@@ -2,25 +2,44 @@ package com.traveltogether.place.service.impl;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.place.client.TourDetailClient;
+import com.traveltogether.place.dto.response.GetPlaceDetailResponseDto;
+import com.traveltogether.place.dto.response.GetPlaceResponseDto;
 import com.traveltogether.place.dto.response.GetPlacesResponseDto;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
 import com.traveltogether.place.entity.Place;
+import com.traveltogether.place.enums.CategoryCode;
+import com.traveltogether.place.enums.PlaceSource;
 import com.traveltogether.place.repository.BookmarkRepository;
 import com.traveltogether.place.repository.PlaceRepository;
 import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.trip.service.TripService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PlaceServiceImpl implements PlaceService {
+    // TourAPI 일일 호출 한도(1,000회)를 아끼려고 한 번 받은 상세 정보를 하루 동안 재사용한다
+    private static final Duration DETAIL_CACHE_TTL = Duration.ofDays(1);
+    private static final int DETAIL_CACHE_MAX_SIZE = 5000;
+
+    private final Map<Long, CachedDetail> detailCache = new ConcurrentHashMap<>();
+    private final TourDetailClient tourDetailClient;
+
     private final PlaceRepository placeRepository;
     private final BookmarkRepository bookmarkRepository;
     private final TripService tripService;
@@ -84,5 +103,75 @@ public class PlaceServiceImpl implements PlaceService {
     public Place getPlace(Long placeId) {
         return placeRepository.findById(placeId).orElseThrow(() -> new CustomException(ErrorCode.PLACE_NOT_FOUND));
     }
-}
 
+    /**
+     * 장소 상세 조회 - TOUR 장소는 TourAPI에서 실시간 정보를 함께 가져온다
+     * 외부 호출 동안 DB 연결을 잡고 있지 않도록 트랜잭션을 걸지 않는다 (조회는 fetch join으로 한 번에 끝낸다)
+     */
+    @Override
+    public GetPlaceResponseDto getPlaceDetail(Long placeId) {
+        Place place = placeRepository.findWithCategoryAndRegionById(placeId)
+            .orElseThrow(() -> new CustomException(ErrorCode.PLACE_NOT_FOUND));
+        return GetPlaceResponseDto.of(place, findPlaceDetail(place));
+    }
+
+    /**
+     * 실시간 정보 조회. VWORLD 장소이거나 TourAPI를 부르지 못하면 null (기본 정보만 내려간다)
+     */
+    private GetPlaceDetailResponseDto findPlaceDetail(Place place) {
+        if (place.getSource() != PlaceSource.TOUR || place.getSourceId() == null) {
+            return null;
+        }
+
+        CachedDetail cached = detailCache.get(place.getId());
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            return cached.detail();
+        }
+
+        CategoryCode category = place.getCategory().getCode();
+        String contentId = place.getSourceId();
+        String contentTypeId = toContentTypeId(category);
+
+        // 소개글과 소개 정보는 서로 상관없으니 동시에 부른다. 하나가 실패해도 다른 하나는 살린다
+        CompletableFuture<String> overviewFuture = CompletableFuture.supplyAsync(
+            () -> tourDetailClient.fetchOverview(contentId)).exceptionally(e -> logFailure(place, e, null));
+        CompletableFuture<Map<String, String>> introFuture = CompletableFuture.supplyAsync(
+            () -> tourDetailClient.fetchIntro(contentId, contentTypeId)).exceptionally(e -> logFailure(place, e, null));
+        String overview = overviewFuture.join();
+        Map<String, String> intro = introFuture.join();
+
+        // 둘 다 못 받았으면 캐시하지 않고 다음 요청에서 다시 시도한다
+        if (overview == null && intro == null) {
+            return null;
+        }
+
+        GetPlaceDetailResponseDto detail = GetPlaceDetailResponseDto.of(category, overview, intro);
+        if (detailCache.size() >= DETAIL_CACHE_MAX_SIZE) {
+            detailCache.clear();
+        }
+        detailCache.put(place.getId(), new CachedDetail(detail, Instant.now().plus(DETAIL_CACHE_TTL)));
+        return detail;
+    }
+
+    private <T> T logFailure(Place place, Throwable error, T fallback) {
+        log.warn("TourAPI 상세 조회 실패: placeId={}, {}", place.getId(), error.getMessage());
+        return fallback;
+    }
+
+    /**
+     * 우리 카테고리를 TourAPI contentTypeId로 바꾼다. 카페는 TourAPI에서 음식점이다
+     */
+    private String toContentTypeId(CategoryCode category) {
+        return switch (category) {
+            case TOUR -> "12";
+            case FESTIVAL -> "15";
+            case LEISURE -> "28";
+            case LODGING -> "32";
+            case SHOP -> "38";
+            case FOOD, CAFE -> "39";
+        };
+    }
+
+    private record CachedDetail(GetPlaceDetailResponseDto detail, Instant expiresAt) {
+    }
+}
