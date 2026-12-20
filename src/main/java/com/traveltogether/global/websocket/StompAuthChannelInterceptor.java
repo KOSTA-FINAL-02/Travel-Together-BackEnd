@@ -15,7 +15,6 @@ import org.springframework.messaging.simp.broker.AbstractBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ExecutorChannelInterceptor;
-import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
@@ -98,7 +97,9 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		try {
 			tripMemberService.getActiveTripMember(tripId, Long.valueOf(user.getName()));
 		} catch (CustomException e) {
-			handler.handleMessage(unsubscribeMessage(headers));
+			handler.handleMessage(TripSubscriptionManager.unsubscribeMessage(
+				SimpMessageHeaderAccessor.getSessionId(headers),
+				SimpMessageHeaderAccessor.getSubscriptionId(headers), user));
 		}
 	}
 
@@ -131,15 +132,6 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 	private Long parseTripId(String destination) {
 		Matcher matcher = destination == null ? null : TRIP_TOPIC.matcher(destination);
 		return matcher != null && matcher.matches() ? Long.valueOf(matcher.group(1)) : null;
-	}
-
-	/** 클라이언트가 보내는 UNSUBSCRIBE와 같은 메시지. 같은 연결·구독 id로 브로커에서 그 구독을 지운다 */
-	private Message<byte[]> unsubscribeMessage(MessageHeaders subscribeHeaders) {
-		SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.UNSUBSCRIBE);
-		accessor.setSessionId(SimpMessageHeaderAccessor.getSessionId(subscribeHeaders));
-		accessor.setSubscriptionId(SimpMessageHeaderAccessor.getSubscriptionId(subscribeHeaders));
-		accessor.setUser(SimpMessageHeaderAccessor.getUser(subscribeHeaders));
-		return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
 	}
 
 	/** CONNECT에서 인증한 회원 id. 회원 id를 사용자 이름으로 쓴다(CustomMemberDetails.getUsername) */
