@@ -9,7 +9,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceService;
+import com.traveltogether.course.service.CourseService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
@@ -38,6 +40,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final SettlementRepository settlementRepository;
 	/** 코스 장소가 이 여행의 것인지 확인하는 course 도메인 서비스 */
 	private final CoursePlaceService coursePlaceService;
+	/** 지출에 연결할 코스 장소 목록을 가져오는 course 도메인 서비스 */
+	private final CourseService courseService;
 
 	/**
 	 * 지출 등록 및 정산 내역 저장
@@ -234,6 +238,19 @@ public class ExpenseServiceImpl implements ExpenseService {
 	}
 
 	/**
+	 * 지출 등록 시 연결할 코스 장소 목록 조회
+	 * 멤버 확인과 일차별 조회·정렬은 course 도메인의 getCourses가 맡고, 여기서는 day만 메모리에서 거른다.
+	 * 없는 일차는 빈 리스트가 된다
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public List<GetCourseResponseDto> getCoursePlaces(Long memberId, Long tripId, Integer day) {
+		return courseService.getCourses(tripId, memberId).stream()
+			.filter(course -> day == null || day.equals(course.day()))
+			.toList();
+	}
+
+	/**
 	 * 여행 본인 예산 입력·수정
 	 *
 	 * @param memberId
@@ -260,16 +277,5 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional(readOnly = true)
 	public int getBudget(Long memberId, Long tripId) {
 		return tripMemberService.getActiveTripMember(tripId, memberId).getBudget();
-	}
-
-	/**
-	 * 코스 장소에 연결된 지출이 있는지 확인
-	 * 코스 장소 삭제 트랜잭션 안에서 불린다. 코스 쪽이 그 장소 행을 먼저 FOR UPDATE로 잠그므로,
-	 * 확인한 뒤 삭제하기 전까지 새 지출이 그 장소에 연결될 수 없다(지출 등록·수정의 getCoursePlace가 기다림)
-	 */
-	@Override
-	@Transactional(readOnly = true)
-	public boolean existsExpenseByCoursePlaceId(Long coursePlaceId) {
-		return expenseRepository.existsByCoursePlaceId(coursePlaceId);
 	}
 }
