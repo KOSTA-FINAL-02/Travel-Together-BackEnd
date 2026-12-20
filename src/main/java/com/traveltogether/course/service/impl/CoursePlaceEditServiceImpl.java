@@ -21,7 +21,7 @@ import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.course.repository.CoursePlaceRepository;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CoursePlaceEditService;
-import com.traveltogether.expense.service.ExpenseService;
+import com.traveltogether.expense.service.ExpenseQueryService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.place.entity.Place;
@@ -51,7 +51,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	private final TripMemberService tripMemberService;
 	private final PlaceService placeService;
 	private final BookmarkService bookmarkService;
-	private final ExpenseService expenseService;
+	private final ExpenseQueryService expenseQueryService;
 
 	/**
 	 * 일차에 장소 추가. 요청 순서대로 DINNER 맨 끝에 붙이고, 같은 장소도 한 줄 더 추가한다.
@@ -111,7 +111,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 		// 확인하는 동안 새 지출이 연결되지 않게 장소 행을 잠근다. 지출이 연결 중이면 그 트랜잭션이 끝날 때까지 기다린다
 		coursePlaceRepository.findWithUpdateLockById(coursePlaceId);
-		if (expenseService.existsExpenseByCoursePlaceId(coursePlaceId)) {
+		if (expenseQueryService.existsExpenseByCoursePlaceId(coursePlaceId)) {
 			throw new CustomException(ErrorCode.COURSE_PLACE_HAS_EXPENSE);
 		}
 
