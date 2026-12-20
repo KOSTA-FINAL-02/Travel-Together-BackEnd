@@ -17,7 +17,7 @@ import jakarta.validation.constraints.Size;
  * 지출 등록 요청. 결제자는 요청 본문이 아니라 토큰의 회원이다.
  * 금액은 소수가 조용히 잘리지 않도록 BigDecimal로 받아 검증한다(예산 요청과 같은 방식)
  *
- * @param splitWithUserId 분담자 목록. 없거나 비어 있으면 여행의 현재 멤버 전체로 1/N 자동 분배한다
+ * @param splitWithUserId 멤버별 부담액 목록. 1/N이든 결제자가 고친 값이든 프론트가 이 목록으로 보내며, 서버는 자동 분배하지 않는다
  */
 public record CreateExpenseRequestDto(
 	@Size(max = 100, message = "지출명은 100자 이하여야 합니다.")
@@ -39,7 +39,7 @@ public record CreateExpenseRequestDto(
 
 	/**
 	 * 분담자 한 명. member_id는 회원 ID(여행 멤버여야 함)이고,
-	 * amount를 모두 생략하면 균등 분배, 모두 보내면 합계가 지출 금액과 같아야 한다
+	 * amount는 그 사람의 부담액이고, 전원의 합계가 지출 금액과 같아야 한다
 	 */
 	public record SplitRequestDto(
 		@NotNull(message = "분담자를 입력해 주세요.")

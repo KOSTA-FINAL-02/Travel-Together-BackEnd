@@ -18,7 +18,7 @@ import jakarta.validation.constraints.Size;
  * 지출 수정 요청. 결제자는 기존 지출의 결제자를 유지한다.
  * 여행이 시작된 이후에도 지출 수정은 가능하다.
  *
- * @param splitWithUserId 분담자 목록. 없거나 비어 있으면 여행의 현재 멤버 전체로 1/N 자동 분배한다
+ * @param splitWithUserId 멤버별 부담액 목록. 1/N이든 결제자가 고친 값이든 프론트가 이 목록으로 보내며, 서버는 자동 분배하지 않는다
  */
 public record UpdateExpenseRequestDto(
 	@Size(max = 100, message = "지출명은 100자 이하여야 합니다.")

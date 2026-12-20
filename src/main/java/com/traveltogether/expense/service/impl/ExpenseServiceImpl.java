@@ -39,7 +39,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final CoursePlaceService coursePlaceService;
 
 	/**
-	 * 지출 등록 및 정산 자동 분배
+	 * 지출 등록 및 정산 내역 저장
 	 * 지출을 저장하고, 결제자를 뺀 분담자마다 Settlement(보낼 금액)를 저장한다
 	 *
 	 * @param memberId 결제자(토큰의 회원)
@@ -58,11 +58,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 			coursePlaceService.getCoursePlace(tripId, requestDto.coursePlaceId());
 		}
 
-		// 1. 현재 멤버 기준으로 분담자를 검증하고, 2. 분담자별 금액을 계산한다
+		// 3. 현재 멤버 기준으로 분담자를 검증하고, 4. 금액(0 이상, 합계 = 총액)을 검증한다
 		Map<Long, Member> activeMembers = getActiveMembers(tripId);
 		List<SplitRequestDto> splits = requestDto.splitWithUserId();
-		List<Long> splitMemberIds = getSplitMemberIds(splits, activeMembers.keySet());
-		Map<Long, Integer> shares = calculateShares(total, splits, splitMemberIds);
+		validateSplitMembers(splits, activeMembers.keySet());
+		Map<Long, Integer> shares = useGivenShares(total, splits);
 
 		Expense expense = expenseRepository.save(Expense.builder()
 			.trip(payer.getTrip())
@@ -100,8 +100,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 		// 분담자 검증 및 금액 계산
 		Map<Long, Member> activeMembers = getActiveMembers(tripId);
 		List<SplitRequestDto> splits = requestDto.splitWithUserId();
-		List<Long> splitMemberIds = getSplitMemberIds(splits, activeMembers.keySet());
-		Map<Long, Integer> shares = calculateShares(total, splits, splitMemberIds);
+		validateSplitMembers(splits, activeMembers.keySet());
+		Map<Long, Integer> shares = useGivenShares(total, splits);
 
 		expense.update(requestDto.coursePlaceId(), requestDto.title(), total, requestDto.date());
 
@@ -178,12 +178,12 @@ public class ExpenseServiceImpl implements ExpenseService {
 	}
 
 	/**
-	 * 분담자 회원 id 목록(요청 순서 유지). 분담자를 생략하면 현재 멤버 전체다
-	 * 요청한 분담자가 현재 멤버에 없거나 중복이면 INVALID_SPLIT_MEMBER 예외가 난다
+	 * 분담자 검증. 목록이 비었거나, 현재 멤버가 아니거나, 중복이면 INVALID_SPLIT_MEMBER 예외가 난다
+	 * (1/N이든 결제자가 고친 값이든 프론트가 멤버별 금액 목록으로 보내므로 서버는 자동 분배하지 않는다)
 	 */
-	private List<Long> getSplitMemberIds(List<SplitRequestDto> splits, Set<Long> activeMemberIds) {
+	private void validateSplitMembers(List<SplitRequestDto> splits, Set<Long> activeMemberIds) {
 		if (splits == null || splits.isEmpty()) {
-			return new ArrayList<>(activeMemberIds);
+			throw new CustomException(ErrorCode.INVALID_SPLIT_MEMBER);
 		}
 		List<Long> splitMemberIds = splits.stream().map(SplitRequestDto::memberId).toList();
 		boolean hasNonMember = !activeMemberIds.containsAll(splitMemberIds);
@@ -191,13 +191,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 		if (hasNonMember || hasDuplicate) {
 			throw new CustomException(ErrorCode.INVALID_SPLIT_MEMBER);
 		}
-		return splitMemberIds;
-	}
-
-	/** 분담자별 금액(회원 id -> 금액). 금액을 하나도 안 보냈으면 균등 분배, 보냈으면 그 금액을 쓴다 */
-	private Map<Long, Integer> calculateShares(int total, List<SplitRequestDto> splits, List<Long> splitMemberIds) {
-		boolean hasGivenAmount = splits != null && splits.stream().anyMatch(split -> split.amount() != null);
-		return hasGivenAmount ? useGivenShares(total, splits) : divideEqually(total, splitMemberIds);
 	}
 
 	/** 요청한 금액을 그대로 쓴다. 모두 보내야 하고 합계가 지출 금액과 같아야 한다 */
@@ -215,17 +208,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 		}
 		if (sum != total) {
 			throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
-		}
-		return shares;
-	}
-
-	/** 균등 분배. 나누어떨어지지 않는 나머지는 앞 순번부터 1원씩 더 낸다 */
-	private Map<Long, Integer> divideEqually(int total, List<Long> splitMemberIds) {
-		Map<Long, Integer> shares = new LinkedHashMap<>();
-		int base = total / splitMemberIds.size();
-		int remainder = total % splitMemberIds.size();
-		for (int i = 0; i < splitMemberIds.size(); i++) {
-			shares.put(splitMemberIds.get(i), i < remainder ? base + 1 : base);
 		}
 		return shares;
 	}

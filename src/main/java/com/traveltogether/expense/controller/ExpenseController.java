@@ -28,8 +28,8 @@ public class ExpenseController {
 	private final ExpenseService expenseService;
 
 	/**
-	 * 지출 등록 및 정산 자동 분배
-	 * 결제자는 토큰의 회원이다. 분담자를 생략하면 여행 멤버 전체로 1/N 분배한다. 응답은 등록된 지출 id다
+	 * 지출 등록 및 정산 내역 저장
+	 * 결제자는 토큰의 회원이다. 멤버별 부담액 목록을 그대로 저장하며 자동 분배하지 않는다. 응답은 등록된 지출 id다
 	 */
 	@PostMapping("/expenses")
 	public ResponseEntity<BaseResponseDto<Long>> createExpense(@AuthenticationPrincipal CustomMemberDetails member,

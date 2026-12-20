@@ -109,6 +109,11 @@ class ExpenseServiceImplTest {
 			splits.length == 0 ? null : List.of(splits));
 	}
 
+	/** 회원 id와 부담액으로 분배 항목 하나를 만든다 */
+	private SplitRequestDto split(long memberId, int amount) {
+		return new SplitRequestDto(memberId, BigDecimal.valueOf(amount));
+	}
+
 	@SuppressWarnings("unchecked")
 	private List<Settlement> savedSettlements() {
 		ArgumentCaptor<List<Settlement>> captor = ArgumentCaptor.forClass(List.class);
@@ -116,44 +121,26 @@ class ExpenseServiceImplTest {
 		return captor.getValue();
 	}
 
-	/** 분담자를 생략하면 전체 멤버로 1/N 분배하고, 결제자 몫은 정산에서 빠진다. 나머지 1원은 앞 순번이 낸다 */
-	@Test
-	void createExpenseAutoSplitTest() {
-		givenActiveMembers(1L, 2L, 3L);
-
-		expenseService.createExpense(1L, 1L, request(1000));
-
-		List<Settlement> settlements = savedSettlements();
-		assertThat(settlements).hasSize(2);
-		// 1000원 / 3명 = 334, 333, 333. 결제자(1번, 334원)는 빠지므로 2·3번만 333원
-		assertThat(settlements).extracting(Settlement::getAmount).containsExactly(333, 333);
-	}
-
-	/** 금액을 직접 지정하면 그대로 저장하고 합계가 맞아야 한다 */
+	/** 멤버별 부담액을 그대로 저장한다. 결제자 본인 몫은 정산에서 빠지고 서버가 다시 분배하지 않는다 */
 	@Test
 	void createExpenseGivenSplitTest() {
 		givenActiveMembers(1L, 2L, 3L);
 
-		expenseService.createExpense(1L, 1L, request(3000,
-			new SplitRequestDto(1L, BigDecimal.valueOf(1000)),
-			new SplitRequestDto(2L, BigDecimal.valueOf(2000))));
+		expenseService.createExpense(1L, 1L, request(1000, split(1L, 334), split(2L, 333), split(3L, 333)));
 
 		List<Settlement> settlements = savedSettlements();
-		assertThat(settlements).hasSize(1);
-		assertThat(settlements.get(0).getAmount()).isEqualTo(2000);
+		assertThat(settlements).extracting(Settlement::getAmount).containsExactly(333, 333);
 	}
 
-	/** 일부 인원만 골라 금액 없이 보내면 그 인원끼리 균등 분배한다 */
+	/** 분배 목록이 비어 있으면 거절한다. 서버가 자동 분배하지 않는다 */
 	@Test
-	void createExpensePartialSplitTest() {
-		givenActiveMembers(1L, 2L, 3L);
+	void createExpenseEmptySplitTest() {
+		givenActiveMembers(1L, 2L);
 
-		expenseService.createExpense(1L, 1L, request(3000,
-			new SplitRequestDto(1L, null), new SplitRequestDto(3L, null)));
-
-		List<Settlement> settlements = savedSettlements();
-		assertThat(settlements).hasSize(1);
-		assertThat(settlements.get(0).getAmount()).isEqualTo(1500);
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000)))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_MEMBER));
+		verify(expenseRepository, never()).save(any());
 	}
 
 	/** 금액 합계가 다르거나 일부만 금액이 있으면 거절하고 아무것도 저장하지 않는다 */
@@ -217,10 +204,10 @@ class ExpenseServiceImplTest {
 		givenActiveMembers(1L, 2L);
 
 		expenseService.createExpense(1L, 1L, new CreateExpenseRequestDto("라면", BigDecimal.valueOf(3000),
-			LocalDate.of(2026, 12, 14), 5L, null));
+			LocalDate.of(2026, 12, 14), 5L, List.of(split(1L, 3000))));
 		verify(coursePlaceService).getCoursePlace(1L, 5L);
 
-		expenseService.createExpense(1L, 1L, request(3000));
+		expenseService.createExpense(1L, 1L, request(3000, split(1L, 3000)));
 		verify(coursePlaceService, org.mockito.Mockito.times(1)).getCoursePlace(any(), any());
 	}
 
@@ -232,7 +219,7 @@ class ExpenseServiceImplTest {
 			.thenThrow(new CustomException(ErrorCode.COURSE_PLACE_NOT_FOUND));
 
 		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, new CreateExpenseRequestDto("라면",
-			BigDecimal.valueOf(3000), LocalDate.of(2026, 12, 14), 9L, null)))
+			BigDecimal.valueOf(3000), LocalDate.of(2026, 12, 14), 9L, List.of(split(1L, 3000)))))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.COURSE_PLACE_NOT_FOUND));
 		verify(expenseRepository, never()).save(any());
@@ -261,7 +248,7 @@ class ExpenseServiceImplTest {
 		givenActiveMembers(1L, 2L);
 		Expense expense = givenExpense(1L, 1L, LocalDate.now());
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
-			LocalDate.now(), null, null);
+			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
 		expenseService.updateExpense(1L, 1L, 10L, updateDto);
 
@@ -279,7 +266,7 @@ class ExpenseServiceImplTest {
 		givenActiveMembers(2L, 1L);
 		givenExpense(1L, 1L, LocalDate.now());
 		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
-			LocalDate.now(), null, null);
+			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
 
 		assertThatThrownBy(() -> expenseService.updateExpense(2L, 1L, 10L, updateDto))
 			.isInstanceOfSatisfying(CustomException.class,
