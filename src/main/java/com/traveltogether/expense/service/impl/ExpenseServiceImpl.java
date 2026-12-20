@@ -1,16 +1,19 @@
 package com.traveltogether.expense.service.impl;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
@@ -199,6 +202,35 @@ public class ExpenseServiceImpl implements ExpenseService {
 			throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
 		}
 		return shares;
+	}
+
+	/**
+	 * 여행 지출 내역 목록 조회
+	 * date가 null이면 여행 전체, 있으면 그날 지출만 조회한다. 정산은 한 번에 조회해 지출별로 묶는다
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date) {
+		// 여행의 현재 멤버만 조회할 수 있다. 아니면 FORBIDDEN
+		tripMemberService.getActiveTripMember(tripId, memberId);
+
+		List<Expense> expenses = date == null
+			? expenseRepository.findAllByTripId(tripId)
+			: expenseRepository.findAllByTripIdAndDate(tripId, date);
+		if (expenses.isEmpty()) {
+			return List.of();
+		}
+
+		// 지출 id로 정산을 한 번에 가져와 지출별로 묶는다(N+1 방지)
+		Map<Long, List<Settlement>> settlementsByExpenseId = settlementRepository
+			.findAllByExpenseIdIn(expenses.stream().map(Expense::getId).toList())
+			.stream()
+			.collect(Collectors.groupingBy(settlement -> settlement.getExpense().getId()));
+
+		return expenses.stream()
+			.map(expense -> GetExpenseResponseDto.of(expense,
+				settlementsByExpenseId.getOrDefault(expense.getId(), List.of())))
+			.toList();
 	}
 
 	/**
