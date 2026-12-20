@@ -2,6 +2,8 @@ package com.traveltogether.place.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -102,6 +104,42 @@ class PlaceServiceImplTest {
 
 		assertThat(result.placeDetail().overview()).isNull();
 		assertThat(result.placeDetail().restDate()).isEqualTo("연중무휴");
+
+		// 부분 결과는 캐시하지 않아 다음 요청에서 실패한 쪽을 다시 부른다
+		doReturn("소개글").when(tourDetailClient).fetchOverview("100");
+		GetPlaceResponseDto retried = placeService.getPlaceDetail(3L);
+
+		assertThat(retried.placeDetail().overview()).isEqualTo("소개글");
+		assertThat(retried.placeDetail().restDate()).isEqualTo("연중무휴");
+	}
+
+	/** 완전한 캐시 항목은 이후 한쪽이 실패하는 조회로 바뀌지 않는다 */
+	@Test
+	void completeCacheIsKeptTest() {
+		place(8L, PlaceSource.TOUR, "600", CategoryCode.FOOD);
+		when(tourDetailClient.fetchOverview("600")).thenReturn("소개글");
+		when(tourDetailClient.fetchIntro("600", "39")).thenReturn(Map.of("firstmenu", "정식"));
+		placeService.getPlaceDetail(8L);
+
+		// 이후 TourAPI가 실패해도 캐시된 완전한 항목이 그대로 나간다
+		doThrow(new IllegalStateException("down")).when(tourDetailClient).fetchOverview("600");
+		GetPlaceResponseDto result = placeService.getPlaceDetail(8L);
+
+		assertThat(result.placeDetail().overview()).isEqualTo("소개글");
+		verify(tourDetailClient, times(1)).fetchOverview("600");
+	}
+
+	/** 항목이 없는 응답(null)은 '받았지만 없음'이라 캐시한다 */
+	@Test
+	void emptyIntroIsCachedTest() {
+		place(9L, PlaceSource.TOUR, "700", CategoryCode.LODGING);
+		when(tourDetailClient.fetchOverview("700")).thenReturn("소개글");
+		when(tourDetailClient.fetchIntro("700", "32")).thenReturn(null);
+
+		placeService.getPlaceDetail(9L);
+		placeService.getPlaceDetail(9L);
+
+		verify(tourDetailClient, times(1)).fetchOverview("700");
 	}
 
 	/** 둘 다 실패하면 기본 정보만 내려주고, 캐시하지 않아 다음 요청에서 다시 부른다 */

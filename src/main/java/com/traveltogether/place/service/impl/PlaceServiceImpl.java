@@ -184,36 +184,42 @@ public class PlaceServiceImpl implements PlaceService {
         String contentTypeId = toContentTypeId(category);
 
         // 소개글과 소개 정보는 서로 상관없으니 동시에 부른다. 하나가 실패해도 다른 하나는 살린다
-        CompletableFuture<String> overviewFuture = fetchAsync(place, () -> tourDetailClient.fetchOverview(contentId));
-        CompletableFuture<Map<String, String>> introFuture = fetchAsync(place,
+        CompletableFuture<Fetched<String>> overviewFuture = fetchAsync(place,
+            () -> tourDetailClient.fetchOverview(contentId));
+        CompletableFuture<Fetched<Map<String, String>>> introFuture = fetchAsync(place,
             () -> tourDetailClient.fetchIntro(contentId, contentTypeId));
-        String overview = overviewFuture.join();
-        Map<String, String> intro = introFuture.join();
+        Fetched<String> overview = overviewFuture.join();
+        Fetched<Map<String, String>> intro = introFuture.join();
 
-        // 둘 다 못 받았으면 캐시하지 않고 다음 요청에서 다시 시도한다
-        if (overview == null && intro == null) {
+        // 둘 다 못 받았으면 내려줄 것이 없다. 캐시하지 않고 다음 요청에서 다시 시도한다
+        if (!overview.succeeded() && !intro.succeeded()) {
             return null;
         }
 
-        GetPlaceDetailResponseDto detail = GetPlaceDetailResponseDto.of(category, overview, intro);
-        if (detailCache.size() >= DETAIL_CACHE_MAX_SIZE) {
-            detailCache.clear();
+        GetPlaceDetailResponseDto detail = GetPlaceDetailResponseDto.of(category, overview.value(), intro.value());
+
+        // 한쪽만 받은 부분 결과는 캐시하지 않는다. 캐시하면 빠진 정보가 하루 동안 계속 빠져 있고,
+        // 동시 조회에서 완전한 캐시 항목을 덮어쓸 수도 있다. (빈 응답은 '받았지만 없음'이라 완전한 결과다)
+        if (overview.succeeded() && intro.succeeded()) {
+            if (detailCache.size() >= DETAIL_CACHE_MAX_SIZE) {
+                detailCache.clear();
+            }
+            detailCache.put(place.getId(), new CachedDetail(detail, Instant.now().plus(DETAIL_CACHE_TTL)));
         }
-        detailCache.put(place.getId(), new CachedDetail(detail, Instant.now().plus(DETAIL_CACHE_TTL)));
         return detail;
     }
 
     /**
-     * 전용 풀에서 TourAPI를 부른다. 실패하거나 제한 시간 안에 못 받으면 null이다
+     * 전용 풀에서 TourAPI를 부른다. 실패하거나 제한 시간 안에 못 받으면 실패 결과(Fetched.failed)이다
      */
-    private <T> CompletableFuture<T> fetchAsync(Place place, Supplier<T> call) {
+    private <T> CompletableFuture<Fetched<T>> fetchAsync(Place place, Supplier<T> call) {
         try {
-            return CompletableFuture.supplyAsync(call, detailExecutor)
-                .completeOnTimeout(null, DETAIL_WAIT_SECONDS, TimeUnit.SECONDS)
-                .exceptionally(e -> logFailure(place, e, null));
+            return CompletableFuture.supplyAsync(() -> new Fetched<>(call.get(), true), detailExecutor)
+                .completeOnTimeout(Fetched.failed(), DETAIL_WAIT_SECONDS, TimeUnit.SECONDS)
+                .exceptionally(e -> logFailure(place, e, Fetched.failed()));
         } catch (RuntimeException e) {
             // 대기열이 가득 차 거절된 경우
-            return CompletableFuture.completedFuture(logFailure(place, e, null));
+            return CompletableFuture.completedFuture(logFailure(place, e, Fetched.failed()));
         }
     }
 
@@ -263,6 +269,17 @@ public class PlaceServiceImpl implements PlaceService {
             case SHOP -> "38";
             case FOOD, CAFE -> "39";
         };
+    }
+
+    /**
+     * TourAPI 호출 결과. succeeded 가 false 면 호출이 실패하거나 시간이 초과된 것이고,
+     * true 인데 value 가 null 이면 호출은 됐지만 TourAPI에 항목이 없는 것이다
+     */
+    private record Fetched<T>(T value, boolean succeeded) {
+
+        static <T> Fetched<T> failed() {
+            return new Fetched<>(null, false);
+        }
     }
 
     private record CachedDetail(GetPlaceDetailResponseDto detail, Instant expiresAt) {
