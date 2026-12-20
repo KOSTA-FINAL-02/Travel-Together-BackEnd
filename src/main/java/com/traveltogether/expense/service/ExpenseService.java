@@ -1,9 +1,13 @@
 package com.traveltogether.expense.service;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 
-/** 지출 서비스: 지출 등록·수정·삭제, 예산 입력·수정·조회 */
+/** 지출 서비스: 지출 등록·수정·삭제·목록 조회, 예산 입력·수정·조회 */
 public interface ExpenseService {
 
 	/**
@@ -28,6 +32,15 @@ public interface ExpenseService {
 	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
 	 */
 	void deleteExpense(Long memberId, Long tripId, Long expenseId);
+
+	/**
+	 * 여행 지출 내역 목록 조회(지출별 인원 분배 포함)
+	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다. date가 null이면 전체, 있으면 그날 지출만 조회한다.
+	 * 결과가 없으면 빈 리스트를 반환한다
+	 *
+	 * @param date 조회할 날짜(yyyy-MM-dd), 전체 조회면 null
+	 */
+	List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date);
 
 	/**
 	 * 여행 본인 예산 입력·수정

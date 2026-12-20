@@ -1,13 +1,19 @@
 package com.traveltogether.expense.controller;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,9 +23,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 지출 등록·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정 */
+/** 지출 API: 지출 등록·조회·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
@@ -37,6 +44,18 @@ public class ExpenseController {
 
 		return BaseResponseDto.created(expenseService.createExpense(member.memberId(), tripId, requestDto),
 			"지출이 등록되었습니다.");
+	}
+
+	/**
+	 * 여행 지출 내역 목록 조회(지출별 인원 분배 포함)
+	 * date(yyyy-MM-dd)를 주면 그날 지출만, 생략하면 전체를 조회한다. 여행 멤버만 볼 수 있고 결과가 없으면 빈 목록이다
+	 */
+	@GetMapping("/expenses")
+	public ResponseEntity<BaseResponseDto<List<GetExpenseResponseDto>>> getExpenses(
+		@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId,
+		@RequestParam(name = "date", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
+
+		return BaseResponseDto.ok(expenseService.getExpenses(member.memberId(), tripId, date));
 	}
 
 	/**
