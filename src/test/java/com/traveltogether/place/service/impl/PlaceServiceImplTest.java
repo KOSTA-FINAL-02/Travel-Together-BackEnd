@@ -179,4 +179,26 @@ class PlaceServiceImplTest {
 		verify(tourDetailClient, times(1)).fetchOverview("400");
 		verify(tourDetailClient, times(1)).fetchIntro("400", "39");
 	}
+
+	/** TourAPI가 오래 걸려도 제한 시간 뒤에는 기본 정보만 내려준다 */
+	@Test
+	void getPlaceDetailTimeoutTest() {
+		place(7L, PlaceSource.TOUR, "500", CategoryCode.TOUR);
+		when(tourDetailClient.fetchOverview("500")).thenAnswer(invocation -> {
+			Thread.sleep(60_000);
+			return "소개글";
+		});
+		when(tourDetailClient.fetchIntro("500", "12")).thenAnswer(invocation -> {
+			Thread.sleep(60_000);
+			return Map.of("restdate", "연중무휴");
+		});
+
+		long startedAt = System.nanoTime();
+		GetPlaceResponseDto result = placeService.getPlaceDetail(7L);
+		long elapsedSeconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startedAt);
+
+		assertThat(result.placeDetail()).isNull();
+		assertThat(elapsedSeconds).isLessThan(15);
+		placeService.shutdownDetailExecutor();
+	}
 }
