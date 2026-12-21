@@ -1,6 +1,9 @@
 package com.traveltogether.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
@@ -23,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sun.net.httpserver.HttpServer;
 import com.traveltogether.assistant.dto.request.CreateAssistantMessageRequestDto;
 import com.traveltogether.course.service.CourseService;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.trip.service.TripService;
 
 /** 가짜 OpenAI 서버로 도구 호출과 대화 저장을 확인한다. 로컬 PostgreSQL과 .env가 필요하다 */
@@ -60,7 +65,7 @@ class AssistantServiceTest {
 			new CreateAssistantMessageRequestDto("코스 알려줘"));
 
 		assertThat(response.content()).isEqualTo("코스가 비어 있어요");
-		verify(tripService).validateTripMember(7L, 3L);
+		verify(tripService, atLeastOnce()).validateTripMember(7L, 3L);
 		verify(courseService).getCourses(3L, 7L);
 		assertThat(REQUESTS).hasSize(2);
 		assertThat(REQUESTS.getFirst()).contains("\"reasoning_effort\":\"none\"");
@@ -71,6 +76,13 @@ class AssistantServiceTest {
 		// 다음 질문에는 지난 대화가 함께 전달된다
 		assistantService.createAssistantMessage(7L, 3L, new CreateAssistantMessageRequestDto("다시 알려줘"));
 		assertThat(REQUESTS.getLast()).contains("코스 알려줘", "다시 알려줘");
+
+		// 답을 기다리는 사이에 여행에서 나갔으면 거부하고 대화를 남기지 않는다
+		doNothing().doThrow(new CustomException(ErrorCode.FORBIDDEN)).when(tripService).validateTripMember(7L, 3L);
+		assertThatThrownBy(() -> assistantService.createAssistantMessage(7L, 3L,
+			new CreateAssistantMessageRequestDto("또 알려줘"))).isInstanceOf(CustomException.class);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ai_session WHERE id = '3:7'", Integer.class))
+			.isZero();
 	}
 
 	/** 첫 요청에는 도구 호출을, 다음 요청에는 최종 답을 돌려준다 */

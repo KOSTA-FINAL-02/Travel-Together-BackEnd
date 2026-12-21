@@ -10,4 +10,14 @@ public interface AssistantService {
 	 */
 	CreateAssistantMessageResponseDto createAssistantMessage(Long memberId, Long tripId,
 		CreateAssistantMessageRequestDto request);
+
+	/**
+	 * 여행에서 나간 회원의 비서 대화를 지운다
+	 */
+	void deleteAssistantMessages(Long memberId, Long tripId);
+
+	/**
+	 * 보존 기한이 지난 비서 대화를 지우고 지운 세션 수를 돌려준다
+	 */
+	int deleteExpiredAssistantMessages();
 }
