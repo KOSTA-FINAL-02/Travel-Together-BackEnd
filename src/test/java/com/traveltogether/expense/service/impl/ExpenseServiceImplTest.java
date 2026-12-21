@@ -68,35 +68,50 @@ class ExpenseServiceImplTest {
 		assertThat(expenseService.getBudget(2L, 1L)).isEqualTo(30000);
 	}
 
-	/** 내가 쓴 돈 = 결제 합계 - 받을 돈 + 보낼 돈이고, 사용 비율은 예산 대비 반올림 %다 */
+	/** 예산과 세 합계(결제·받을 돈·보낼 돈)를 정해 둔 멤버(회원 2, 여행 1)로 요약을 조회한다 */
+	private GetExpenseSummaryResponseDto givenSummary(int budget, long paid, long receivable, long payable) {
+		TripMember tripMember = TripMember.createGuest(null, null);
+		tripMember.updateBudget(budget);
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(tripMember);
+		when(expenseRepository.sumAmountByTripIdAndMemberId(1L, 2L)).thenReturn(paid);
+		when(settlementRepository.sumReceivableByTripIdAndMemberId(1L, 2L)).thenReturn(receivable);
+		when(settlementRepository.sumPayableByTripIdAndMemberId(1L, 2L)).thenReturn(payable);
+		return expenseService.getExpenseSummary(2L, 1L);
+	}
+
+	/** 내가 쓴 돈 = 결제 합계 - 받을 돈 + 보낼 돈. 30,000 - 20,000 + 5,000 = 15,000이다 */
 	@Test
 	void getExpenseSummaryTest() {
-		TripMember tripMember = TripMember.createGuest(null, null);
-		tripMember.updateBudget(1200000);
-		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(tripMember);
-		when(expenseRepository.sumAmountByTripIdAndMemberId(1L, 2L)).thenReturn(900000L);
-		when(settlementRepository.sumReceivableByTripIdAndMemberId(1L, 2L)).thenReturn(300000L);
-		when(settlementRepository.sumPayableByTripIdAndMemberId(1L, 2L)).thenReturn(46000L);
+		GetExpenseSummaryResponseDto result = givenSummary(100000, 30000L, 20000L, 5000L);
 
-		GetExpenseSummaryResponseDto result = expenseService.getExpenseSummary(2L, 1L);
+		assertThat(result.spentAmount()).isEqualTo(15000L);
+		assertThat(result.budget()).isEqualTo(100000);
+	}
+
+	/** 사용 비율은 반올림한다. 646,000 / 1,200,000 = 53.83이라 54%다 */
+	@Test
+	void getExpenseSummaryRateTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(1200000, 646000L, 0L, 0L);
 
 		assertThat(result.spentAmount()).isEqualTo(646000L);
-		assertThat(result.budget()).isEqualTo(1200000);
 		assertThat(result.usageRate()).isEqualTo(54L);
 	}
 
-	/** 예산이 0이면 비율은 0이고, 예산을 넘겨도 100%로 자르지 않는다 */
+	/** 예산이 0이면 0으로 나누지 않고 비율은 0이다. 예외도 나지 않는다 */
 	@Test
-	void getExpenseSummaryBudgetEdgeTest() {
-		TripMember tripMember = TripMember.createGuest(null, null);
-		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(tripMember);
-		when(expenseRepository.sumAmountByTripIdAndMemberId(1L, 2L)).thenReturn(5000L);
-		when(settlementRepository.sumReceivableByTripIdAndMemberId(1L, 2L)).thenReturn(0L);
-		when(settlementRepository.sumPayableByTripIdAndMemberId(1L, 2L)).thenReturn(0L);
-		assertThat(expenseService.getExpenseSummary(2L, 1L).usageRate()).isZero();
+	void getExpenseSummaryZeroBudgetTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(0, 5000L, 0L, 0L);
 
-		tripMember.updateBudget(4000);
-		assertThat(expenseService.getExpenseSummary(2L, 1L).usageRate()).isEqualTo(125L);
+		assertThat(result.spentAmount()).isEqualTo(5000L);
+		assertThat(result.usageRate()).isZero();
+	}
+
+	/** 예산을 넘겨 써도 100%로 자르지 않고 그대로 내려준다. 5,000 / 4,000 = 125% */
+	@Test
+	void getExpenseSummaryOverBudgetTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(4000, 5000L, 0L, 0L);
+
+		assertThat(result.usageRate()).isEqualTo(125L);
 	}
 
 	/** 여행 멤버가 아니면 요약도 FORBIDDEN이고 합계를 조회하지 않는다 */
