@@ -15,18 +15,18 @@ import jakarta.validation.constraints.Size;
  * 일차마다 배열 순서대로 그 구간 끝에 넣는다.
  */
 public record CreateCoursePlanRequestDto(
-        @NotEmpty @Size(max = 31) List<@NotNull @Valid Day> days
+	@NotEmpty @Size(max = 31) List<@NotNull @Valid Day> days
 ) {
 
-    public record Day(
-            @JsonProperty("course_id") @NotNull Long courseId,
-            @NotEmpty @Size(max = 10) List<@NotNull @Valid Place> places
-    ) {
-    }
+	public record Day(
+		@JsonProperty("course_id") @NotNull Long courseId,
+		@NotEmpty @Size(max = 10) List<@NotNull @Valid Place> places
+	) {
+	}
 
-    public record Place(
-            @JsonProperty("place_id") @NotNull Long placeId,
-            @NotNull CourseSection section
-    ) {
-    }
+	public record Place(
+		@JsonProperty("place_id") @NotNull Long placeId,
+		@NotNull CourseSection section
+	) {
+	}
 }

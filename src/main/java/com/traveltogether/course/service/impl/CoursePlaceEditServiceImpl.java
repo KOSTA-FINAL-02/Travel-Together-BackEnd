@@ -1,13 +1,21 @@
 package com.traveltogether.course.service.impl;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.entity.Course;
@@ -152,7 +160,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	@Override
 	@Transactional
 	public List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId,
-													   CreateCoursePlanRequestDto request) {
+		CreateCoursePlanRequestDto request) {
 		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested = new TreeMap<>();
 		for (CreateCoursePlanRequestDto.Day day : request.days()) {
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
@@ -169,27 +177,27 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 		Map<Long, Place> places = new HashMap<>();
 		requested.values().forEach(items -> items.forEach(
-				item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
+			item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
 		requested.forEach((courseId, items) -> {
 			Course course = courses.get(courseId);
 			for (CreateCoursePlanRequestDto.Place item : items) {
 				course.addCoursePlace(CoursePlace.builder()
-						.place(places.get(item.placeId()))
-						.section(item.section())
-						.position(getNextPosition(course, item.section()))
-						.build());
+					.place(places.get(item.placeId()))
+					.section(item.section())
+					.position(getNextPosition(course, item.section()))
+					.build());
 			}
 		});
 
 		courseRepository.flush();
 		return courses.values().stream()
-				.map(course -> {
-					courseRepository.findWithPlacesById(course.getId());
-					return GetCourseResponseDto.from(course);
-				})
-				.toList();
+			.map(course -> {
+				courseRepository.findWithPlacesById(course.getId());
+				return GetCourseResponseDto.from(course);
+			})
+			.toList();
 	}
 
 	/**
