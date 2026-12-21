@@ -32,6 +32,11 @@ dependencies {
 	implementation 'org.geotools:gt-shapefile:35.3'
 	// implementation (not runtimeOnly): PlaceSnapshotLoader uses the driver's COPY API
 	implementation 'org.postgresql:postgresql'
+	// AI assistant (Spring AI): OpenAI chat and embedding, conversation session in PostgreSQL, pgvector search
+	implementation platform('org.springframework.ai:spring-ai-bom:2.1.1')
+	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+	implementation 'org.springframework.ai:spring-ai-starter-model-session-jdbc'
+	implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
