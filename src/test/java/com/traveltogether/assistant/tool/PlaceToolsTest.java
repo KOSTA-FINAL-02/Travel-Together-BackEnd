@@ -3,6 +3,7 @@ package com.traveltogether.assistant.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -39,7 +40,7 @@ class PlaceToolsTest {
 			review("가".repeat(150), quiet, tasty), review("둘", tasty), review("셋"), review("넷")));
 
 		PlaceTools.PlaceSummary place = new PlaceTools(placeService, tripService, reviewService)
-			.searchPlaces("빵", new ToolContext(Map.of(
+			.searchPlaces("빵", null, null, new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)))
 			.places()
 			.getFirst();
@@ -58,12 +59,47 @@ class PlaceToolsTest {
 			new GetTripDetailResponseDto(3L, "여행", 2, null, null, null, null, null, null, List.of()));
 
 		PlaceTools.SearchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class))
-			.searchPlaces("빵", new ToolContext(Map.of(
+			.searchPlaces("빵", null, null, new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
 
 		assertThat(result.notice()).contains("지역");
 		assertThat(result.places()).isEmpty();
 		verifyNoInteractions(placeService);
+	}
+
+	/** 기준 장소를 주면 가까운 순 검색을 쓴다 */
+	@Test
+	void searchNearbyPlacesTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "서울", null, null, List.of()));
+
+		new PlaceTools(placeService, tripService, mock(ReviewService.class))
+			.searchPlaces(null, null, 11L, new ToolContext(Map.of(
+				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
+
+		verify(placeService).getNearbyTripPlaces(7L, 3L, 1L, null, null, 11L, 15);
+	}
+
+	/** 이름마다 후보를 돌려주고, 한 글자 이름은 찾지 않는다 */
+	@Test
+	void findPlacesByNamesTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "전주", null, null, List.of()));
+		when(placeService.getTripPlacesByName(7L, 3L, 1L, null, "경기전", 3)).thenReturn(List.of(
+			new GetTripPlacesResponseDto(11L, 1L, 1L, "경기전", "전주", null, null, "주소", null, null, null, null, null,
+				false)));
+
+		PlaceTools.MatchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class))
+			.findPlacesByNames(List.of(new PlaceTools.NameQuery("경기전", null), new PlaceTools.NameQuery("절", null)),
+				new ToolContext(Map.of(AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
+
+		assertThat(result.matches()).extracting(PlaceTools.NameMatch::name).containsExactly("경기전");
+		assertThat(result.matches().getFirst().candidates()).extracting(PlaceTools.Candidate::placeId)
+			.containsExactly(11L);
 	}
 
 	private GetReviewResponseDto review(String content, ReviewChipSummary... chips) {

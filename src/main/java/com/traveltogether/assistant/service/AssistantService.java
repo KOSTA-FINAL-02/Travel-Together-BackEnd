@@ -1,7 +1,10 @@
 package com.traveltogether.assistant.service;
 
+import java.util.List;
+
 import com.traveltogether.assistant.dto.request.CreateAssistantMessageRequestDto;
 import com.traveltogether.assistant.dto.response.CreateAssistantMessageResponseDto;
+import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
 
 public interface AssistantService {
 
@@ -20,4 +23,9 @@ public interface AssistantService {
 	 * 보존 기한이 지난 비서 대화를 지우고 지운 세션 수를 돌려준다
 	 */
 	int deleteExpiredAssistantMessages();
+
+	/**
+	 * 지난 대화 조회. 오래된 것부터
+	 */
+	List<GetAssistantMessageResponseDto> getAssistantMessages(Long memberId, Long tripId);
 }

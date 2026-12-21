@@ -182,6 +182,17 @@ public class TripServiceImpl implements TripService {
     }
 
     /**
+     *
+     * @param tripId
+     * @return
+     */
+    @Override
+    @Transactional
+    public Long getRegionIdForUpdateCheck(Long tripId) {
+        return tripRepository.findRegionIdForShare(tripId);
+    }
+
+    /**
      * 초대 코드 생성
      * @return
      */

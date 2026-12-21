@@ -33,6 +33,7 @@ import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.service.BookmarkService;
 import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.trip.service.TripService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -165,7 +166,9 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	public List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId,
 		CreateCoursePlanRequestDto request) {
 		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested = new TreeMap<>();
+		Map<Long, LocalDate> confirmedDates = new HashMap<>();
 		for (CreateCoursePlanRequestDto.Day day : request.days()) {
+			confirmedDates.put(day.courseId(), day.date());
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
 		}
 

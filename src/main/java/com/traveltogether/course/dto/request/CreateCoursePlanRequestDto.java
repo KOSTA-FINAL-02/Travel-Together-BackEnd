@@ -1,5 +1,6 @@
 package com.traveltogether.course.dto.request;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
