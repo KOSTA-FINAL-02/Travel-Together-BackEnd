@@ -60,9 +60,12 @@ public class ChatController {
 		return BaseResponseDto.ok(chatService.getMessages(member.memberId(), tripId, beforeId, size));
 	}
 
-	/** 보내기 실패를 보낸 사람의 그 연결에만 /user/queue/errors로 알린다. 형식은 REST 실패 응답과 같다 */
+	/**
+	 * 보내기 실패를 보낸 사람의 그 연결에만 /user/queue/chat-errors로 알린다. 형식은 REST 실패 응답과 같다.
+	 * 다른 기능의 에러와 섞이지 않게 채팅 전용 큐를 쓴다. 강퇴 같은 공통 알림은 /user/queue/errors로 간다
+	 */
 	@MessageExceptionHandler
-	@SendToUser(destinations = "/queue/errors", broadcast = false)
+	@SendToUser(destinations = "/queue/chat-errors", broadcast = false)
 	public BaseResponseDto<Void> handleMessageException(Exception e) {
 		if (e instanceof CustomException customException) {
 			return BaseResponseDto.error(customException.getErrorCode()).getBody();

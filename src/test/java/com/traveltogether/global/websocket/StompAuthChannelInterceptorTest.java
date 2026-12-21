@@ -47,6 +47,25 @@ class StompAuthChannelInterceptorTest {
 		verify(tripMemberService).getActiveTripMember(1L, 2L);
 	}
 
+	/** 개인 큐(공통 알림, 채팅 에러)는 여행 멤버 확인 없이 구독할 수 있다 */
+	@Test
+	void subscribeUserQueueTest() {
+		Message<byte[]> notices = subscribe("/user/queue/errors");
+		Message<byte[]> chatErrors = subscribe("/user/queue/chat-errors");
+
+		assertThat(interceptor.preSend(notices, channel)).isSameAs(notices);
+		assertThat(interceptor.preSend(chatErrors, channel)).isSameAs(chatErrors);
+		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
+	}
+
+	/** 허용 목록에 없는 개인 큐는 구독을 거절한다 */
+	@Test
+	void subscribeUnknownUserQueueTest() {
+		assertThatThrownBy(() -> interceptor.preSend(subscribe("/user/queue/course-errors"), channel))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+	}
+
 	/** 앞자리 0 주소는 메시지가 가는 주소와 문자열이 달라 받을 수 없으므로 구독을 거절한다 */
 	@Test
 	void subscribeLeadingZeroTest() {
