@@ -6,12 +6,14 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.broker.AbstractBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
@@ -22,8 +24,10 @@ import org.springframework.stereotype.Component;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.global.websocket.dto.response.RejectSubscriptionResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
@@ -34,7 +38,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * STOMP 프레임 인증·인가.
  * 브라우저·앱의 WebSocket은 핸드셰이크에 헤더를 넣을 수 없어, 연결 직후 CONNECT 프레임의 Authorization 헤더로 인증한다.
- * 여기서 예외를 던지면 서버가 ERROR 프레임을 보내고 연결을 끊는다.
+ * CONNECT·SEND 검사에서 예외를 던지면 서버가 ERROR 프레임을 보내고 연결을 끊는다.
+ * SUBSCRIBE 거절은 연결을 끊지 않는다. 연결 하나를 여러 기능(채팅·코스)이 함께 쓰므로, 그 구독 신청만 버리고
+ * 그 연결에 /user/queue/errors로 거절 이유를 알린다.
  * 브로커 스레드에서 처리가 끝난 뒤에도 불리도록(afterMessageHandled) ExecutorChannelInterceptor로 둔다.
  */
 @Slf4j
@@ -49,6 +55,8 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 	 * 다른 도메인이 소켓으로 보내기를 받으면 그 도메인의 에러 큐를 여기에 더한다. 예: /user/queue/course-errors
 	 */
 	private static final Set<String> USER_QUEUES = Set.of("/user/queue/errors", "/user/queue/chat-errors");
+	/** 구독 거절을 알릴 공통 알림 큐. convertAndSendToUser가 앞에 /user를 붙이므로 여기서는 뺀다 */
+	private static final String NOTICE_QUEUE = "/queue/errors";
 	/**
 	 * 구독할 수 있는 여행방 주소(지금은 채팅만). 브로커가 와일드카드(/topic/trips/**)도 받아 주므로 정확한 형태만 허용한다.
 	 * 다른 도메인의 실시간 주소가 생기면 여기에 경로를 더한다. 예: /topic/trips/{trip_id}/courses
@@ -59,6 +67,11 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 	private final JwtProvider jwtProvider;
 	private final MemberService memberService;
 	private final TripMemberService tripMemberService;
+	/**
+	 * 거절 알림을 보낼 때만 꺼낸다. 이 인터셉터는 웹소켓 설정이 만들어질 때 필요하고 템플릿은 그 설정이 만드는 빈이라,
+	 * 생성자에서 바로 받으면 순환 참조가 생길 수 있다
+	 */
+	private final ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider;
 
 	@Override
 	public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -70,7 +83,13 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		if (command == StompCommand.CONNECT) {
 			accessor.setUser(authenticate(accessor.getFirstNativeHeader("Authorization")));
 		} else if (command == StompCommand.SUBSCRIBE) {
-			checkSubscribe(requireMemberId(accessor.getUser()), accessor.getDestination());
+			String destination = accessor.getDestination();
+			ErrorCode rejected = checkSubscribe(requireMemberId(accessor.getUser()), destination);
+			if (rejected != null) {
+				// 예외를 던지면 연결 전체가 닫혀 다른 구독(다른 여행 채팅 등)까지 끊긴다. 이 구독 신청만 버리고 그 연결에 알린다
+				notifyRejected(accessor, rejected, destination);
+				return null;
+			}
 		} else if (command == StompCommand.SEND) {
 			requireMemberId(accessor.getUser());
 			// 클라이언트가 /topic으로 바로 보내면 브로커가 그대로 퍼뜨리므로, 서버 처리(/app)로만 보내게 한다.
@@ -126,16 +145,39 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		return UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities());
 	}
 
-	/** 여행방은 현재 멤버만, 개인 큐는 누구나 구독할 수 있다. 그 밖의 주소는 막는다 */
-	private void checkSubscribe(Long memberId, String destination) {
+	/** 여행방은 현재 멤버만, 개인 큐는 누구나 구독할 수 있다. 그 밖의 주소는 막는다. 통과면 null, 거절이면 그 이유 */
+	private ErrorCode checkSubscribe(Long memberId, String destination) {
 		if (USER_QUEUES.contains(destination)) {
-			return;
+			return null;
 		}
 		Long tripId = parseTripId(destination);
 		if (tripId == null) {
-			throw new CustomException(ErrorCode.FORBIDDEN);
+			return ErrorCode.FORBIDDEN;
 		}
-		tripMemberService.getActiveTripMember(tripId, memberId);
+		try {
+			tripMemberService.getActiveTripMember(tripId, memberId);
+			return null;
+		} catch (CustomException e) {
+			return e.getErrorCode();
+		}
+	}
+
+	/**
+	 * 거절된 구독을 그 연결(session)에만 /user/queue/errors로 알린다. 같은 회원의 다른 기기에는 보내지 않는다.
+	 * 앱은 버려진 구독도 "구독됨"으로 알고 있으므로, data의 destination으로 그 구독을 정리하고 다시 구독하지 않는다.
+	 * 앱은 연결 직후 이 큐를 가장 먼저 구독한다. receipt를 요청한 구독이면 RECEIPT도 가지 않는다.
+	 * 예외가 아니라 StompErrorHandler의 REJECT 로그를 거치지 않으므로 같은 형식으로 여기서 남긴다
+	 */
+	private void notifyRejected(StompHeaderAccessor accessor, ErrorCode errorCode, String destination) {
+		log.warn("[WS] REJECT SUBSCRIBE session={} dest={} code={}", accessor.getSessionId(), destination,
+			errorCode.getCode());
+		SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+		headers.setSessionId(accessor.getSessionId());
+		headers.setLeaveMutable(true);
+		messagingTemplateProvider.getObject().convertAndSendToUser(accessor.getUser().getName(), NOTICE_QUEUE,
+			new BaseResponseDto<>(errorCode.getCode(), errorCode.getMessage(),
+				RejectSubscriptionResponseDto.of(parseTripId(destination), destination)),
+			headers.getMessageHeaders());
 	}
 
 	/** 여행방 주소면 여행 id, 아니면 null */

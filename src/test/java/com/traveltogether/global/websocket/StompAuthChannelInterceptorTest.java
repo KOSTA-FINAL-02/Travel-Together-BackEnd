@@ -1,9 +1,9 @@
 package com.traveltogether.global.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,14 +11,18 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.security.Principal;
+import java.util.Map;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
@@ -26,7 +30,9 @@ import org.springframework.messaging.support.MessageBuilder;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.global.websocket.dto.response.RejectSubscriptionResponseDto;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
 
@@ -34,9 +40,17 @@ import com.traveltogether.trip.service.TripMemberService;
 class StompAuthChannelInterceptorTest {
 
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
+	private final SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+	@SuppressWarnings("unchecked")
+	private final ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider = mock(ObjectProvider.class);
 	private final StompAuthChannelInterceptor interceptor = new StompAuthChannelInterceptor(
-		mock(JwtProvider.class), mock(MemberService.class), tripMemberService);
+		mock(JwtProvider.class), mock(MemberService.class), tripMemberService, messagingTemplateProvider);
 	private final MessageChannel channel = mock(MessageChannel.class);
+
+	@BeforeEach
+	void setUp() {
+		when(messagingTemplateProvider.getObject()).thenReturn(messagingTemplate);
+	}
 
 	/** 여행방 주소를 구독하면 그 여행의 현재 멤버인지 확인한다 */
 	@Test
@@ -58,21 +72,28 @@ class StompAuthChannelInterceptorTest {
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
 	}
 
-	/** 허용 목록에 없는 개인 큐는 구독을 거절한다 */
+	/** 허용 목록에 없는 개인 큐는 구독을 거절한다. 예외 대신 그 구독만 버리고(null) 그 연결에 알린다 */
 	@Test
 	void subscribeUnknownUserQueueTest() {
-		assertThatThrownBy(() -> interceptor.preSend(subscribe("/user/queue/course-errors"), channel))
-			.isInstanceOfSatisfying(CustomException.class,
-				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		assertThat(interceptor.preSend(subscribe("/user/queue/course-errors"), channel)).isNull();
+		verifyRejected(ErrorCode.FORBIDDEN, null, "/user/queue/course-errors");
 	}
 
 	/** 앞자리 0 주소는 메시지가 가는 주소와 문자열이 달라 받을 수 없으므로 구독을 거절한다 */
 	@Test
 	void subscribeLeadingZeroTest() {
-		assertThatThrownBy(() -> interceptor.preSend(subscribe("/topic/trips/01/messages"), channel))
-			.isInstanceOfSatisfying(CustomException.class,
-				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		assertThat(interceptor.preSend(subscribe("/topic/trips/01/messages"), channel)).isNull();
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
+		verifyRejected(ErrorCode.FORBIDDEN, null, "/topic/trips/01/messages");
+	}
+
+	/** 여행 멤버가 아니면 그 여행방 구독을 버리고, 거절 이유와 여행 id를 그 연결에 알린다 */
+	@Test
+	void subscribeNotMemberTest() {
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThat(interceptor.preSend(subscribe("/topic/trips/1/messages"), channel)).isNull();
+		verifyRejected(ErrorCode.FORBIDDEN, 1L, "/topic/trips/1/messages");
 	}
 
 	/** 등록 직후 확인에서 멤버가 아니면(그 사이 강퇴) 같은 연결·구독 id의 UNSUBSCRIBE를 브로커에 넣는다 */
@@ -114,6 +135,18 @@ class StompAuthChannelInterceptorTest {
 		interceptor.afterMessageHandled(subscribe("/user/queue/errors"), channel, broker, null);
 
 		verifyNoInteractions(tripMemberService, other, broker);
+	}
+
+	/** 회원 2의 연결 sess-1에만 /user/queue/errors로 거절 알림({ code, message, data: { trip_id, destination } })을 보냈는지 */
+	@SuppressWarnings("unchecked")
+	private void verifyRejected(ErrorCode errorCode, Long tripId, String destination) {
+		ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+		ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
+		verify(messagingTemplate).convertAndSendToUser(eq("2"), eq("/queue/errors"), payload.capture(),
+			headers.capture());
+		assertThat(payload.getValue()).isEqualTo(new BaseResponseDto<>(errorCode.getCode(), errorCode.getMessage(),
+			RejectSubscriptionResponseDto.of(tripId, destination)));
+		assertThat(SimpMessageHeaderAccessor.getSessionId(headers.getValue())).isEqualTo("sess-1");
 	}
 
 	/** 회원 2가 연결 sess-1에서 구독 sub-1로 보낸 SUBSCRIBE 프레임 */
