@@ -3,6 +3,7 @@ package com.traveltogether.assistant.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -40,11 +41,29 @@ class PlaceToolsTest {
 		PlaceTools.PlaceSummary place = new PlaceTools(placeService, tripService, reviewService)
 			.searchPlaces("빵", new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)))
+			.places()
 			.getFirst();
 
 		assertThat(place.reviewCount()).isEqualTo(4);
 		assertThat(place.reviewChips()).containsExactly(Map.entry("맛있어요", 2L), Map.entry("조용해요", 1L));
 		assertThat(place.recentReviews()).containsExactly("가".repeat(100), "둘", "셋");
+	}
+
+	/** 지역이 없는 여행은 전국을 검색하지 않고 이유를 돌려준다 */
+	@Test
+	void searchPlacesWithoutRegionTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, null, null, null, null, List.of()));
+
+		PlaceTools.SearchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class))
+			.searchPlaces("빵", new ToolContext(Map.of(
+				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
+
+		assertThat(result.notice()).contains("지역");
+		assertThat(result.places()).isEmpty();
+		verifyNoInteractions(placeService);
 	}
 
 	private GetReviewResponseDto review(String content, ReviewChipSummary... chips) {
