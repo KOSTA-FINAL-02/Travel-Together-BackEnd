@@ -146,7 +146,8 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 	/**
 	 * 여러 일차에 구간을 정해 장소 추가.
-	 * 일차를 모두 course_id 순서로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어, 동시 요청끼리 교착 상태가 생기지 않게 한다.
+	 * 일차를 모두 course_id 순서(여행 날짜 수정과 같은 순서)로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어,
+	 * 동시 요청끼리 교착 상태가 생기지 않게 한다.
 	 */
 	@Override
 	@Transactional

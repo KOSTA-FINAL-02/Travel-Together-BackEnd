@@ -70,12 +70,13 @@ public class CourseServiceImpl implements CourseService {
 	 * 여행 날짜 수정 시 일차별 날짜 수정. n일차는 시작일 + (n - 1)일이다.
 	 * 조회한 Course의 값만 바꾸면 트랜잭션이 끝날 때 변경 감지로 저장된다.
 	 * 일차를 잠그고 읽어서, 같은 때 들어온 장소 추가가 version을 올려도 낙관적 잠금 충돌이 나지 않는다.
+	 * 여러 일차 장소 추가와 같은 course_id 순서로 잠근다. 날짜는 일차(day)로 계산하므로 도는 순서와 관계없다.
 	 */
 	@Override
 	@Transactional
 	public void updateCourseDates(Trip trip) {
 		LocalDate startDate = trip.getStartDate();
-		for (Course course : courseRepository.findWithLockByTripIdOrderByDayAsc(trip.getId())) {
+		for (Course course : courseRepository.findWithLockByTripIdOrderByIdAsc(trip.getId())) {
 			course.updateDate(startDate != null ? startDate.plusDays(course.getDay() - 1) : null);
 		}
 	}
