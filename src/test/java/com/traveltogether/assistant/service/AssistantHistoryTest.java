@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class AssistantHistoryTest {
 
-	/** 질문과 답만 보여 주고, 카드를 띄운 답에는 일정을 다시 붙인다 */
+	/** 질문과 마지막 답만 보여 주고(도구를 부르며 한 말은 빼고), 카드를 띄운 답에는 일정을 다시 붙인다 */
 	@Test
 	void getAssistantMessagesTest() {
 		SessionService sessionService = mock(SessionService.class);
@@ -37,7 +37,7 @@ class AssistantHistoryTest {
 		when(coursePlanTools.restoreCoursePlan(eq(7L), eq(3L), any())).thenReturn(plan);
 		when(sessionService.findById("3:7")).thenReturn(mock(Session.class));
 		AssistantMessage call = AssistantMessage.builder()
-			.content("")
+			.content("장소를 확인하겠습니다")
 			.toolCalls(List.of(new AssistantMessage.ToolCall("c1", "function", "proposeCourse",
 				"{\"days\":[{\"day\":1,\"places\":[]}]}")))
 			.build();

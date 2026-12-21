@@ -90,6 +90,10 @@ public class AssistantServiceImpl implements AssistantService {
 				assistant.getToolCalls().stream()
 					.filter(call -> "proposeCourse".equals(call.name()))
 					.forEach(call -> proposals.put(call.id(), call.arguments()));
+				// 도구를 부르며 한 중간 말은 생성 API의 답에 없으므로 보여 주지 않고, 카드는 마지막 답에 붙인다
+				if (assistant.hasToolCalls()) {
+					continue;
+				}
 			}
 
 			MessageType type = event.getMessage().getMessageType();
