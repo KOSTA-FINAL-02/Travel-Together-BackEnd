@@ -3,7 +3,6 @@ package com.traveltogether.expense.controller;
 import java.time.LocalDate;
 import java.util.List;
 
-import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;

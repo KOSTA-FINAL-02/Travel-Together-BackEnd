@@ -9,9 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceService;
-import com.traveltogether.course.service.CourseService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
@@ -41,8 +39,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final SettlementRepository settlementRepository;
 	/** 코스 장소가 이 여행의 것인지 확인하는 course 도메인 서비스 */
 	private final CoursePlaceService coursePlaceService;
-	/** 지출에 연결할 코스 장소 목록을 가져오는 course 도메인 서비스 */
-	private final CourseService courseService;
 
 	/**
 	 * 지출 등록 및 정산 내역 저장
@@ -272,8 +268,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 	/**
 	 * 내 지출 요약 조회
 	 *
-	 * "내가 쓴 돈"은 내가 결제한 금액이 아니라 실제로 내가 부담한 몫이다.
-	 * 내가 결제한 금액에는 다른 사람 몫이 섞여 있고, 다른 사람이 결제한 것 중에도 내 몫이 있기 때문이다.
 	 *   내가 쓴 돈 = 내가 결제한 금액(paid) - 받을 돈(receivable) + 보낼 돈(payable)
 	 * - paid: 이 여행에서 내가 결제자인 지출의 금액 합계
 	 * - receivable: 내가 결제한 지출에 붙은 다른 사람들의 정산 합계. 나중에 돌려받을 돈이라 내 소비가 아니므로 뺀다
