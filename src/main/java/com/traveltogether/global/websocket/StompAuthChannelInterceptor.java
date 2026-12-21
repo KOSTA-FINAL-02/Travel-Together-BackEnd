@@ -28,6 +28,7 @@ import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * STOMP 프레임 인증·인가.
@@ -35,6 +36,7 @@ import lombok.RequiredArgsConstructor;
  * 여기서 예외를 던지면 서버가 ERROR 프레임을 보내고 연결을 끊는다.
  * 브로커 스레드에서 처리가 끝난 뒤에도 불리도록(afterMessageHandled) ExecutorChannelInterceptor로 둔다.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
@@ -97,6 +99,9 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		try {
 			tripMemberService.getActiveTripMember(tripId, Long.valueOf(user.getName()));
 		} catch (CustomException e) {
+			log.info("[WS] FORCED UNSUBSCRIBE session={} member={} dest={} code={}",
+				SimpMessageHeaderAccessor.getSessionId(headers), user.getName(),
+				SimpMessageHeaderAccessor.getDestination(headers), e.getErrorCode().getCode());
 			handler.handleMessage(TripSubscriptionManager.unsubscribeMessage(
 				SimpMessageHeaderAccessor.getSessionId(headers),
 				SimpMessageHeaderAccessor.getSubscriptionId(headers), user));
