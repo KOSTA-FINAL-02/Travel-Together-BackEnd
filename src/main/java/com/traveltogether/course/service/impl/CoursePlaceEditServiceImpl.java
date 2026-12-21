@@ -3,11 +3,13 @@ package com.traveltogether.course.service.impl;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -159,7 +161,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	}
 
 	/**
-	 * 여러 일차에 구간을 정해 장소 추가.
+	 * 여러 일차에 구간을 정해 장소 추가 또는 교체. 요청에 없는 일차는 건드리지 않는다.
 	 * 카드를 만든 뒤 여행 날짜나 지역이 바뀌었으면 아무것도 담지 않는다(COURSE_PLAN_OUTDATED).
 	 * 일차를 모두 course_id 순서(여행 날짜 수정과 같은 순서)로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어,
 	 * 동시 요청끼리 교착 상태가 생기지 않게 한다.
@@ -183,9 +185,6 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			if (!Objects.equals(course.getDate(), confirmedDates.get(entry.getKey()))) {
 				throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
 			}
-			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
-				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
-			}
 			courses.put(entry.getKey(), course);
 		}
 
@@ -202,16 +201,11 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		checkActiveMember(tripId, memberId);
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
-		requested.forEach((courseId, items) -> {
-			Course course = courses.get(courseId);
-			for (CreateCoursePlanRequestDto.Place item : items) {
-				course.addCoursePlace(CoursePlace.builder()
-					.place(places.get(item.placeId()))
-					.section(item.section())
-					.position(getNextPosition(course, item.section()))
-					.build());
-			}
-		});
+		if (Boolean.TRUE.equals(request.replace())) {
+			replacePlaces(courses, requested, places);
+		} else {
+			requested.forEach((courseId, items) -> appendPlaces(courses.get(courseId), items, places));
+		}
 
 		courseRepository.flush();
 		List<GetCourseResponseDto> responses = courses.values().stream()
@@ -222,6 +216,99 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			.toList();
 		eventPublisher.publishEvent(CourseChangedEvent.of(tripId, responses));
 		return responses;
+	}
+
+	/** 구간 끝에 붙인다. 일차에 이미 담긴 장소는 건너뛴다 */
+	private void appendPlaces(Course course, List<CreateCoursePlanRequestDto.Place> items, Map<Long, Place> places) {
+		Set<Long> registered = course.getCoursePlaces().stream()
+			.map(coursePlace -> coursePlace.getPlace().getId())
+			.collect(Collectors.toSet());
+		List<CreateCoursePlanRequestDto.Place> added = items.stream()
+			.filter(item -> !registered.contains(item.placeId()))
+			.toList();
+		checkPlaceLimit(course.getCoursePlaces().size() + added.size());
+		for (CreateCoursePlanRequestDto.Place item : added) {
+			course.addCoursePlace(CoursePlace.builder()
+				.place(places.get(item.placeId()))
+				.section(item.section())
+				.position(getNextPosition(course, item.section()))
+				.build());
+		}
+	}
+
+	/**
+	 * 요청한 일차를 새 일정으로 바꾼다. 새 일정에도 있는 장소는 그 줄을 옮겨 써서 메모와 지출 연결을 남긴다.
+	 * 새 일정에 없는 장소는 지운다. 지출이 연결된 장소는 지우지 않고 구간의 새 장소 뒤에 둔다.
+	 */
+	private void replacePlaces(Map<Long, Course> courses,
+		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested, Map<Long, Place> places) {
+		// 일차마다 새 일정 순서대로 다시 쓸 줄(새로 담을 자리는 null)
+		Map<Long, List<CoursePlace>> reused = new HashMap<>();
+		// 잠그는 순서를 맞추려고 id 순서로 모은다
+		Map<Long, CoursePlace> leftovers = new TreeMap<>();
+		requested.forEach((courseId, items) -> {
+			List<CoursePlace> remaining = new ArrayList<>(courses.get(courseId).getCoursePlaces());
+			remaining.sort(POSITION_ORDER);
+			List<CoursePlace> matched = new ArrayList<>();
+			for (CreateCoursePlanRequestDto.Place item : items) {
+				CoursePlace found = remaining.stream()
+					.filter(coursePlace -> Objects.equals(coursePlace.getPlace().getId(), item.placeId()))
+					.findFirst()
+					.orElse(null);
+				remaining.remove(found);
+				matched.add(found);
+			}
+			reused.put(courseId, matched);
+			remaining.forEach(coursePlace -> leftovers.put(coursePlace.getId(), coursePlace));
+		});
+
+		// 장소 삭제와 같이, 행을 잠근 뒤 지출을 확인한다. 바꾸기 전에 모두 확인한다
+		List<CoursePlace> removed = new ArrayList<>();
+		leftovers.forEach((coursePlaceId, coursePlace) -> {
+			coursePlaceRepository.findWithUpdateLockById(coursePlaceId);
+			if (!expenseQueryService.existsExpenseByCoursePlaceId(coursePlaceId)) {
+				removed.add(coursePlace);
+			}
+		});
+
+		requested.forEach((courseId, items) -> {
+			Course course = courses.get(courseId);
+			removed.stream()
+				.filter(coursePlace -> course.getCoursePlaces().contains(coursePlace))
+				.toList()
+				.forEach(course::removeCoursePlace);
+			List<CoursePlace> matched = reused.get(courseId);
+			// 새 일정에 없지만 지출 때문에 남은 줄
+			List<CoursePlace> kept = course.getCoursePlaces().stream()
+				.filter(coursePlace -> !matched.contains(coursePlace))
+				.sorted(POSITION_ORDER)
+				.toList();
+			checkPlaceLimit(kept.size() + items.size());
+
+			Map<CourseSection, Integer> positions = new EnumMap<>(CourseSection.class);
+			for (int i = 0; i < items.size(); i++) {
+				CreateCoursePlanRequestDto.Place item = items.get(i);
+				int position = positions.merge(item.section(), 1, Integer::sum);
+				CoursePlace existing = matched.get(i);
+				if (existing != null) {
+					existing.move(item.section(), position);
+				} else {
+					course.addCoursePlace(CoursePlace.builder()
+						.place(places.get(item.placeId()))
+						.section(item.section())
+						.position(position)
+						.build());
+				}
+			}
+			kept.forEach(coursePlace -> coursePlace.move(coursePlace.getSection(),
+				positions.merge(coursePlace.getSection(), 1, Integer::sum)));
+		});
+	}
+
+	private void checkPlaceLimit(int placeCount) {
+		if (placeCount > MAX_PLACES_PER_COURSE) {
+			throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
+		}
 	}
 
 	/**
