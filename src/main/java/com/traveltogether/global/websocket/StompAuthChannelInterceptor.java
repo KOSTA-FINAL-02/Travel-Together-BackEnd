@@ -58,11 +58,11 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 	/** 구독 거절을 알릴 공통 알림 큐. convertAndSendToUser가 앞에 /user를 붙이므로 여기서는 뺀다 */
 	private static final String NOTICE_QUEUE = "/queue/errors";
 	/**
-	 * 구독할 수 있는 여행방 주소(지금은 채팅만). 브로커가 와일드카드(/topic/trips/**)도 받아 주므로 정확한 형태만 허용한다.
-	 * 다른 도메인의 실시간 주소가 생기면 여기에 경로를 더한다. 예: /topic/trips/{trip_id}/courses
+	 * 구독할 수 있는 여행방 주소(채팅 /messages, 코스 /courses). 브로커가 와일드카드(/topic/trips/**)도 받아 주므로
+	 * 정확한 형태만 허용한다. 다른 도메인의 실시간 주소가 생기면 여기와 TripSubscriptionManager의 주소 목록에 더한다.
 	 * 브로커는 주소를 문자열로 비교하므로, 메시지가 가는 /topic/trips/1/...과 다른 앞자리 0(/01)은 받지 않는다.
 	 */
-	private static final Pattern TRIP_TOPIC = Pattern.compile("^/topic/trips/([1-9]\\d{0,17})/messages$");
+	private static final Pattern TRIP_TOPIC = Pattern.compile("^/topic/trips/([1-9]\\d{0,17})/(messages|courses)$");
 
 	private final JwtProvider jwtProvider;
 	private final MemberService memberService;
