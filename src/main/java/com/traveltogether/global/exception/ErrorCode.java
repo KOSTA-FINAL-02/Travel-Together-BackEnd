@@ -55,6 +55,7 @@ public enum ErrorCode {
 	ALREADY_JOINED(40902, HttpStatus.CONFLICT, "이미 참여 중인 여행입니다."),
 	ALREADY_BOOKMARKED_PLACE(40903, HttpStatus.CONFLICT, "이미 북마크 된 장소입니다."),
 	VOTE_ENDED(40904, HttpStatus.CONFLICT, "마감된 투표입니다."),
+	COURSE_PLACE_HAS_EXPENSE(40905, HttpStatus.CONFLICT, "지출이 연결된 장소는 삭제할 수 없습니다."),
 
 	// 415 Unsupported Media Type
 	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),
