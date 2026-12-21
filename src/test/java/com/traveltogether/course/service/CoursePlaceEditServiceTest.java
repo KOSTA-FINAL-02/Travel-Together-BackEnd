@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.enums.CourseSection;
@@ -97,7 +98,7 @@ class CoursePlaceEditServiceTest {
 	private void register(LocalDate confirmedDate) {
 		new CoursePlaceEditServiceImpl(courseRepository, mock(CoursePlaceRepository.class),
 			mock(TripMemberService.class), placeService, mock(BookmarkService.class), mock(ExpenseQueryService.class),
-			tripService)
+			tripService, mock(ApplicationEventPublisher.class))
 			.createCoursePlan(3L, 7L, new CreateCoursePlanRequestDto(List.of(new CreateCoursePlanRequestDto.Day(100L,
 				confirmedDate, List.of(new CreateCoursePlanRequestDto.Place(11L, CourseSection.MORNING),
 					new CreateCoursePlanRequestDto.Place(12L, CourseSection.LUNCH),

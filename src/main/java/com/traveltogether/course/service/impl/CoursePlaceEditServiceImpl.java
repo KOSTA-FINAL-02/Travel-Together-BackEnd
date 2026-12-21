@@ -1,5 +1,6 @@
 package com.traveltogether.course.service.impl;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -58,6 +59,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	private final PlaceService placeService;
 	private final BookmarkService bookmarkService;
 	private final ExpenseQueryService expenseQueryService;
+	private final TripService tripService;
 	private final ApplicationEventPublisher eventPublisher;
 
 	/**
@@ -158,6 +160,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 	/**
 	 * 여러 일차에 구간을 정해 장소 추가.
+	 * 카드를 만든 뒤 여행 날짜나 지역이 바뀌었으면 아무것도 담지 않는다(COURSE_PLAN_OUTDATED).
 	 * 일차를 모두 course_id 순서(여행 날짜 수정과 같은 순서)로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어,
 	 * 동시 요청끼리 교착 상태가 생기지 않게 한다.
 	 */
@@ -177,6 +180,9 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		Map<Long, Course> courses = new LinkedHashMap<>();
 		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
 			Course course = lockCourse(tripId, entry.getKey());
+			if (!Objects.equals(course.getDate(), confirmedDates.get(entry.getKey()))) {
+				throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
+			}
 			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
 				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
 			}
@@ -186,6 +192,12 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		Map<Long, Place> places = new HashMap<>();
 		requested.values().forEach(items -> items.forEach(
 			item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
+		// 일차를 잠근 뒤에 여행을 잠근다
+		Long regionId = tripService.getRegionIdForUpdateCheck(tripId);
+		if (places.values().stream()
+			.anyMatch(place -> place.getRegion() == null || !Objects.equals(place.getRegion().getId(), regionId))) {
+			throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
+		}
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
 		requested.forEach((courseId, items) -> {

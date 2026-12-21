@@ -21,6 +21,8 @@ public record CreateCoursePlanRequestDto(
 
 	public record Day(
 		@JsonProperty("course_id") @NotNull Long courseId,
+		// 사용자가 카드에서 확인한 날짜. 날짜를 정하지 않은 여행이면 null
+		LocalDate date,
 		@NotEmpty @Size(max = 10) List<@NotNull @Valid Place> places
 	) {
 	}
