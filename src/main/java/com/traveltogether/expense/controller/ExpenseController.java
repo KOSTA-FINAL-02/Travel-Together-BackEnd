@@ -59,17 +59,7 @@ public class ExpenseController {
 		return BaseResponseDto.ok(expenseService.getExpenses(member.memberId(), tripId, date));
 	}
 
-	/**
-	 * 지출 등록 화면에서 코스 장소를 고를 때 쓴다
-	 * day를 주면 그 일차만, 생략하면 모든 일차를 조회한다. 여행 멤버만 볼 수 있다
-	 */
-	@GetMapping("/courses/places")
-	public ResponseEntity<BaseResponseDto<List<GetCourseResponseDto>>> getCoursePlaces(
-		@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId,
-		@RequestParam(name = "day", required = false) Integer day) {
 
-		return BaseResponseDto.ok(expenseService.getCoursePlaces(member.memberId(), tripId, day));
-	}
 
 	/**
 	 * 지출 수정 및 정산 내역 재저장
