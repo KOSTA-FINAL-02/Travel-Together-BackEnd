@@ -49,8 +49,11 @@ public class CoursePlanTools {
 		return propose(days, Boolean.TRUE.equals(onlyRequestedDays), false, context);
 	}
 
-	/** allowRepeats는 저장해 둔 카드를 다시 만들 때만 true. 예전 일정이 새 규칙 때문에 사라지지 않게 한다 */
-	private ProposeResult propose(List<DayPlan> days, boolean onlyRequestedDays, boolean allowRepeats,
+	/**
+	 * isRestore는 저장해 둔 카드를 다시 만들 때만 true. 예전 일정이 사라지지 않게,
+	 * 중복 장소와 이미 담긴 곳까지 합친 장소 수는 새 제안에서만 검사한다
+	 */
+	private ProposeResult propose(List<DayPlan> days, boolean onlyRequestedDays, boolean isRestore,
 		ToolContext context) {
 
 		Long memberId = AssistantToolContext.memberId(context);
@@ -82,7 +85,7 @@ public class CoursePlanTools {
 			}
 			List<PlanPlace> places = plan.places();
 			if (places == null || places.isEmpty() || places.size() > MAX_PLACES_PER_DAY
-				|| course.places().size() + places.size() > MAX_PLACES_PER_COURSE) {
+				|| !isRestore && course.places().size() + places.size() > MAX_PLACES_PER_COURSE) {
 				return ProposeResult.rejected(plan.day() + "일차의 장소 수가 맞지 않습니다. 하루 1~10곳이고, 이미 담긴 곳까지 20곳을 넘을 수 없습니다.");
 			}
 
@@ -95,7 +98,7 @@ public class CoursePlanTools {
 						"장소 " + planPlace.placeId() + "는 이 여행 지역의 장소가 아니거나 구간이 없습니다. searchPlaces가 돌려준 장소만 사용하세요.");
 				}
 				// 모델이 검색 결과 앞의 한 곳을 날마다 다시 고르는 일이 있다
-				if (!seenPlaces.add(planPlace.placeId()) && !allowRepeats) {
+				if (!seenPlaces.add(planPlace.placeId()) && !isRestore) {
 					return ProposeResult.rejected(place.getPlaceName() + "(" + planPlace.placeId()
 						+ ")가 두 번 들어 있습니다. 한 곳은 다른 장소로 바꾸세요. 식당은 다른 검색어나 nearPlaceId로 더 찾으세요.");
 				}
