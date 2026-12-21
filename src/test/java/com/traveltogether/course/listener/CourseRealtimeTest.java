@@ -181,6 +181,64 @@ class CourseRealtimeTest {
 		assertThat(outsider.isConnected()).isTrue();
 	}
 
+	/**
+	 * 실제 강퇴(TripMemberService.deleteTripMemberByHost)가 커밋되면 서버가 그 회원의 코스방 구독을 지우고 40304를 알린다.
+	 * 연결을 유지해도 이후 코스 변경은 받지 않고, 남은 멤버(방장)는 계속 받는다
+	 */
+	@Test
+	void kickDeletesCourseSubscriptionTest() throws Exception {
+		StompSession guest = connect(token(1));
+		BlockingQueue<JsonNode> guestNotices = subscribe(guest, "/user/queue/errors");
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+		BlockingQueue<JsonNode> guestCourses = subscribe(guest, topic());
+		BlockingQueue<JsonNode> hostCourses = subscribe(connect(token(0)), topic());
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+
+		tripMemberService.deleteTripMemberByHost(hostId, guestId, tripId);
+
+		JsonNode notice = guestNotices.poll(5, TimeUnit.SECONDS);
+		assertThat(notice).as("강퇴 알림").isNotNull();
+		assertThat(notice.get("code").asInt()).isEqualTo(40304);
+		assertThat(notice.get("data").get("trip_id").asLong()).isEqualTo(tripId);
+
+		LocalDate startDate = LocalDate.of(2027, 2, 1);
+		tripService.updateTrip(hostId, tripId, new UpdateTripRequestDto(null, startDate, startDate, null));
+
+		assertThat(hostCourses.poll(5, TimeUnit.SECONDS)).as("방장은 계속 받는다").isNotNull();
+		assertThat(guestCourses.poll(1, TimeUnit.SECONDS)).as("강퇴된 게스트는 받지 않는다").isNull();
+		assertThat(guest.isConnected()).isTrue();
+	}
+
+	/** 공통 알림 큐를 구독한 바로 다음(기다리지 않고) 거절될 구독을 보내도 알림을 받는다(같은 연결은 받은 순서대로 처리) */
+	@Test
+	void subscribeRejectedRightAfterNoticeQueueTest() throws Exception {
+		StompSession outsider = connect(token(2));
+		BlockingQueue<JsonNode> notices = subscribe(outsider, "/user/queue/errors");
+		subscribe(outsider, topic());
+
+		JsonNode notice = notices.poll(5, TimeUnit.SECONDS);
+		assertThat(notice).as("구독 거절 알림").isNotNull();
+		assertThat(notice.get("data").get("destination").asString()).isEqualTo(topic());
+		assertThat(outsider.isConnected()).isTrue();
+	}
+
+	/** 공통 알림 큐 없이 거절될 구독을 보내면 알림을 받을 곳이 없으므로, 예전처럼 ERROR 프레임(code 40300)으로 알린다 */
+	@Test
+	void subscribeRejectedWithoutNoticeQueueTest() throws Exception {
+		BlockingQueue<StompHeaders> errorFrames = new LinkedBlockingQueue<>();
+		StompSession outsider = connect(token(2), new StompSessionHandlerAdapter() {
+			@Override
+			public void handleFrame(StompHeaders headers, Object payload) {
+				errorFrames.add(headers);
+			}
+		});
+		subscribe(outsider, topic());
+
+		StompHeaders error = errorFrames.poll(5, TimeUnit.SECONDS);
+		assertThat(error).as("ERROR 프레임").isNotNull();
+		assertThat(error.getFirst("code")).isEqualTo("40300");
+	}
+
 	private Long signUp(String nickname) {
 		String email = "course-" + UUID.randomUUID() + "@test.com";
 		Long id = memberService.signUp(new CreateMemberRequestDto(email, PASSWORD, nickname));
@@ -199,11 +257,16 @@ class CourseRealtimeTest {
 	}
 
 	private StompSession connect(String token) throws Exception {
+		return connect(token, new StompSessionHandlerAdapter() {
+		});
+	}
+
+	/** handler는 연결 단위 프레임(ERROR 등)을 받는다 */
+	private StompSession connect(String token, StompSessionHandlerAdapter handler) throws Exception {
 		StompHeaders connectHeaders = new StompHeaders();
 		connectHeaders.add("Authorization", "Bearer " + token);
 		StompSession session = stompClient.connectAsync("ws://localhost:" + port + "/ws", new WebSocketHttpHeaders(),
-			connectHeaders, new StompSessionHandlerAdapter() {
-			}).get(5, TimeUnit.SECONDS);
+			connectHeaders, handler).get(5, TimeUnit.SECONDS);
 		sessions.add(session);
 		return session;
 	}
