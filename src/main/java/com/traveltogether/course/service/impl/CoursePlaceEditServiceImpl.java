@@ -11,6 +11,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.entity.CoursePlace;
 import com.traveltogether.course.enums.CourseSection;
+import com.traveltogether.course.event.CourseChangedEvent;
 import com.traveltogether.course.repository.CoursePlaceRepository;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CoursePlaceEditService;
@@ -55,6 +57,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	private final PlaceService placeService;
 	private final BookmarkService bookmarkService;
 	private final ExpenseQueryService expenseQueryService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 일차에 장소 추가. 요청 순서대로 DINNER 맨 끝에 붙이고, 같은 장소도 한 줄 더 추가한다.
@@ -95,7 +98,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		courseRepository.flush();
 		// 같은 영속 객체에 장소·카테고리를 한 번에 채워, 응답을 만들 때 장소마다 조회가 나가지 않게 한다
 		courseRepository.findWithPlacesById(courseId);
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
@@ -122,7 +125,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		for (CourseSection section : CourseSection.values()) {
 			assignPositions(section, getSortedPlaces(course, section, null));
 		}
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
@@ -149,7 +152,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 				assignPositions(section, getSortedPlaces(course, section, null));
 			}
 		}
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
@@ -194,12 +197,23 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		});
 
 		courseRepository.flush();
-		return courses.values().stream()
+		List<GetCourseResponseDto> responses = courses.values().stream()
 			.map(course -> {
 				courseRepository.findWithPlacesById(course.getId());
 				return GetCourseResponseDto.from(course);
 			})
 			.toList();
+		eventPublisher.publishEvent(CourseChangedEvent.of(tripId, responses));
+		return responses;
+	}
+
+	/**
+	 * 바뀐 일차를 이벤트로 남기고 그대로 돌려준다. 커밋된 뒤에만 같은 여행의 코스방으로 나간다.
+	 * HTTP 응답과 같은 객체라 version이 같아, 동작한 사람의 앱은 받은 메시지를 이미 가진 것으로 보고 무시한다
+	 */
+	private GetCourseResponseDto publishChanged(Long tripId, GetCourseResponseDto course) {
+		eventPublisher.publishEvent(CourseChangedEvent.of(tripId, course));
+		return course;
 	}
 
 	/**
