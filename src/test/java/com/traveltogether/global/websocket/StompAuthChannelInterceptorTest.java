@@ -107,6 +107,14 @@ class StompAuthChannelInterceptorTest {
 		verifyRejected(ErrorCode.FORBIDDEN, null, "/topic/trips/01/messages");
 	}
 
+	/** 주소가 없는 구독은 NullPointerException 없이 FORBIDDEN으로 거절하고, 연결은 유지한 채 알린다 */
+	@Test
+	void subscribeWithoutDestinationTest() {
+		assertThat(interceptor.preSend(subscribe(null), channel)).isNull();
+		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
+		verifyRejected(ErrorCode.FORBIDDEN, null, null);
+	}
+
 	/** 공통 알림 큐를 구독하지 않은 연결이면 알릴 곳이 없으므로, 예전처럼 예외(ERROR 프레임·연결 종료)로 거절한다 */
 	@Test
 	void subscribeWithoutNoticeQueueTest() {

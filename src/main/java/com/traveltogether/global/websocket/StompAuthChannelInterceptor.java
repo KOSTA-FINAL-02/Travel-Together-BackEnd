@@ -160,8 +160,14 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		return UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities());
 	}
 
-	/** 여행방은 현재 멤버만, 개인 큐는 누구나 구독할 수 있다. 그 밖의 주소는 막는다. 통과면 null, 거절이면 그 이유 */
+	/**
+	 * 여행방은 현재 멤버만, 개인 큐는 누구나 구독할 수 있다. 그 밖의 주소는 막는다. 통과면 null, 거절이면 그 이유.
+	 * 주소가 없는 구독도 막는다. Set.of로 만든 USER_QUEUES는 null을 넣으면 NullPointerException을 던지므로 먼저 거른다
+	 */
 	private ErrorCode checkSubscribe(Long memberId, String destination) {
+		if (destination == null) {
+			return ErrorCode.FORBIDDEN;
+		}
 		if (USER_QUEUES.contains(destination)) {
 			return null;
 		}
