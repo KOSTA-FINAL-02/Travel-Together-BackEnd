@@ -2,6 +2,7 @@ package com.traveltogether.global.websocket;
 
 import java.security.Principal;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,7 +44,11 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String APP_PREFIX = "/app/";
-	private static final String ERROR_QUEUE = "/user/queue/errors";
+	/**
+	 * 나에게만 오는 개인 큐. /user/queue/errors는 강퇴 같은 공통 알림, 나머지는 기능별 보내기 실패다.
+	 * 다른 도메인이 소켓으로 보내기를 받으면 그 도메인의 에러 큐를 여기에 더한다. 예: /user/queue/course-errors
+	 */
+	private static final Set<String> USER_QUEUES = Set.of("/user/queue/errors", "/user/queue/chat-errors");
 	/**
 	 * 구독할 수 있는 여행방 주소(지금은 채팅만). 브로커가 와일드카드(/topic/trips/**)도 받아 주므로 정확한 형태만 허용한다.
 	 * 다른 도메인의 실시간 주소가 생기면 여기에 경로를 더한다. 예: /topic/trips/{trip_id}/courses
@@ -121,9 +126,9 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		return UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities());
 	}
 
-	/** 여행방은 현재 멤버만, 개인 에러 채널은 누구나 구독할 수 있다. 그 밖의 주소는 막는다 */
+	/** 여행방은 현재 멤버만, 개인 큐는 누구나 구독할 수 있다. 그 밖의 주소는 막는다 */
 	private void checkSubscribe(Long memberId, String destination) {
-		if (ERROR_QUEUE.equals(destination)) {
+		if (USER_QUEUES.contains(destination)) {
 			return;
 		}
 		Long tripId = parseTripId(destination);

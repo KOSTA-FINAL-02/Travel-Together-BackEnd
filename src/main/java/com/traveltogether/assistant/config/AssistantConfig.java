@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import com.traveltogether.assistant.tool.CoursePlanTools;
 import com.traveltogether.assistant.tool.PlaceTools;
 import com.traveltogether.assistant.tool.TripTools;
 
@@ -23,7 +24,7 @@ public class AssistantConfig {
 
 	@Bean
 	public ChatClient assistantChatClient(ChatClient.Builder builder, SessionService sessionService,
-		TripTools tripTools, PlaceTools placeTools,
+		TripTools tripTools, PlaceTools placeTools, CoursePlanTools coursePlanTools,
 		@Value("classpath:prompts/assistant-system.st") Resource systemPrompt) {
 
 		return builder
@@ -31,7 +32,7 @@ public class AssistantConfig {
 			.defaultAdvisors(SessionMemoryAdvisor.builder(sessionService)
 				.eventFilter(EventFilter.lastN(HISTORY_SIZE))
 				.build())
-			.defaultTools(tripTools, placeTools)
+			.defaultTools(tripTools, placeTools, coursePlanTools)
 			.build();
 	}
 }

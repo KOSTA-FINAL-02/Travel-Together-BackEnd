@@ -145,11 +145,12 @@ class ChatWebSocketTest {
 		assertThat(response.get("data").get(0).get("content").asString()).isEqualTo("안녕하세요");
 	}
 
-	/** 빈 메시지는 보낸 사람의 에러 채널로만 INVALID_INPUT이 가고, 여행방에는 전달되지 않는다 */
+	/** 빈 메시지는 보낸 사람의 채팅 에러 큐로만 INVALID_INPUT이 가고, 공통 알림 큐와 여행방에는 전달되지 않는다 */
 	@Test
 	void createMessageInvalidTest() throws Exception {
 		StompSession guest = connect(guestToken, new ErrorFrames());
-		BlockingQueue<JsonNode> errors = subscribe(guest, "/user/queue/errors");
+		BlockingQueue<JsonNode> errors = subscribe(guest, "/user/queue/chat-errors");
+		BlockingQueue<JsonNode> notices = subscribe(guest, "/user/queue/errors");
 		BlockingQueue<JsonNode> received = subscribe(guest, topic());
 		Thread.sleep(SUBSCRIBE_WAIT_MS);
 
@@ -160,6 +161,7 @@ class ChatWebSocketTest {
 		assertThat(error.get("code").asInt()).isEqualTo(40000);
 		assertThat(error.get("message").asString()).isEqualTo("메시지를 입력해 주세요.");
 		assertThat(received.poll(1, TimeUnit.SECONDS)).isNull();
+		assertThat(notices.poll(1, TimeUnit.SECONDS)).isNull();
 	}
 
 	/** 여행 멤버가 아니면 여행방을 구독할 수 없다 */
