@@ -7,6 +7,7 @@ import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
+import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 지출 등록·조회·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정 */
+/** 지출 API: 지출 등록·조회·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정, 본인 지출 요약 조회 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
@@ -58,7 +59,17 @@ public class ExpenseController {
 		return BaseResponseDto.ok(expenseService.getExpenses(member.memberId(), tripId, date));
 	}
 
+	/**
+	 * 내 지출 요약 조회(내가 쓴 돈, 나의 총 예산, 예산 대비 사용 비율)
+	 * 본인 기준 요약이다. 다른 멤버의 값은 볼 수 없다. 회원 id는 토큰에서 꺼내고, 여행 멤버가 아니면 FORBIDDEN이다.
+	 * GET /expenses/{expense_id} 조회는 없어서 "summary"가 경로 변수로 해석될 일이 없다
+	 */
+	@GetMapping("/expenses/summary")
+	public ResponseEntity<BaseResponseDto<GetExpenseSummaryResponseDto>> getExpenseSummary(
+		@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId) {
 
+		return BaseResponseDto.ok(expenseService.getExpenseSummary(member.memberId(), tripId));
+	}
 
 	/**
 	 * 지출 수정 및 정산 내역 재저장
