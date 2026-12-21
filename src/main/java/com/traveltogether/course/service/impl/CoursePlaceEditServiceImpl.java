@@ -1,14 +1,9 @@
 package com.traveltogether.course.service.impl;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.stream.Collectors;
 
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -147,6 +142,53 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			}
 		}
 		return GetCourseResponseDto.from(course);
+	}
+
+	/**
+	 * 여러 일차에 구간을 정해 장소 추가.
+	 * 일차를 모두 course_id 순서로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어, 동시 요청끼리 교착 상태가 생기지 않게 한다.
+	 */
+	@Override
+	@Transactional
+	public List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId,
+													   CreateCoursePlanRequestDto request) {
+		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested = new TreeMap<>();
+		for (CreateCoursePlanRequestDto.Day day : request.days()) {
+			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
+		}
+
+		Map<Long, Course> courses = new LinkedHashMap<>();
+		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
+			Course course = getLockedCourse(tripId, entry.getKey(), memberId);
+			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
+				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
+			}
+			courses.put(entry.getKey(), course);
+		}
+
+		Map<Long, Place> places = new HashMap<>();
+		requested.values().forEach(items -> items.forEach(
+				item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
+		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
+
+		requested.forEach((courseId, items) -> {
+			Course course = courses.get(courseId);
+			for (CreateCoursePlanRequestDto.Place item : items) {
+				course.addCoursePlace(CoursePlace.builder()
+						.place(places.get(item.placeId()))
+						.section(item.section())
+						.position(getNextPosition(course, item.section()))
+						.build());
+			}
+		});
+
+		courseRepository.flush();
+		return courses.values().stream()
+				.map(course -> {
+					courseRepository.findWithPlacesById(course.getId());
+					return GetCourseResponseDto.from(course);
+				})
+				.toList();
 	}
 
 	/**

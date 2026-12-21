@@ -2,6 +2,7 @@ package com.traveltogether.course.controller;
 
 import java.util.List;
 
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -84,5 +85,17 @@ public class CourseController {
 
 		return BaseResponseDto.ok(
 			coursePlaceEditService.updateCoursePlace(tripId, courseId, coursePlaceId, member.memberId(), request));
+	}
+
+	/**
+	 * 여러 일차에 구간을 정해 장소 추가. 응답은 추가가 반영된 일차들이다
+	 */
+	@PostMapping("/places")
+	public ResponseEntity<BaseResponseDto<List<GetCourseResponseDto>>> createCoursePlan(
+			@PathVariable("trip_id") Long tripId,
+			@Valid @RequestBody CreateCoursePlanRequestDto request,
+			@AuthenticationPrincipal CustomMemberDetails member) {
+
+		return BaseResponseDto.ok(coursePlaceEditService.createCoursePlan(tripId, member.memberId(), request));
 	}
 }
