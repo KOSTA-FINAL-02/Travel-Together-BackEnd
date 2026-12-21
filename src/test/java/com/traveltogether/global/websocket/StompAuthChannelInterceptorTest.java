@@ -1,6 +1,7 @@
 package com.traveltogether.global.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,7 +12,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.security.Principal;
-import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,6 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
@@ -30,9 +29,7 @@ import org.springframework.messaging.support.MessageBuilder;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
-import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.JwtProvider;
-import com.traveltogether.global.websocket.dto.response.RejectSubscriptionResponseDto;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
 
@@ -40,16 +37,18 @@ import com.traveltogether.trip.service.TripMemberService;
 class StompAuthChannelInterceptorTest {
 
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
-	private final SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+	private final SubscriptionRejectNotifier rejectNotifier = mock(SubscriptionRejectNotifier.class);
 	@SuppressWarnings("unchecked")
-	private final ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider = mock(ObjectProvider.class);
+	private final ObjectProvider<SubscriptionRejectNotifier> rejectNotifierProvider = mock(ObjectProvider.class);
 	private final StompAuthChannelInterceptor interceptor = new StompAuthChannelInterceptor(
-		mock(JwtProvider.class), mock(MemberService.class), tripMemberService, messagingTemplateProvider);
+		mock(JwtProvider.class), mock(MemberService.class), tripMemberService, rejectNotifierProvider);
 	private final MessageChannel channel = mock(MessageChannel.class);
 
+	/** 기본은 연결 sess-1이 공통 알림 큐를 구독해 둬서 거절을 알릴 수 있는 상태다 */
 	@BeforeEach
 	void setUp() {
-		when(messagingTemplateProvider.getObject()).thenReturn(messagingTemplate);
+		when(rejectNotifierProvider.getObject()).thenReturn(rejectNotifier);
+		when(rejectNotifier.notifyRejected(eq("sess-1"), any(), any(), any())).thenReturn(true);
 	}
 
 	/** 여행방 주소를 구독하면 그 여행의 현재 멤버인지 확인한다 */
@@ -79,6 +78,18 @@ class StompAuthChannelInterceptorTest {
 		assertThat(interceptor.preSend(notices, channel)).isSameAs(notices);
 		assertThat(interceptor.preSend(chatErrors, channel)).isSameAs(chatErrors);
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
+		// 공통 알림 큐 구독만 거절을 알릴 곳으로 기록한다(채팅 에러 큐는 기록하지 않아 한 번만 불린다)
+		verify(rejectNotifier).addNoticeSubscription("sess-1", "sub-1");
+	}
+
+	/** 구독 해제·연결 종료가 오면 알림 큐 구독 기록을 지운다 */
+	@Test
+	void unsubscribeAndDisconnectTest() {
+		interceptor.preSend(frame(StompCommand.UNSUBSCRIBE, null), channel);
+		interceptor.preSend(frame(StompCommand.DISCONNECT, null), channel);
+
+		verify(rejectNotifier).removeSubscription("sess-1", "sub-1");
+		verify(rejectNotifier).removeSession("sess-1");
 	}
 
 	/** 허용 목록에 없는 개인 큐는 구독을 거절한다. 예외 대신 그 구독만 버리고(null) 그 연결에 알린다 */
@@ -94,6 +105,17 @@ class StompAuthChannelInterceptorTest {
 		assertThat(interceptor.preSend(subscribe("/topic/trips/01/messages"), channel)).isNull();
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
 		verifyRejected(ErrorCode.FORBIDDEN, null, "/topic/trips/01/messages");
+	}
+
+	/** 공통 알림 큐를 구독하지 않은 연결이면 알릴 곳이 없으므로, 예전처럼 예외(ERROR 프레임·연결 종료)로 거절한다 */
+	@Test
+	void subscribeWithoutNoticeQueueTest() {
+		when(rejectNotifier.notifyRejected(eq("sess-1"), any(), any(), any())).thenReturn(false);
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> interceptor.preSend(subscribe("/topic/trips/1/courses"), channel))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 	}
 
 	/** 여행 멤버가 아니면 그 여행방 구독을 버리고, 거절 이유와 여행 id를 그 연결에 알린다 */
@@ -146,26 +168,26 @@ class StompAuthChannelInterceptorTest {
 		verifyNoInteractions(tripMemberService, other, broker);
 	}
 
-	/** 회원 2의 연결 sess-1에만 /user/queue/errors로 거절 알림({ code, message, data: { trip_id, destination } })을 보냈는지 */
-	@SuppressWarnings("unchecked")
+	/** 연결 sess-1의 알림 큐 구독으로 거절 이유·여행 id·주소를 알렸는지(알림 형식은 SubscriptionRejectNotifierTest) */
 	private void verifyRejected(ErrorCode errorCode, Long tripId, String destination) {
-		ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-		ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
-		verify(messagingTemplate).convertAndSendToUser(eq("2"), eq("/queue/errors"), payload.capture(),
-			headers.capture());
-		assertThat(payload.getValue()).isEqualTo(new BaseResponseDto<>(errorCode.getCode(), errorCode.getMessage(),
-			RejectSubscriptionResponseDto.of(tripId, destination)));
-		assertThat(SimpMessageHeaderAccessor.getSessionId(headers.getValue())).isEqualTo("sess-1");
+		verify(rejectNotifier).notifyRejected("sess-1", errorCode, tripId, destination);
 	}
 
 	/** 회원 2가 연결 sess-1에서 구독 sub-1로 보낸 SUBSCRIBE 프레임 */
 	private Message<byte[]> subscribe(String destination) {
-		StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+		return frame(StompCommand.SUBSCRIBE, destination);
+	}
+
+	/** 회원 2가 연결 sess-1, 구독 sub-1로 보낸 프레임 */
+	private Message<byte[]> frame(StompCommand command, String destination) {
+		StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
 		Principal user = () -> "2";
 		accessor.setUser(user);
 		accessor.setSessionId("sess-1");
 		accessor.setSubscriptionId("sub-1");
-		accessor.setDestination(destination);
+		if (destination != null) {
+			accessor.setDestination(destination);
+		}
 		accessor.setLeaveMutable(true);
 		return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
 	}
