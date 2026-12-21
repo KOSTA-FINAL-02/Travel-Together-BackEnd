@@ -29,12 +29,13 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 	List<Course> findAllWithPlacesByTripId(@Param("tripId") Long tripId);
 
 	/**
-	 * 여행의 일차를 일차 순으로 잠그고 조회한다. 여행 날짜가 바뀌어 일차별 날짜를 맞출 때 쓴다.
+	 * 여행의 일차를 course_id 순으로 잠그고 조회한다. 여행 날짜가 바뀌어 일차별 날짜를 맞출 때 쓴다.
 	 * 장소 추가와 같은 일차 잠금을 써서, 동시에 오면 한쪽이 끝날 때까지 기다린 뒤 최신 version으로 처리한다.
 	 * version은 강제로 올리지 않고, 날짜가 실제로 바뀐 일차만 평소대로 오른다.
+	 * 여러 일차를 잠그는 곳(여러 일차 장소 추가 포함)은 모두 course_id 순서로 잠가, 서로 기다리는 교착 상태를 막는다.
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	List<Course> findWithLockByTripIdOrderByDayAsc(Long tripId);
+	List<Course> findWithLockByTripIdOrderByIdAsc(Long tripId);
 
 	/**
 	 * 여행에 속한 일차를 잠그고 조회한다. 장소 추가처럼 일차의 장소 순서를 바꾸는 작업에서 쓴다.

@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
  * 연결은 /ws, 보내기는 /app/..., 받기는 /topic/..., 한 사람에게 보내는 공통 알림(강퇴 등)은 /user/queue/errors.
  * 보내기 실패는 기능마다 /user/queue/{기능}-errors로 나눠 보낸다.
  * 채팅: 보내기 /app/trips/{trip_id}/messages, 받기 /topic/trips/{trip_id}/messages, 보내기 실패 /user/queue/chat-errors
+ * 코스: 받기 /topic/trips/{trip_id}/courses (장소 추가·삭제·옮기기는 REST로 보내고, 커밋된 변경을 여기로 받는다)
  */
 @Configuration
 @EnableWebSocketMessageBroker
