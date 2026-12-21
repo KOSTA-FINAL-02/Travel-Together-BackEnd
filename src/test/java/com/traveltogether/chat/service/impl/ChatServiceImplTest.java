@@ -54,12 +54,14 @@ class ChatServiceImplTest {
 		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(TripMember.createGuest(trip, member));
 		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		GetMessageResponseDto response = chatService.createMessage(2L, 1L, new CreateMessageRequestDto("안녕"));
+		chatService.createMessage(2L, 1L, new CreateMessageRequestDto("안녕"));
 
-		assertThat(response.messageType()).isEqualTo(MessageType.TEXT);
-		assertThat(response.nickname()).isEqualTo("지민");
-		assertThat(response.content()).isEqualTo("안녕");
-		verify(eventPublisher).publishEvent(new MessageCreatedEvent(1L, response));
+		ArgumentCaptor<MessageCreatedEvent> event = ArgumentCaptor.forClass(MessageCreatedEvent.class);
+		verify(eventPublisher).publishEvent(event.capture());
+		assertThat(event.getValue().tripId()).isEqualTo(1L);
+		assertThat(event.getValue().message().messageType()).isEqualTo(MessageType.TEXT);
+		assertThat(event.getValue().message().nickname()).isEqualTo("지민");
+		assertThat(event.getValue().message().content()).isEqualTo("안녕");
 		verifyNoInteractions(messagingTemplate);
 	}
 

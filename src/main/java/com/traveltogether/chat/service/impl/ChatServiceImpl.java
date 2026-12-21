@@ -52,11 +52,11 @@ public class ChatServiceImpl implements ChatService {
 
 	@Override
 	@Transactional
-	public GetMessageResponseDto createMessage(Long memberId, Long tripId, CreateMessageRequestDto request) {
+	public void createMessage(Long memberId, Long tripId, CreateMessageRequestDto request) {
 		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
 		Message message = messageRepository.save(
 			Message.createText(tripMember.getTrip(), tripMember.getMember(), request.content()));
-		return publish(tripId, message);
+		publish(tripId, message);
 	}
 
 	@Override
@@ -106,9 +106,7 @@ public class ChatServiceImpl implements ChatService {
 		messagingTemplate.convertAndSend(TRIP_TOPIC_PREFIX + event.tripId() + MESSAGE_TOPIC_SUFFIX, event.message());
 	}
 
-	private GetMessageResponseDto publish(Long tripId, Message message) {
-		GetMessageResponseDto response = GetMessageResponseDto.from(message);
-		eventPublisher.publishEvent(new MessageCreatedEvent(tripId, response));
-		return response;
+	private void publish(Long tripId, Message message) {
+		eventPublisher.publishEvent(new MessageCreatedEvent(tripId, GetMessageResponseDto.from(message)));
 	}
 }
