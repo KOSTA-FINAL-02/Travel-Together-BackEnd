@@ -17,7 +17,7 @@
 | `vote` | Vote, VoteOption, VoteChoice | 4번 | 진입점이 채팅·장소 상세 두 곳이라 따로 둔다 |
 | `notification` | Notification | 4번 | 2차 기능 |
 | `ingest` | 장소 원본 데이터 | 4번 | 외부 API 수집·변환 전용. 서비스 코드는 ingest를 import하지 않는다 |
-| `global` | BaseEntity | 공통 | 설정(`config`), 예외 처리(`exception`), 공통 엔티티(`entity`), 공통 응답(`response`), 웹소켓·STOMP(`websocket`) |
+| `global` | BaseEntity | 공통 | 설정(`config`), 예외 처리(`exception`), 공통 엔티티(`entity`), 공통 응답(`response`), 웹소켓·STOMP(`websocket`), 로그 Aspect(`aop`) |
 
 - 도메인 패키지 안은 모두 `controller / service / repository / entity / dto`로 통일한다. `dto` 안은 `request / response`로 나눈다.
 - 서비스마다 인터페이스 하나와 구현체 하나를 둔다. `service`에는 인터페이스 `{대상}Service`를, `service/impl`에는 구현체 `{대상}ServiceImpl`을 둔다. `@Service`는 구현체에만 붙인다.
