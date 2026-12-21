@@ -17,13 +17,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceService;
-import com.traveltogether.course.service.CourseService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
+import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
@@ -44,21 +43,8 @@ class ExpenseServiceImplTest {
 	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
 	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
 	private final CoursePlaceService coursePlaceService = mock(CoursePlaceService.class);
-	private final CourseService courseService = mock(CourseService.class);
 	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService, expenseRepository,
-		settlementRepository, coursePlaceService, courseService);
-
-	/** day가 없으면 모든 일차, 있으면 그 일차만 돌려준다. 없는 일차는 빈 리스트다 */
-	@Test
-	void getCoursePlacesTest() {
-		GetCourseResponseDto day1 = new GetCourseResponseDto(10L, 1, null, 0L, List.of());
-		GetCourseResponseDto day2 = new GetCourseResponseDto(11L, 2, null, 0L, List.of());
-		when(courseService.getCourses(1L, 2L)).thenReturn(List.of(day1, day2));
-
-		assertThat(expenseService.getCoursePlaces(2L, 1L, null)).containsExactly(day1, day2);
-		assertThat(expenseService.getCoursePlaces(2L, 1L, 2)).containsExactly(day2);
-		assertThat(expenseService.getCoursePlaces(2L, 1L, 9)).isEmpty();
-	}
+		settlementRepository, coursePlaceService);
 
 	/** 멤버의 예산이 입력한 값으로 바뀐다. 처음 생성된 멤버의 예산은 0이다 */
 	@Test
@@ -80,6 +66,63 @@ class ExpenseServiceImplTest {
 
 		tripMember.updateBudget(30000);
 		assertThat(expenseService.getBudget(2L, 1L)).isEqualTo(30000);
+	}
+
+	/** 예산과 세 합계(결제·받을 돈·보낼 돈)를 정해 둔 멤버(회원 2, 여행 1)로 요약을 조회한다 */
+	private GetExpenseSummaryResponseDto givenSummary(int budget, long paid, long receivable, long payable) {
+		TripMember tripMember = TripMember.createGuest(null, null);
+		tripMember.updateBudget(budget);
+		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(tripMember);
+		when(expenseRepository.sumAmountByTripIdAndMemberId(1L, 2L)).thenReturn(paid);
+		when(settlementRepository.sumReceivableByTripIdAndMemberId(1L, 2L)).thenReturn(receivable);
+		when(settlementRepository.sumPayableByTripIdAndMemberId(1L, 2L)).thenReturn(payable);
+		return expenseService.getExpenseSummary(2L, 1L);
+	}
+
+	/** 내가 쓴 돈 = 결제 합계 - 받을 돈 + 보낼 돈. 30,000 - 20,000 + 5,000 = 15,000이다 */
+	@Test
+	void getExpenseSummaryTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(100000, 30000L, 20000L, 5000L);
+
+		assertThat(result.spentAmount()).isEqualTo(15000L);
+		assertThat(result.budget()).isEqualTo(100000);
+	}
+
+	/** 사용 비율은 반올림한다. 646,000 / 1,200,000 = 53.83이라 54%다 */
+	@Test
+	void getExpenseSummaryRateTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(1200000, 646000L, 0L, 0L);
+
+		assertThat(result.spentAmount()).isEqualTo(646000L);
+		assertThat(result.usageRate()).isEqualTo(54L);
+	}
+
+	/** 예산이 0이면 0으로 나누지 않고 비율은 0이다. 예외도 나지 않는다 */
+	@Test
+	void getExpenseSummaryZeroBudgetTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(0, 5000L, 0L, 0L);
+
+		assertThat(result.spentAmount()).isEqualTo(5000L);
+		assertThat(result.usageRate()).isZero();
+	}
+
+	/** 예산을 넘겨 써도 100%로 자르지 않고 그대로 내려준다. 5,000 / 4,000 = 125% */
+	@Test
+	void getExpenseSummaryOverBudgetTest() {
+		GetExpenseSummaryResponseDto result = givenSummary(4000, 5000L, 0L, 0L);
+
+		assertThat(result.usageRate()).isEqualTo(125L);
+	}
+
+	/** 여행 멤버가 아니면 요약도 FORBIDDEN이고 합계를 조회하지 않는다 */
+	@Test
+	void getExpenseSummaryNotMemberTest() {
+		when(tripMemberService.getActiveTripMember(1L, 3L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> expenseService.getExpenseSummary(3L, 1L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(expenseRepository, never()).sumAmountByTripIdAndMemberId(any(), any());
 	}
 
 	/** 여행 멤버가 아니면 조회도 FORBIDDEN이다 */

@@ -9,13 +9,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceService;
-import com.traveltogether.course.service.CourseService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
+import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
@@ -40,8 +39,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final SettlementRepository settlementRepository;
 	/** 코스 장소가 이 여행의 것인지 확인하는 course 도메인 서비스 */
 	private final CoursePlaceService coursePlaceService;
-	/** 지출에 연결할 코스 장소 목록을 가져오는 course 도메인 서비스 */
-	private final CourseService courseService;
 
 	/**
 	 * 지출 등록 및 정산 내역 저장
@@ -266,5 +263,39 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional(readOnly = true)
 	public int getBudget(Long memberId, Long tripId) {
 		return tripMemberService.getActiveTripMember(tripId, memberId).getBudget();
+	}
+
+	/**
+	 * 내 지출 요약 조회
+	 *
+	 *   내가 쓴 돈 = 내가 결제한 금액(paid) - 받을 돈(receivable) + 보낼 돈(payable)
+	 * - paid: 이 여행에서 내가 결제자인 지출의 금액 합계
+	 * - receivable: 내가 결제한 지출에 붙은 다른 사람들의 정산 합계. 나중에 돌려받을 돈이라 내 소비가 아니므로 뺀다
+	 * - payable: 다른 사람이 결제한 지출에서 내가 보내야 할 정산 합계. 내 몫의 소비라서 더한다
+	 * 예) 내가 9만 원을 결제해 3명이 나눴고(받을 돈 6만 원), 다른 사람이 결제한 3만 원 중 내 몫이 1.5만 원이면
+	 *     9만 - 6만 + 1.5만 = 4.5만 원이다
+	 *
+	 * 결제자 본인 몫은 정산 행으로 저장하지 않으므로 위 식에서 따로 처리하지 않는다.
+	 * 정산 완료(endedAt) 여부는 따지지 않는다. 정산을 했든 안 했든 소비한 금액은 같기 때문이다.
+	 * 사용 비율 계산과 예산 0 처리, 100% 초과 처리는 DTO의 of()가 맡는다
+	 *
+	 * @param memberId 요약을 조회하는 회원(토큰의 회원)
+	 * @param tripId 요약을 조회할 여행 id
+	 * @return 내가 쓴 돈, 나의 총 예산, 사용 비율(%)
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public GetExpenseSummaryResponseDto getExpenseSummary(Long memberId, Long tripId) {
+		// 여행 검증과 예산 조회를 한 번에 한다. 현재 멤버가 아니면 여기서 FORBIDDEN 예외가 난다.
+		// 다른 도메인의 Repository를 쓰지 않고 TripMemberService를 거치는 규칙에 따라 여행 존재 확인도 이 호출로 대신한다
+		int budget = tripMemberService.getActiveTripMember(tripId, memberId).getBudget();
+
+		// 세 합계는 지출·정산이 없으면 null이 아니라 0이 나오므로 바로 long으로 풀어도 안전하다
+		long paid = expenseRepository.sumAmountByTripIdAndMemberId(tripId, memberId);
+		long receivable = settlementRepository.sumReceivableByTripIdAndMemberId(tripId, memberId);
+		long payable = settlementRepository.sumPayableByTripIdAndMemberId(tripId, memberId);
+
+		// int 두 개를 더하는 중간 값이 int 범위를 넘지 않도록 합계는 모두 long으로 계산한다
+		return GetExpenseSummaryResponseDto.of(paid - receivable + payable, budget);
 	}
 }
