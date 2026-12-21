@@ -1,8 +1,11 @@
 package com.traveltogether.course.service;
 
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
+
+import java.util.List;
 
 /** 일차의 장소를 바꾸는 동작(추가·삭제·옮기기). Controller에서만 호출한다 */
 public interface CoursePlaceEditService {
@@ -23,4 +26,9 @@ public interface CoursePlaceEditService {
 	 */
 	GetCourseResponseDto updateCoursePlace(Long tripId, Long courseId, Long coursePlaceId, Long memberId,
 		UpdateCoursePlaceRequestDto request);
+
+	/**
+	 * 여러 일차에 구간을 정해 장소 추가 - AI 비서의 일정 카드에서 호출. 하나라도 실패하면 아무것도 담지 않는다
+	 */
+	List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId, CreateCoursePlanRequestDto request);
 }
