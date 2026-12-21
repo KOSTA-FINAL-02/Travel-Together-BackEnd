@@ -182,7 +182,30 @@ public class TripServiceImpl implements TripService {
     }
 
     /**
+     * 여행 삭제 - 방장만
      *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional
+    public void deleteTrip(Long memberId, Long tripId) {
+        // 여행 존재 확인
+        Trip trip = findTrip(tripId);
+
+        // 여행 멤버인지 확인
+        TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+
+        // 방장인지 확인
+        if(tripMember.getRole() != TripRole.HOST){
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        tripRepository.delete(trip);
+    }
+
+    /**
+     * 쓰기 직전 확인용 여행 지역 id(없으면 null) 확인
      * @param tripId
      * @return
      */
