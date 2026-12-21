@@ -166,9 +166,11 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
 		}
 
+		// 멤버 확인은 한 번만 하고, 일차는 course_id 순서로 하나씩 잠근다
+		checkActiveMember(tripId, memberId);
 		Map<Long, Course> courses = new LinkedHashMap<>();
 		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
-			Course course = getLockedCourse(tripId, entry.getKey(), memberId);
+			Course course = lockCourse(tripId, entry.getKey());
 			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
 				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
 			}
@@ -202,10 +204,20 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 	/**
 	 * 여행 멤버인지 확인하고 일차를 잠근다. 잠글 때 version이 1 오른다.
-	 * 일차의 장소를 바꾸는 동작(추가·삭제·옮기기)은 모두 이것으로 시작해 같은 순서로 잠근다.
+	 * 일차 하나의 장소를 바꾸는 동작(추가·삭제·옮기기)은 모두 이것으로 시작해 같은 순서(멤버 확인 → 일차 잠금)로 잠근다.
 	 */
 	private Course getLockedCourse(Long tripId, Long courseId, Long memberId) {
+		checkActiveMember(tripId, memberId);
+		return lockCourse(tripId, courseId);
+	}
+
+	/** 여행의 현재 멤버가 아니면 FORBIDDEN. 일차의 장소를 바꾸는 동작은 모두 일차를 잠그기 전에 이것을 먼저 부른다 */
+	private void checkActiveMember(Long tripId, Long memberId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
+	}
+
+	/** 여행에 속한 일차를 잠근다(version +1). 없거나 다른 여행의 일차면 COURSE_NOT_FOUND */
+	private Course lockCourse(Long tripId, Long courseId) {
 		return courseRepository.findWithLockByIdAndTripId(courseId, tripId)
 			.orElseThrow(() -> new CustomException(ErrorCode.COURSE_NOT_FOUND));
 	}
