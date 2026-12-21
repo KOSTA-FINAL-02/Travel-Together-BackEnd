@@ -38,4 +38,11 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 	 */
 	boolean existsByCoursePlaceId(Long coursePlaceId);
 
+	/**
+	 * 이 여행에서 내가 결제한 지출 금액의 합계("내가 쓴 돈"). 정산 완료 여부와 상관없는 소비액이다.
+	 * 지출이 없으면 null 대신 0을 돌려준다
+	 */
+	@Query("select coalesce(sum(e.amount), 0L) from Expense e where e.trip.id = :tripId and e.member.id = :memberId")
+	Long sumAmountByTripIdAndMemberId(@Param("tripId") Long tripId, @Param("memberId") Long memberId);
+
 }
