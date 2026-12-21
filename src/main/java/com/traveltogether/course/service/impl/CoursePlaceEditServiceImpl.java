@@ -1,5 +1,6 @@
 package com.traveltogether.course.service.impl;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +24,7 @@ import com.traveltogether.place.entity.Place;
 import com.traveltogether.place.service.BookmarkService;
 import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.trip.service.TripService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -47,6 +49,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	private final PlaceService placeService;
 	private final BookmarkService bookmarkService;
 	private final ExpenseQueryService expenseQueryService;
+	private final TripService tripService;
 
 	/**
 	 * 일차에 장소 추가. 요청 순서대로 DINNER 맨 끝에 붙이고, 같은 장소도 한 줄 더 추가한다.
@@ -146,6 +149,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 
 	/**
 	 * 여러 일차에 구간을 정해 장소 추가.
+	 * 카드를 만든 뒤 여행 날짜나 지역이 바뀌었으면 아무것도 담지 않는다(COURSE_PLAN_OUTDATED).
 	 * 일차를 모두 course_id 순서로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어, 동시 요청끼리 교착 상태가 생기지 않게 한다.
 	 */
 	@Override
@@ -153,13 +157,18 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	public List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId,
 													   CreateCoursePlanRequestDto request) {
 		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested = new TreeMap<>();
+		Map<Long, LocalDate> confirmedDates = new HashMap<>();
 		for (CreateCoursePlanRequestDto.Day day : request.days()) {
+			confirmedDates.put(day.courseId(), day.date());
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
 		}
 
 		Map<Long, Course> courses = new LinkedHashMap<>();
 		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
 			Course course = getLockedCourse(tripId, entry.getKey(), memberId);
+			if (!Objects.equals(course.getDate(), confirmedDates.get(entry.getKey()))) {
+				throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
+			}
 			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
 				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
 			}
@@ -169,6 +178,12 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		Map<Long, Place> places = new HashMap<>();
 		requested.values().forEach(items -> items.forEach(
 				item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
+		// 일차를 잠근 뒤에 여행을 잠근다
+		Long regionId = tripService.getRegionIdForUpdateCheck(tripId);
+		if (places.values().stream()
+			.anyMatch(place -> place.getRegion() == null || !Objects.equals(place.getRegion().getId(), regionId))) {
+			throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
+		}
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
 		requested.forEach((courseId, items) -> {
