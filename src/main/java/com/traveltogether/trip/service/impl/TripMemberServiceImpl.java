@@ -9,11 +9,13 @@ import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.enums.TripRole;
+import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ public class TripMemberServiceImpl implements TripMemberService {
     private final TripMemberRepository tripMemberRepository;
     private final MemberService memberService;
     private final TripRepository tripRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
 
     /**
@@ -79,6 +82,7 @@ public class TripMemberServiceImpl implements TripMemberService {
 
         // 여행 나가기
         tripMember.leave();
+        eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
 
     }
 
@@ -110,6 +114,7 @@ public class TripMemberServiceImpl implements TripMemberService {
 
         // 여행 나가기
         kickTripMember.leave();
+        eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, tripMemberId));
 
     }
 

@@ -4,7 +4,9 @@ import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,8 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
+import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
-import com.traveltogether.course.service.CoursePlaceService;
+import com.traveltogether.course.service.CoursePlaceEditService;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
@@ -27,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class CourseController {
 
 	private final CourseService courseService;
-	private final CoursePlaceService coursePlaceService;
+	private final CoursePlaceEditService coursePlaceEditService;
 
 	/**
 	 * 여행의 모든 일차 코스 조회
@@ -51,6 +54,35 @@ public class CourseController {
 		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(
-			coursePlaceService.createCoursePlaces(tripId, courseId, member.memberId(), request));
+			coursePlaceEditService.createCoursePlaces(tripId, courseId, member.memberId(), request));
+	}
+
+	/**
+	 * 일차에서 장소 삭제. 응답은 삭제가 반영된 그 일차 전체다
+	 */
+	@DeleteMapping("/{course_id}/places/{course_place_id}")
+	public ResponseEntity<BaseResponseDto<GetCourseResponseDto>> deleteCoursePlace(
+		@PathVariable("trip_id") Long tripId,
+		@PathVariable("course_id") Long courseId,
+		@PathVariable("course_place_id") Long coursePlaceId,
+		@AuthenticationPrincipal CustomMemberDetails member) {
+
+		return BaseResponseDto.ok(
+			coursePlaceEditService.deleteCoursePlace(tripId, courseId, coursePlaceId, member.memberId()));
+	}
+
+	/**
+	 * 같은 일차 안에서 장소 옮기기. 응답은 옮기기가 반영된 그 일차 전체다
+	 */
+	@PatchMapping("/{course_id}/places/{course_place_id}")
+	public ResponseEntity<BaseResponseDto<GetCourseResponseDto>> updateCoursePlace(
+		@PathVariable("trip_id") Long tripId,
+		@PathVariable("course_id") Long courseId,
+		@PathVariable("course_place_id") Long coursePlaceId,
+		@Valid @RequestBody UpdateCoursePlaceRequestDto request,
+		@AuthenticationPrincipal CustomMemberDetails member) {
+
+		return BaseResponseDto.ok(
+			coursePlaceEditService.updateCoursePlace(tripId, courseId, coursePlaceId, member.memberId(), request));
 	}
 }

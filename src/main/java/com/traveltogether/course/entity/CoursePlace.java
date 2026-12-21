@@ -61,12 +61,15 @@ public class CoursePlace extends BaseEntity {
 	}
 
 	/**
-	 * 구간·순서·설명을 바꾼다. 편집 화면의 PUT 저장에서 쓴다.
+	 * 같은 일차 안에서 구간과 구간 안 순서를 바꾼다. 메모는 그대로 둔다.
+	 * 옮기기와, 삭제·옮기기 뒤 번호를 1부터 다시 매길 때 쓴다. 범위 맞추기(clamp)는 Service에서 끝낸 값을 받는다.
 	 */
-	public void update(CourseSection section, Integer position, String description) {
+	public void move(CourseSection section, Integer position) {
+		if (section == null || position == null || position < 1) {
+			throw new IllegalArgumentException("구간은 필수이고 순서는 1 이상이어야 합니다.");
+		}
 		this.section = section;
 		this.position = position;
-		this.description = description;
 	}
 
 	/**
