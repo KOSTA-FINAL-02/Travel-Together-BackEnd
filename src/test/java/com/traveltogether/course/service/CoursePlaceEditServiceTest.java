@@ -37,7 +37,22 @@ class CoursePlaceEditServiceTest {
 	private final CourseRepository courseRepository = mock(CourseRepository.class);
 	private final PlaceService placeService = mock(PlaceService.class);
 	private final TripService tripService = mock(TripService.class);
+	private final TripMemberService tripMemberService = mock(TripMemberService.class);
 	private final Course course = Course.builder().day(1).build();
+
+	/** 일차를 잠그는 사이 탈퇴·강퇴가 커밋되면(첫 확인은 통과, 잠금 뒤 확인에서 멤버 아님) 아무것도 담지 않는다 */
+	@Test
+	void createCoursePlanRevokedWhileLockingTest() {
+		givenPlan(1L);
+		when(tripMemberService.getActiveTripMember(3L, 7L))
+			.thenReturn(null)
+			.thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> register(DATE))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		assertThat(course.getCoursePlaces()).isEmpty();
+	}
 
 	/** 요청한 구간에 담고, 구간마다 순번이 1부터 이어진다 */
 	@Test
@@ -97,7 +112,7 @@ class CoursePlaceEditServiceTest {
 
 	private void register(LocalDate confirmedDate) {
 		new CoursePlaceEditServiceImpl(courseRepository, mock(CoursePlaceRepository.class),
-			mock(TripMemberService.class), placeService, mock(BookmarkService.class), mock(ExpenseQueryService.class),
+			tripMemberService, placeService, mock(BookmarkService.class), mock(ExpenseQueryService.class),
 			tripService, mock(ApplicationEventPublisher.class))
 			.createCoursePlan(3L, 7L, new CreateCoursePlanRequestDto(List.of(new CreateCoursePlanRequestDto.Day(100L,
 				confirmedDate, List.of(new CreateCoursePlanRequestDto.Place(11L, CourseSection.MORNING),

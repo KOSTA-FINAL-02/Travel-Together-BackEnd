@@ -175,7 +175,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
 		}
 
-		// 멤버 확인은 한 번만 하고, 일차는 course_id 순서로 하나씩 잠근다
+		// 멤버를 확인하고 일차를 course_id 순서로 하나씩 잠근다. 잠금을 모두 얻은 뒤 멤버를 다시 확인한다(아래)
 		checkActiveMember(tripId, memberId);
 		Map<Long, Course> courses = new LinkedHashMap<>();
 		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
@@ -198,6 +198,8 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			.anyMatch(place -> place.getRegion() == null || !Objects.equals(place.getRegion().getId(), regionId))) {
 			throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
 		}
+		// 잠금을 기다리는 사이 탈퇴·강퇴가 커밋됐으면 바꾸기 전에 거절한다
+		checkActiveMember(tripId, memberId);
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
 		requested.forEach((courseId, items) -> {
@@ -232,15 +234,22 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	}
 
 	/**
-	 * 여행 멤버인지 확인하고 일차를 잠근다. 잠글 때 version이 1 오른다.
+	 * 여행 멤버인지 확인하고 일차를 잠근 뒤, 멤버인지 한 번 더 확인한다. 잠글 때 version이 1 오른다.
 	 * 일차 하나의 장소를 바꾸는 동작(추가·삭제·옮기기)은 모두 이것으로 시작해 같은 순서(멤버 확인 → 일차 잠금)로 잠근다.
+	 * 다른 요청이 그 일차를 잡고 있어 기다리는 사이 탈퇴·강퇴가 커밋되면, 잠금을 얻은 뒤의 확인(READ COMMITTED)이 그것을 보고 거절한다.
+	 * 마지막 확인 뒤 커밋 전에 철회되는 경우까지 막으려면 멤버 행 잠금이 필요하다(팀 안건)
 	 */
 	private Course getLockedCourse(Long tripId, Long courseId, Long memberId) {
 		checkActiveMember(tripId, memberId);
-		return lockCourse(tripId, courseId);
+		Course course = lockCourse(tripId, courseId);
+		checkActiveMember(tripId, memberId);
+		return course;
 	}
 
-	/** 여행의 현재 멤버가 아니면 FORBIDDEN. 일차의 장소를 바꾸는 동작은 모두 일차를 잠그기 전에 이것을 먼저 부른다 */
+	/**
+	 * 여행의 현재 멤버가 아니면 FORBIDDEN. 일차의 장소를 바꾸는 동작은 일차를 잠그기 전과, 잠금을 모두 얻은 뒤
+	 * 바꾸기 전에 부른다. 앞의 확인은 멤버가 아닌 요청을 잠금 없이 빨리 거절하고, 뒤의 확인은 잠금을 기다리는 사이의 철회를 잡는다
+	 */
 	private void checkActiveMember(Long tripId, Long memberId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 	}
