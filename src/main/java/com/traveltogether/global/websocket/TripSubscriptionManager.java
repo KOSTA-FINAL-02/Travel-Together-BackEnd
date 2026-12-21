@@ -20,11 +20,13 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 여행방 구독 정리. 나가거나 강퇴된 회원의 구독을 서버가 브로커에서 지운다.
  * 클라이언트가 보내는 UNSUBSCRIBE와 같은 메시지를 서버가 만들어 브로커에 넣는다.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TripSubscriptionManager {
@@ -40,8 +42,8 @@ public class TripSubscriptionManager {
 	/** 메모리 브로커. 실제 배달 기준인 구독 목록을 조회한다. 필드 이름으로 simpleBrokerMessageHandler 빈을 주입받는다 */
 	private final AbstractBrokerMessageHandler simpleBrokerMessageHandler;
 
-	/** 브로커에서 지울 구독 하나. 브로커는 연결 id와 구독 id로 구독을 구분한다 */
-	private record BrokerSubscription(String sessionId, String subscriptionId) {
+	/** 브로커에서 지울 구독 하나. 브로커는 연결 id와 구독 id로 구독을 구분한다. destination은 로그용이다 */
+	private record BrokerSubscription(String sessionId, String subscriptionId, String destination) {
 	}
 
 	/**
@@ -58,14 +60,17 @@ public class TripSubscriptionManager {
 		// 해제하면 브로커 구독 목록이 바로 바뀌므로, 지울 구독(연결 id, 구독 id)을 먼저 모아 둔다.
 		List<BrokerSubscription> targets = new ArrayList<>();
 		for (String suffix : TRIP_TOPIC_SUFFIXES) {
-			subscriptionRegistry().findSubscriptions(destinationMessage(TRIP_TOPIC_PREFIX + tripId + suffix))
+			String destination = TRIP_TOPIC_PREFIX + tripId + suffix;
+			subscriptionRegistry().findSubscriptions(destinationMessage(destination))
 				.forEach((sessionId, subscriptionIds) -> {
 					if (sessionIds.contains(sessionId)) {
-						subscriptionIds.forEach(id -> targets.add(new BrokerSubscription(sessionId, id)));
+						subscriptionIds.forEach(id -> targets.add(new BrokerSubscription(sessionId, id, destination)));
 					}
 				});
 		}
 		for (BrokerSubscription target : targets) {
+			log.info("[WS] FORCED UNSUBSCRIBE session={} member={} sub={} dest={} reason=LEFT_TRIP",
+				target.sessionId(), memberId, target.subscriptionId(), target.destination());
 			brokerChannel.send(unsubscribeMessage(target.sessionId(), target.subscriptionId(), null));
 		}
 	}
