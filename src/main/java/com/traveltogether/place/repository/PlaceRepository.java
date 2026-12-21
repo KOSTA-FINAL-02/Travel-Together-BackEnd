@@ -1,5 +1,6 @@
 package com.traveltogether.place.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.math.BigDecimal;
 import com.traveltogether.place.enums.CategoryCode;
@@ -27,6 +28,27 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
     List<Place> findNearbyPlaces(@Param("regionId") Long regionId, @Param("categoryId") Long categoryId,
         @Param("keyword") String keyword, @Param("excludeId") Long excludeId, @Param("x") BigDecimal x,
         @Param("y") BigDecimal y, Pageable pageable);
+
+    /**
+     * 여러 좌표 중 가장 가까운 것까지의 거리가 짧은 순. xs와 ys는 쉼표로 이은 좌표이고 순서가 짝이다.
+     * pattern은 띄어쓰기를 뺀 이름에 맞춰 보는 정규식이다. 경도 차이에는 우리나라 위도의 cos(36도)를 곱한 근사값이다
+     */
+    @Query(value = """
+        select p.* from place p
+        where p.region_id = :regionId
+          and (cast(:categoryId as bigint) is null or p.category_id = :categoryId)
+          and (cast(:pattern as text) is null or replace(p.place_name, ' ', '') ~ :pattern)
+          and p.place_id not in (:excludedIds)
+        order by (
+            select min(power((p.x - a.x) * 0.81, 2) + power(p.y - a.y, 2))
+            from unnest(cast(string_to_array(:xs, ',') as float8[]),
+                        cast(string_to_array(:ys, ',') as float8[])) as a(x, y)
+        ), p.place_id
+        limit :size
+        """, nativeQuery = true)
+    List<Place> findPlacesNearPoints(@Param("regionId") Long regionId, @Param("categoryId") Long categoryId,
+        @Param("pattern") String pattern, @Param("excludedIds") Collection<Long> excludedIds,
+        @Param("xs") String xs, @Param("ys") String ys, @Param("size") int size);
 
     /**
      * 이름으로 찾기. 띄어쓰기를 무시한 부분 일치이고, 관광공사 사진이 있는 곳, 관광공사 장소, 나머지 순이다.
