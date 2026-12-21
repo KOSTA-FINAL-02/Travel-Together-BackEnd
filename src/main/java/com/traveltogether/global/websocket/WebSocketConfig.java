@@ -11,8 +11,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 웹소켓(STOMP) 설정. 실시간 기능을 쓰는 모든 도메인이 연결 하나를 함께 쓴다.
- * 연결은 /ws, 보내기는 /app/..., 받기는 /topic/..., 한 사람에게 보내는 알림은 /user/queue/errors.
- * 채팅: 보내기 /app/trips/{trip_id}/messages, 받기 /topic/trips/{trip_id}/messages
+ * 연결은 /ws, 보내기는 /app/..., 받기는 /topic/..., 한 사람에게 보내는 공통 알림(강퇴 등)은 /user/queue/errors.
+ * 보내기 실패는 기능마다 /user/queue/{기능}-errors로 나눠 보낸다.
+ * 채팅: 보내기 /app/trips/{trip_id}/messages, 받기 /topic/trips/{trip_id}/messages, 보내기 실패 /user/queue/chat-errors
  */
 @Configuration
 @EnableWebSocketMessageBroker
