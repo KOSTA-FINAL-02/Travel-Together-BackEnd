@@ -89,7 +89,33 @@ public class PlaceServiceImpl implements PlaceService {
             return List.of();
         }
 
-        // 이 여행에서 북마크한 장소를 한 번에 조회
+        return toTripPlaces(tripId, places);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetTripPlacesResponseDto> getNearbyTripPlaces(Long memberId, Long tripId, Long regionId,
+        Long categoryId, String keyword, Long nearPlaceId, int size) {
+        tripService.validateTripMember(memberId, tripId);
+        Place near = getPlace(nearPlaceId);
+        String pattern = (keyword == null || keyword.isBlank()) ? null : "%" + keyword.trim() + "%";
+        List<Place> places = placeRepository.findNearbyPlaces(regionId, categoryId, pattern, nearPlaceId,
+            near.getX(), near.getY(), PageRequest.of(0, size));
+        return places.isEmpty() ? List.of() : toTripPlaces(tripId, places);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetTripPlacesResponseDto> getTripPlacesByName(Long memberId, Long tripId, Long regionId,
+        Long categoryId, String name, int size) {
+        tripService.validateTripMember(memberId, tripId);
+        List<Place> places = placeRepository.findPlacesByName(regionId, categoryId,
+            "%" + name.replace(" ", "") + "%", PageRequest.of(0, size));
+        return places.isEmpty() ? List.of() : toTripPlaces(tripId, places);
+    }
+
+    /** 이 여행에서 북마크한 장소를 한 번에 조회해 표시한다 */
+    private List<GetTripPlacesResponseDto> toTripPlaces(Long tripId, List<Place> places) {
         List<Long> placeIds = places.stream().map(Place::getId).toList();
         Set<Long> bookmarkedPlaceIds = bookmarkRepository.findBookmarkedPlaceIds(tripId, placeIds);
 
@@ -119,6 +145,12 @@ public class PlaceServiceImpl implements PlaceService {
     @Transactional(readOnly = true)
     public Place getPlace(Long placeId) {
         return placeRepository.findById(placeId).orElseThrow(() -> new CustomException(ErrorCode.PLACE_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Long getCategoryId(CategoryCode code) {
+        return placeRepository.findCategoryId(code).orElse(null);
     }
 
     /**
