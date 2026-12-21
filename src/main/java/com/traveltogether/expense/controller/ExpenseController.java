@@ -3,6 +3,7 @@ package com.traveltogether.expense.controller;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
 import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
@@ -57,6 +58,8 @@ public class ExpenseController {
 
 		return BaseResponseDto.ok(expenseService.getExpenses(member.memberId(), tripId, date));
 	}
+
+
 
 	/**
 	 * 지출 수정 및 정산 내역 재저장

@@ -237,18 +237,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 			.toList();
 	}
 
-	/**
-	 * 지출 등록 시 연결할 코스 장소 목록 조회
-	 * 멤버 확인과 일차별 조회·정렬은 course 도메인의 getCourses가 맡고, 여기서는 day만 메모리에서 거른다.
-	 * 없는 일차는 빈 리스트가 된다
-	 */
-	@Override
-	@Transactional(readOnly = true)
-	public List<GetCourseResponseDto> getCoursePlaces(Long memberId, Long tripId, Integer day) {
-		return courseService.getCourses(tripId, memberId).stream()
-			.filter(course -> day == null || day.equals(course.day()))
-			.toList();
-	}
+
 
 	/**
 	 * 여행 본인 예산 입력·수정

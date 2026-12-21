@@ -43,14 +43,7 @@ public interface ExpenseService {
 	 */
 	List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date);
 
-	/**
-	 * 지출 등록 시 연결할 코스 장소 목록 조회
-	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다. day가 null이면 모든 일차, 있으면 그 일차만 반환한다.
-	 * 존재하지 않는 일차는 빈 리스트를 반환한다
-	 *
-	 * @param day 조회할 일차, 전체 조회면 null
-	 */
-	List<GetCourseResponseDto> getCoursePlaces(Long memberId, Long tripId, Integer day);
+
 
 	/**
 	 * 여행 본인 예산 입력·수정
