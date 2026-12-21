@@ -49,6 +49,7 @@ class StompAuthChannelInterceptorTest {
 	void setUp() {
 		when(rejectNotifierProvider.getObject()).thenReturn(rejectNotifier);
 		when(rejectNotifier.notifyRejected(eq("sess-1"), any(), any(), any())).thenReturn(true);
+		when(rejectNotifier.addNoticeSubscription(any(), any())).thenReturn(true);
 	}
 
 	/** 여행방 주소를 구독하면 그 여행의 현재 멤버인지 확인한다 */
@@ -80,6 +81,15 @@ class StompAuthChannelInterceptorTest {
 		verify(tripMemberService, never()).getActiveTripMember(anyLong(), anyLong());
 		// 공통 알림 큐 구독만 거절을 알릴 곳으로 기록한다(채팅 에러 큐는 기록하지 않아 한 번만 불린다)
 		verify(rejectNotifier).addNoticeSubscription("sess-1", "sub-1");
+	}
+
+	/** 알림 큐는 연결마다 하나다. 이미 있는 연결의 두 번째 신청은 버리고(null), 기존 알림 큐 구독으로 거절을 알린다 */
+	@Test
+	void subscribeSecondNoticeQueueTest() {
+		when(rejectNotifier.addNoticeSubscription("sess-1", "sub-1")).thenReturn(false);
+
+		assertThat(interceptor.preSend(subscribe("/user/queue/errors"), channel)).isNull();
+		verifyRejected(ErrorCode.FORBIDDEN, null, "/user/queue/errors");
 	}
 
 	/** 구독 해제·연결 종료가 오면 알림 큐 구독 기록을 지운다 */

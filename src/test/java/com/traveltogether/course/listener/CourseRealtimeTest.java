@@ -222,6 +222,21 @@ class CourseRealtimeTest {
 		assertThat(outsider.isConnected()).isTrue();
 	}
 
+	/** 같은 연결이 공통 알림 큐를 두 번 구독하면 두 번째만 거절되고, 거절 알림은 첫 구독으로 오며 연결은 유지된다 */
+	@Test
+	void subscribeSecondNoticeQueueTest() throws Exception {
+		StompSession guest = connect(token(1));
+		BlockingQueue<JsonNode> firstNotices = subscribe(guest, "/user/queue/errors");
+		BlockingQueue<JsonNode> secondNotices = subscribe(guest, "/user/queue/errors");
+
+		JsonNode notice = firstNotices.poll(5, TimeUnit.SECONDS);
+		assertThat(notice).as("두 번째 신청의 거절 알림").isNotNull();
+		assertThat(notice.get("code").asInt()).isEqualTo(40300);
+		assertThat(notice.get("data").get("destination").asString()).isEqualTo("/user/queue/errors");
+		assertThat(secondNotices.poll(1, TimeUnit.SECONDS)).isNull();
+		assertThat(guest.isConnected()).isTrue();
+	}
+
 	/** 공통 알림 큐 없이 거절될 구독을 보내면 알림을 받을 곳이 없으므로, 예전처럼 ERROR 프레임(code 40300)으로 알린다 */
 	@Test
 	void subscribeRejectedWithoutNoticeQueueTest() throws Exception {

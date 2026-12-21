@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 거절된 구독을 그 연결의 공통 알림 구독(/user/queue/errors)으로 바로 알린다.
  * 브로커를 거치지 않고 연결로 직접 MESSAGE 프레임을 보내므로, 알림 큐 구독이 브로커에 아직 등록되기 전이어도
  * 앱이 그 구독을 보낸 뒤라면 받는다(STOMP 클라이언트는 구독을 보낸 순간 그 구독 id로 받을 준비를 한다).
- * 연결마다 알림 큐의 구독 id를 기억한다. 구독 신청이 받은 순서대로 들어오는 preSend에서 기록하므로,
+ * 연결마다 알림 큐의 구독 id를 하나 기억한다(알림 큐는 연결마다 하나만 허용). 구독 신청이 받은 순서대로 들어오는 preSend에서 기록하므로,
  * 앱이 알림 큐를 먼저 구독하면 그 뒤의 거절은 항상 알릴 곳이 있다.
  */
 @Slf4j
@@ -43,11 +43,18 @@ public class SubscriptionRejectNotifier {
 		this.jsonMapper = jsonMapper;
 	}
 
-	/** 그 연결이 알림 큐를 구독했다(인터셉터가 구독을 허용할 때 부른다) */
-	public void addNoticeSubscription(String sessionId, String subscriptionId) {
-		if (sessionId != null && subscriptionId != null) {
-			noticeSubscriptions.put(sessionId, subscriptionId);
+	/**
+	 * 그 연결의 알림 큐 구독을 기록한다. 알림 큐는 연결마다 하나만 둔다.
+	 * 이미 기록된 구독이 있으면 기록하지 않고 false를 돌려준다(인터셉터가 그 두 번째 신청을 거절한다).
+	 * 확인과 기록을 한 번에(putIfAbsent) 해서 같은 연결의 신청이 겹쳐도 하나만 기록된다
+	 *
+	 * @return 기록했으면 true, 이미 알림 큐 구독이 있으면 false
+	 */
+	public boolean addNoticeSubscription(String sessionId, String subscriptionId) {
+		if (sessionId == null || subscriptionId == null) {
+			return false;
 		}
+		return noticeSubscriptions.putIfAbsent(sessionId, subscriptionId) == null;
 	}
 
 	/** 그 연결이 구독 하나를 해제했다. 알림 큐 구독이면 잊는다 */

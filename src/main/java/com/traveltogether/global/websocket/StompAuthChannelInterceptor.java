@@ -39,7 +39,7 @@ import lombok.extern.slf4j.Slf4j;
  * SUBSCRIBE 거절은 연결을 끊지 않는다. 연결 하나를 여러 기능(채팅·코스)이 함께 쓰므로, 그 구독 신청만 버리고
  * 그 연결의 /user/queue/errors 구독으로 거절 이유를 바로 알린다(SubscriptionRejectNotifier). 그 연결이 이 큐를
  * 구독하지 않았으면 알릴 곳이 없으므로 예전처럼 ERROR 프레임으로 알리고 연결을 끊는다.
- * 앱은 연결 직후 이 큐를 먼저 구독해야 연결 종료 없이 거절을 받는다.
+ * 앱은 연결 직후 이 큐를 먼저 구독해야 연결 종료 없이 거절을 받는다. 이 큐는 연결마다 하나만 구독할 수 있다(두 번째는 거절).
  * 브로커 스레드에서 처리가 끝난 뒤에도 불리도록(afterMessageHandled) ExecutorChannelInterceptor로 둔다.
  */
 @Slf4j
@@ -83,6 +83,13 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		} else if (command == StompCommand.SUBSCRIBE) {
 			String destination = accessor.getDestination();
 			ErrorCode rejected = checkSubscribe(requireMemberId(accessor.getUser()), destination);
+			if (rejected == null && SubscriptionRejectNotifier.NOTICE_QUEUE.equals(destination)
+				&& !rejectNotifierProvider.getObject()
+				.addNoticeSubscription(accessor.getSessionId(), accessor.getSubscriptionId())) {
+				// 알림 큐는 연결마다 하나다. 받은 순서대로 들어오는 여기서 기록하고, 이미 있으면 이 두 번째 신청만 거절한다.
+				// 기존 알림 큐 구독과 그 기록은 그대로 두고, 거절은 그 구독으로 알린다
+				rejected = ErrorCode.FORBIDDEN;
+			}
 			if (rejected != null) {
 				// 예외를 던지면 연결 전체가 닫혀 다른 구독(다른 여행 채팅 등)까지 끊긴다. 이 구독 신청만 버리고 그 연결에 알린다
 				if (rejectNotifierProvider.getObject()
@@ -95,13 +102,9 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 				// 그때는 예전처럼 ERROR 프레임(연결 종료)으로 알린다. 거절 로그는 StompErrorHandler가 남긴다
 				throw new CustomException(rejected);
 			}
-			if (SubscriptionRejectNotifier.NOTICE_QUEUE.equals(destination)) {
-				// 받은 순서대로 들어오는 여기서 기록해, 이 뒤에 오는 구독의 거절을 이 구독으로 알릴 수 있게 한다
-				rejectNotifierProvider.getObject().addNoticeSubscription(accessor.getSessionId(),
-					accessor.getSubscriptionId());
-			}
 		} else if (command == StompCommand.UNSUBSCRIBE) {
-			rejectNotifierProvider.getObject().removeSubscription(accessor.getSessionId(), accessor.getSubscriptionId());
+			rejectNotifierProvider.getObject()
+				.removeSubscription(accessor.getSessionId(), accessor.getSubscriptionId());
 		} else if (command == StompCommand.DISCONNECT) {
 			// 앱이 보낸 DISCONNECT와, 연결이 끊길 때 서버가 넣는 DISCONNECT 모두 여기로 온다
 			rejectNotifierProvider.getObject().removeSession(accessor.getSessionId());

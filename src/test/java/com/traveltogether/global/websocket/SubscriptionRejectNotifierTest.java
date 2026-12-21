@@ -71,4 +71,23 @@ class SubscriptionRejectNotifierTest {
 
 		assertThat(notifier.notifyRejected("sess-1", ErrorCode.FORBIDDEN, null, "/topic/trips/**")).isTrue();
 	}
+
+	/**
+	 * 알림 큐는 연결마다 하나만 기록한다. 두 번째는 기록하지 않고 false(인터셉터가 그 신청을 거절).
+	 * 기존 구독은 그대로라 거절 알림은 첫 구독으로 간다. 다른 구독 id를 해제해도 기록은 남고, 기존 구독을 해제하면 다시 기록할 수 있다
+	 */
+	@Test
+	void addSecondNoticeSubscriptionTest() {
+		assertThat(notifier.addNoticeSubscription("sess-1", "sub-A")).isTrue();
+		assertThat(notifier.addNoticeSubscription("sess-1", "sub-B")).isFalse();
+
+		notifier.removeSubscription("sess-1", "sub-B");
+		assertThat(notifier.notifyRejected("sess-1", ErrorCode.FORBIDDEN, null, "/user/queue/errors")).isTrue();
+		ArgumentCaptor<Message<?>> sent = ArgumentCaptor.forClass(Message.class);
+		verify(clientOutboundChannel).send(sent.capture());
+		assertThat(SimpMessageHeaderAccessor.wrap(sent.getValue()).getSubscriptionId()).isEqualTo("sub-A");
+
+		notifier.removeSubscription("sess-1", "sub-A");
+		assertThat(notifier.addNoticeSubscription("sess-1", "sub-B")).isTrue();
+	}
 }
