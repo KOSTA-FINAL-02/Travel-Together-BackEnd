@@ -41,10 +41,14 @@ CREATE TABLE IF NOT EXISTS member (
     email       VARCHAR(254) UNIQUE,
     password    VARCHAR(60),
     member_name VARCHAR(20),
+    bank_code   VARCHAR(3),
     account_num VARCHAR(30),
     created_at  TIMESTAMP    NOT NULL DEFAULT now(),
     updated_at  TIMESTAMP    NOT NULL DEFAULT now()
 );
+
+-- 이미 만든 DB용
+ALTER TABLE member ADD COLUMN IF NOT EXISTS bank_code VARCHAR(3);
 
 -- ---------- place ----------
 

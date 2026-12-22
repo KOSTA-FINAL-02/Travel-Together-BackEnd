@@ -40,8 +40,11 @@ public class Member extends BaseEntity {
 	@Column(name = "member_name", nullable = true, length = 20)
 	private String memberName;
 
+	@Column(name = "bank_code", nullable = true, length = 3)
+	private String bankCode;
+
 	/** 정산에 쓰는 계좌번호 */
-	@Column(name = "account_num", length = 30)
+	@Column(name = "account_num", nullable = true, length = 30)
 	private String accountNum;
 
 	/** 가입할 때 필요한 값만 받는 생성자 */
@@ -50,6 +53,18 @@ public class Member extends BaseEntity {
 		this.email = email;
 		this.password = password;
 		this.nickname = nickname;
+	}
+
+	/** null인 값은 바꾸지 않는다. 계좌 세 값은 DTO에서 함께 오는 것을 확인했다 */
+	public void update(String nickname, String memberName, String bankCode, String accountNum) {
+		if (nickname != null) {
+			this.nickname = nickname;
+		}
+		if (accountNum != null) {
+			this.memberName = memberName;
+			this.bankCode = bankCode;
+			this.accountNum = accountNum;
+		}
 	}
 
 	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)
