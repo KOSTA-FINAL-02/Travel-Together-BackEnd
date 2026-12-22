@@ -1,6 +1,7 @@
 package com.traveltogether.member.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -29,8 +30,10 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.client.KakaoClient;
+import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
+import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
 /** 카카오 로그인 API 테스트. DB와 카카오 호출은 mock을 쓴다 */
@@ -41,12 +44,13 @@ class KakaoLoginTest {
 	private final MemberRepository memberRepository = mock(MemberRepository.class);
 	private final KakaoClient kakaoClient = mock(KakaoClient.class);
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
+	private final MemberService memberService =
+		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient);
 	private MockMvc mockMvc;
 
 	@BeforeEach
 	void setUp() {
-		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(
-				new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient)))
+		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 		when(kakaoClient.fetchKakaoId("token")).thenReturn(KAKAO_ID);
@@ -133,6 +137,19 @@ class KakaoLoginTest {
 		login("").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40000));
 		login("a b").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40000));
 		verify(kakaoClient, never()).fetchKakaoId(any());
+	}
+
+	/** 카카오 회원은 비밀번호가 없어, 어떤 값을 보내도 비밀번호 변경이 거절된다 */
+	@Test
+	void updatePasswordKakaoMemberTest() {
+		Member member = member();
+		when(memberRepository.findById(7L)).thenReturn(Optional.of(member));
+
+		assertThatThrownBy(() -> memberService.updatePassword(7L,
+			new UpdateMemberPasswordRequestDto("anything1!", "password1!")))
+			.isInstanceOfSatisfying(CustomException.class,
+				exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.WRONG_PASSWORD));
+		assertThat(member.getPassword()).isNull();
 	}
 
 	private Member savedMember() {
