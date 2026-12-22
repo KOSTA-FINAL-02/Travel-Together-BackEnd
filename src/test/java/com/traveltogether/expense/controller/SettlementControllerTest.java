@@ -49,14 +49,17 @@ class SettlementControllerTest {
 	@Test
 	void getSettlementsTest() throws Exception {
 		when(settlementService.getSettlements(1L, 10L)).thenReturn(List.of(new GetSettlementResponseDto(
-			2L, "상대", SettlementDirection.RECEIVE, 5000L, false, null, null, List.of())));
+			2L, "상대", SettlementDirection.SEND, 5000L, false, "김상대", "090", "123456", List.of())));
 
 		mockMvc.perform(get("/api/v1/trips/10/settlements"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.code").value(20000))
 			.andExpect(jsonPath("$.data[0].member_id").value(2))
-			.andExpect(jsonPath("$.data[0].direction").value("RECEIVE"))
-			.andExpect(jsonPath("$.data[0].amount").value(5000));
+			.andExpect(jsonPath("$.data[0].direction").value("SEND"))
+			.andExpect(jsonPath("$.data[0].amount").value(5000))
+			.andExpect(jsonPath("$.data[0].member_name").value("김상대"))
+			.andExpect(jsonPath("$.data[0].bank_code").value("090"))
+			.andExpect(jsonPath("$.data[0].account_num").value("123456"));
 	}
 
 	/** 토큰의 회원과 경로의 상대로 완료 여부를 서비스에 넘긴다 */

@@ -17,6 +17,7 @@ public record GetSettlementResponseDto(
 	@JsonProperty("amount") long amount,
 	@JsonProperty("completed") boolean completed,
 	@JsonProperty("member_name") String memberName,
+	@JsonProperty("bank_code") String bankCode,
 	@JsonProperty("account_num") String accountNum,
 	@JsonProperty("items") List<SettlementItemResponseDto> items
 ) {
@@ -45,7 +46,7 @@ public record GetSettlementResponseDto(
 	/**
 	 * settlements에는 나(memberId)와 상대(counterpart) 사이의 정산만 넘긴다.
 	 * 순액은 받을 합계 - 보낼 합계다. 미완료 행이 있으면 미완료 행만, 모두 완료면 전체 행을 합산한다.
-	 * 상대의 이름·계좌번호는 아직 보낼 돈이 남았을 때만 내려준다
+	 * 상대의 이름·은행코드·계좌번호는 아직 보낼 돈이 남았을 때만 내려준다
 	 */
 	public static GetSettlementResponseDto of(Long memberId, Member counterpart, List<Settlement> settlements) {
 		List<SettlementItemResponseDto> items = settlements.stream()
@@ -63,6 +64,7 @@ public record GetSettlementResponseDto(
 
 		return new GetSettlementResponseDto(counterpart.getId(), counterpart.getNickname(), direction,
 			Math.abs(netAmount), completed, showAccount ? counterpart.getMemberName() : null,
+			showAccount ? counterpart.getBankCode() : null,
 			showAccount ? counterpart.getAccountNum() : null, items);
 	}
 }
