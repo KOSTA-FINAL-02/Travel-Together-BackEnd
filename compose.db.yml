@@ -1,0 +1,27 @@
+# Production database. Started once by hand on the server; the deploy workflow never touches it.
+# Start: docker compose -f compose.db.yml up -d
+# Never run "down -v": it deletes the data.
+name: travel-together-db
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Seoul
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<version>/
+      - db-data:/var/lib/postgresql
+    networks:
+      - mynet
+
+volumes:
+  db-data:
+    name: travel-together-db
+
+networks:
+  mynet:
+    external: true
