@@ -35,6 +35,7 @@ import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
+import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
@@ -45,9 +46,11 @@ class KakaoLoginTest {
 
 	private final MemberRepository memberRepository = mock(MemberRepository.class);
 	private final KakaoClient kakaoClient = mock(KakaoClient.class);
+	private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
 	private final MemberService memberService =
-		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient);
+		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient,
+			refreshTokenRepository);
 	private MockMvc mockMvc;
 
 	@BeforeEach
@@ -56,6 +59,7 @@ class KakaoLoginTest {
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 		when(kakaoClient.fetchKakaoId("token")).thenReturn(KAKAO_ID);
+		when(refreshTokenRepository.create(1L)).thenReturn("refresh");
 		when(memberRepository.saveAndFlush(any())).thenAnswer(invocation -> {
 			Member member = invocation.getArgument(0);
 			ReflectionTestUtils.setField(member, "id", 1L);
@@ -72,6 +76,7 @@ class KakaoLoginTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.member_id").value(1))
 			.andExpect(jsonPath("$.data.nickname").value("지민"))
+			.andExpect(jsonPath("$.data.refresh_token").value("refresh"))
 			.andReturn().getResponse().getContentAsString();
 
 		Member saved = savedMember();
@@ -166,6 +171,7 @@ class KakaoLoginTest {
 			.isInstanceOfSatisfying(CustomException.class,
 				exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.WRONG_PASSWORD));
 		assertThat(member.getPassword()).isNull();
+		verify(refreshTokenRepository, never()).deleteAll(any());
 	}
 
 	private Member savedMember() {

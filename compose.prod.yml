@@ -1,4 +1,4 @@
-# Production server: nginx -> app. The deploy workflow runs down and up on this file.
+# Production server: nginx -> app -> redis. The deploy workflow runs down and up on this file.
 # The database is in compose.db.yml. Values come from .env on the server.
 name: travel-together
 
@@ -21,6 +21,7 @@ services:
     env_file: .env
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATA_REDIS_HOST: redis
       PLACE_SNAPSHOT_URL: file:/data/place_snapshot.csv.gz
       # Never collect place data on this server, whatever .env says
       INGEST_AUTO_COLLECT_ENABLED: "false"
@@ -28,8 +29,25 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx512m
     volumes:
       - ./place-snapshot:/data:ro
+    depends_on:
+      - redis
     networks:
       - mynet
+
+  # Refresh tokens. Not published outside; the volume keeps members logged in across deploys.
+  # When the memory limit is reached, new logins fail instead of silently dropping tokens (noeviction).
+  redis:
+    image: redis:8-alpine
+    restart: always
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    networks:
+      - mynet
+
+volumes:
+  redis-data:
+    name: travel-together-redis
 
 networks:
   # Made once on the server: docker network create mynet

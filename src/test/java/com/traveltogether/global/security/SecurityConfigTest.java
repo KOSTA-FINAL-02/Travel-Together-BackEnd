@@ -123,6 +123,13 @@ class SecurityConfigTest {
 			.andExpect(jsonPath("$.code").value(40101));
 	}
 
+	/** 재발급·로그아웃은 토큰 없이도 막지 않는다. 이 테스트에는 회원 컨트롤러가 없어 404가 나온다 */
+	@Test
+	void requestReissueAndLogoutWithoutTokenTest() throws Exception {
+		mockMvc.perform(post("/api/v1/members/reissue")).andExpect(status().isNotFound());
+		mockMvc.perform(post("/api/v1/members/logout")).andExpect(status().isNotFound());
+	}
+
 	/** DB에 있는 7번 회원을 mock으로 준비한다 */
 	private void saveMember(String email) {
 		Member member = Member.builder()

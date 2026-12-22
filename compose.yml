@@ -1,4 +1,4 @@
-# Local PostgreSQL 18 + pgvector. Values come from backend/.env (see .env.example).
+# Local PostgreSQL 18 + pgvector and Redis. Values come from backend/.env (see .env.example).
 # Start: docker compose up -d   Stop: docker compose down
 services:
   postgres:
@@ -12,6 +12,12 @@ services:
     volumes:
       # PostgreSQL 18+ images keep data under /var/lib/postgresql/<version>/
       - postgres-data:/var/lib/postgresql
+
+  # Refresh tokens. No volume: removing the container only logs local users out.
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
 
 volumes:
   postgres-data:

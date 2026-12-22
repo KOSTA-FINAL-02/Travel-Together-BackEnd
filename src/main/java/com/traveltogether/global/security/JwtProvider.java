@@ -20,7 +20,7 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtProvider {
 
-	// ponytail: 만료 1시간 고정, 갱신 토큰 없음. 재로그인으로 대응. 필요해지면 refresh 토큰 추가.
+	// 만료되면 앱이 리프레시 토큰으로 재발급받는다(RefreshTokenRepository).
 	private static final long ACCESS_TOKEN_VALID_MS = 60L * 60 * 1000;
 
 	private static final String EMAIL_CLAIM = "email";
