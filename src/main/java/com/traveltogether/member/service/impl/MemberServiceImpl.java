@@ -1,5 +1,6 @@
 package com.traveltogether.member.service.impl;
 
+import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import java.util.Locale;
 
@@ -83,6 +84,27 @@ public class MemberServiceImpl implements MemberService {
 		Member member = getMember(memberId);
 
 		member.update(requestDto.nickname(), requestDto.memberName(), requestDto.bankCode(), requestDto.accountNum());
+		return member.getId();
+	}
+
+	/**
+	 * 비밀번호 변경
+	 *
+	 * @param memberId
+	 * @param requestDto
+	 */
+	@Override
+	@Transactional
+	public Long updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto) {
+		// 회원 유효한지
+		Member member = getMember(memberId);
+
+		// 현재 비밀번호가 맞는지
+		if (!passwordEncoder.matches(requestDto.currentPassword(), member.getPassword())) {
+			throw new CustomException(ErrorCode.WRONG_PASSWORD);
+		}
+
+		member.updatePassword(passwordEncoder.encode(requestDto.newPassword()));
 		return member.getId();
 	}
 

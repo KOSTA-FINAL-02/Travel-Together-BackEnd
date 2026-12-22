@@ -2,6 +2,7 @@ package com.traveltogether.member.controller;
 
 import com.traveltogether.global.response.BaseResponseDto;
 import com.traveltogether.global.security.CustomMemberDetails;
+import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,16 @@ public class MemberController {
 	public ResponseEntity<BaseResponseDto<Long>> updateMember(@AuthenticationPrincipal
 		CustomMemberDetails member, @Valid @RequestBody UpdateMemberRequestDto requestDto){
 		Long memberId = memberService.updateMember(member.memberId(), requestDto);
+		return BaseResponseDto.ok(memberId);
+	}
+
+	/**
+	 * 비밀번호 변경
+	 */
+	@PatchMapping("/me/password")
+	public ResponseEntity<BaseResponseDto<Long>> updatePassword(@AuthenticationPrincipal
+		CustomMemberDetails member, @Valid @RequestBody UpdateMemberPasswordRequestDto requestDto){
+		Long memberId = memberService.updatePassword(member.memberId(), requestDto);
 		return BaseResponseDto.ok(memberId);
 	}
 

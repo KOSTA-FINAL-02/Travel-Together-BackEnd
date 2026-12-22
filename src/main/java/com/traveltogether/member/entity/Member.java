@@ -67,6 +67,11 @@ public class Member extends BaseEntity {
 		}
 	}
 
+	/** 비밀번호 변경. 암호화한 값을 받는다 */
+	public void updatePassword(String password) {
+		this.password = password;
+	}
+
 	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)
 	private List<Review> reviews = new ArrayList<>();
 }
