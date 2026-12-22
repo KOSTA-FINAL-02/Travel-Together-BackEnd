@@ -1,0 +1,57 @@
+package com.traveltogether.expense.controller;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
+import com.traveltogether.expense.enums.SettlementDirection;
+import com.traveltogether.expense.service.SettlementService;
+import com.traveltogether.global.security.CustomMemberDetails;
+
+/** 정산 API 테스트. 서비스는 mock이고, 로그인한 회원은 1번이다 */
+class SettlementControllerTest {
+
+	private final SettlementService settlementService = mock(SettlementService.class);
+	private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new SettlementController(settlementService))
+		.setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+		.build();
+
+	@BeforeEach
+	void login() {
+		SecurityContextHolder.getContext().setAuthentication(
+			new UsernamePasswordAuthenticationToken(new CustomMemberDetails(1L, "a@test.com"), null, List.of()));
+	}
+
+	@AfterEach
+	void logout() {
+		SecurityContextHolder.clearContext();
+	}
+
+	/** 토큰의 회원과 경로의 여행으로 조회해 snake_case 목록을 돌려준다 */
+	@Test
+	void getSettlementsTest() throws Exception {
+		when(settlementService.getSettlements(1L, 10L)).thenReturn(List.of(new GetSettlementResponseDto(
+			2L, "상대", SettlementDirection.RECEIVE, 5000L, false, null, null, List.of())));
+
+		mockMvc.perform(get("/api/v1/trips/10/settlements"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(20000))
+			.andExpect(jsonPath("$.data[0].member_id").value(2))
+			.andExpect(jsonPath("$.data[0].direction").value("RECEIVE"))
+			.andExpect(jsonPath("$.data[0].amount").value(5000));
+	}
+}
