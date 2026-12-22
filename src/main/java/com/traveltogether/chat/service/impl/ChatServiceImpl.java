@@ -9,21 +9,22 @@ import org.springframework.data.domain.Limit;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
-import com.traveltogether.chat.dto.response.DeleteSubscriptionsResponseDto;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
 import com.traveltogether.chat.entity.Message;
 import com.traveltogether.chat.repository.MessageRepository;
 import com.traveltogether.chat.service.ChatService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
-import com.traveltogether.global.response.BaseResponseDto;
-import com.traveltogether.global.websocket.TripSubscriptionManager;
+import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.trip.service.TripService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,21 +34,17 @@ public class ChatServiceImpl implements ChatService {
 
 	private static final String TRIP_TOPIC_PREFIX = "/topic/trips/";
 	private static final String MESSAGE_TOPIC_SUFFIX = "/messages";
-	private static final String ERROR_QUEUE = "/queue/errors";
 	private static final int MAX_SIZE = 100;
 
 	private final MessageRepository messageRepository;
 	private final TripMemberService tripMemberService;
+	private final TripService tripService;
+	private final MemberService memberService;
 	private final ApplicationEventPublisher eventPublisher;
 	private final SimpMessageSendingOperations messagingTemplate;
-	private final TripSubscriptionManager tripSubscriptionManager;
 
 	/** 저장한 메시지를 커밋 뒤에 보내려고 발행하는 이벤트 */
 	public record MessageCreatedEvent(Long tripId, GetMessageResponseDto message) {
-	}
-
-	/** 나가기·강퇴가 커밋된 뒤 구독을 지우려고 발행하는 이벤트 */
-	public record SubscriptionsDeletedEvent(Long tripId, Long memberId) {
 	}
 
 	@Override
@@ -76,28 +73,24 @@ public class ChatServiceImpl implements ChatService {
 		return result;
 	}
 
-	@Override
-	@Transactional
-	public void createSystemMessage(Trip trip, String content) {
-		Message message = messageRepository.save(Message.createSystem(trip, content));
-		publish(trip.getId(), message);
-	}
-
-	@Override
-	public void deleteSubscriptions(Long tripId, Long memberId) {
-		eventPublisher.publishEvent(new SubscriptionsDeletedEvent(tripId, memberId));
-	}
-
 	/**
-	 * 그 회원의 여행방 구독을 브로커에서 지우고 본인에게 알린다. 연결 중이 아니면 알림은 받을 사람이 없어 사라진다.
-	 * 커밋 뒤에 지워야 롤백된 나가기·강퇴로 구독이 지워지지 않는다
+	 * 나가기·강퇴에 "OO님이 나갔습니다." SYSTEM 메시지를 남긴다. 나가기·강퇴와 같은 트랜잭션에서 저장해 둘 중 하나만 반영되지 않게 하고,
+	 * 전송은 다른 메시지처럼 커밋 뒤에 한다. 여행 삭제도 같은 이벤트를 발행하는데, 그때는 남길 여행방이 없으므로 건너뛴다
 	 */
-	@TransactionalEventListener(fallbackExecution = true)
-	public void unsubscribe(SubscriptionsDeletedEvent event) {
-		tripSubscriptionManager.deleteSubscriptions(event.tripId(), event.memberId());
-		ErrorCode errorCode = ErrorCode.REMOVED_FROM_TRIP;
-		messagingTemplate.convertAndSendToUser(String.valueOf(event.memberId()), ERROR_QUEUE, new BaseResponseDto<>(
-			errorCode.getCode(), errorCode.getMessage(), DeleteSubscriptionsResponseDto.of(event.tripId())));
+	@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+	public void createLeaveMessage(TripMemberLeftEvent event) {
+		Trip trip;
+		try {
+			trip = tripService.findTrip(event.tripId());
+		} catch (CustomException e) {
+			if (e.getErrorCode() == ErrorCode.TRIP_NOT_FOUND) {
+				return;
+			}
+			throw e;
+		}
+		String nickname = memberService.getMember(event.memberId()).getNickname();
+		Message message = messageRepository.save(Message.createSystem(trip, nickname + "님이 나갔습니다."));
+		publish(event.tripId(), message);
 	}
 
 	/** 커밋된 메시지를 여행방 구독자에게 보낸다. 커밋 전에 보내면 롤백된 메시지가 나갈 수 있다 */
