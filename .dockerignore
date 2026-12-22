@@ -1,0 +1,3 @@
+# Only the jar goes into the image build. Keeps .env and place data out.
+*
+!build/libs/*-SNAPSHOT.jar
