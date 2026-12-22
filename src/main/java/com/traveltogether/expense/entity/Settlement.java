@@ -61,4 +61,9 @@ public class Settlement extends BaseEntity {
 	public void settle() {
 		this.endedAt = LocalDateTime.now();
 	}
+
+	/** 정산 완료 되돌리기: 완료일을 비운다 */
+	public void cancelSettle() {
+		this.endedAt = null;
+	}
 }

@@ -46,6 +46,7 @@ public enum ErrorCode {
 	COURSE_NOT_FOUND(40409, HttpStatus.NOT_FOUND, "코스를 찾을 수 없습니다."),
 	EXPENSE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
 	VOTE_NOT_FOUND(40411, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
+	SETTLEMENT_NOT_FOUND(40412, HttpStatus.NOT_FOUND, "정산 내역을 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
