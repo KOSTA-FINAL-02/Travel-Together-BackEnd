@@ -25,6 +25,12 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
 	@Query("select s from Settlement s join fetch s.member where s.expense.id in :expenseIds order by s.id asc")
 	List<Settlement> findAllByExpenseIdIn(@Param("expenseIds") Collection<Long> expenseIds);
 
+	/** 이 여행에서 내가 보내거나 받는 정산 전체 */
+	@Query("select s from Settlement s join fetch s.member join fetch s.expense e join fetch e.member "
+		+ "where e.trip.id = :tripId and (s.member.id = :memberId or e.member.id = :memberId) "
+		+ "order by e.date asc, e.id asc")
+	List<Settlement> findAllByTripIdAndMemberId(@Param("tripId") Long tripId, @Param("memberId") Long memberId);
+
 	/**
 	 * 받을 돈: 내가 결제한 지출에 붙은 다른 사람들의 정산 합계.
 	 * 결제자 본인 몫은 정산 행으로 저장하지 않으므로 별도로 빼지 않는다. 정산 완료 여부는 조건에 넣지 않으며, 없으면 0이다
