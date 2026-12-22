@@ -1,8 +1,12 @@
 package com.traveltogether.member.controller;
 
 import com.traveltogether.global.response.BaseResponseDto;
+import com.traveltogether.global.security.CustomMemberDetails;
+import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +36,16 @@ public class MemberController {
 	public ResponseEntity<BaseResponseDto<Long>> signUp(@Valid @RequestBody CreateMemberRequestDto request) {
 		Long memberId = memberService.signUp(request);
 		return BaseResponseDto.created(memberId ,"회원가입이 완료되었습니다.");
+	}
+
+	/**
+	 * 프로필 수정
+	 */
+	@PatchMapping("/me")
+	public ResponseEntity<BaseResponseDto<Long>> updateMember(@AuthenticationPrincipal
+		CustomMemberDetails member, @Valid @RequestBody UpdateMemberRequestDto requestDto){
+		Long memberId = memberService.updateMember(member.memberId(), requestDto);
+		return BaseResponseDto.ok(memberId);
 	}
 
 	/** 로그인 후 액세스 토큰을 반환한다 */

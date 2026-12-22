@@ -1,5 +1,6 @@
 package com.traveltogether.member.service.impl;
 
+import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import java.util.Locale;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -67,6 +68,22 @@ public class MemberServiceImpl implements MemberService {
 			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
 			.map(member -> LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail())))
 			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
+	}
+
+	/**
+	 * 프로필 수정
+	 *
+	 * @param memberId
+	 * @param requestDto
+	 */
+	@Override
+	@Transactional
+	public Long updateMember(Long memberId, UpdateMemberRequestDto requestDto) {
+		// 회원 유효한지
+		Member member = getMember(memberId);
+
+		member.update(requestDto.nickname(), requestDto.memberName(), requestDto.bankCode(), requestDto.accountNum());
+		return member.getId();
 	}
 
 	/** 이메일을 소문자로 통일한다 */
