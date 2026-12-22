@@ -2,7 +2,6 @@ package com.traveltogether.course.controller;
 
 import java.util.List;
 
-import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CoursePlaceEditService;
@@ -92,9 +92,9 @@ public class CourseController {
 	 */
 	@PostMapping("/places")
 	public ResponseEntity<BaseResponseDto<List<GetCourseResponseDto>>> createCoursePlan(
-			@PathVariable("trip_id") Long tripId,
-			@Valid @RequestBody CreateCoursePlanRequestDto request,
-			@AuthenticationPrincipal CustomMemberDetails member) {
+		@PathVariable("trip_id") Long tripId,
+		@Valid @RequestBody CreateCoursePlanRequestDto request,
+		@AuthenticationPrincipal CustomMemberDetails member) {
 
 		return BaseResponseDto.ok(coursePlaceEditService.createCoursePlan(tripId, member.memberId(), request));
 	}

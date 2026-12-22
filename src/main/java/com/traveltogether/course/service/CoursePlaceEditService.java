@@ -1,11 +1,11 @@
 package com.traveltogether.course.service;
 
+import java.util.List;
+
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
 import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
-
-import java.util.List;
 
 /** 일차의 장소를 바꾸는 동작(추가·삭제·옮기기). Controller에서만 호출한다 */
 public interface CoursePlaceEditService {

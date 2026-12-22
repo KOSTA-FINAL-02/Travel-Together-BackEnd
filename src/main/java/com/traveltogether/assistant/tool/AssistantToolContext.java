@@ -1,5 +1,6 @@
 package com.traveltogether.assistant.tool;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.ai.chat.model.ToolContext;
@@ -16,6 +17,8 @@ public final class AssistantToolContext {
 	public static final String TRIP_ID = "trip_id";
 	/** 도구가 제안한 일정을 서비스로 돌려주는 AtomicReference */
 	public static final String COURSE_PLAN = "course_plan";
+	/** 도구가 추천한 장소를 서비스로 돌려주는 AtomicReference */
+	public static final String RECOMMENDATIONS = "recommendations";
 
 	private AssistantToolContext() {
 	}
@@ -31,5 +34,10 @@ public final class AssistantToolContext {
 	@SuppressWarnings("unchecked")
 	static AtomicReference<CoursePlanResponseDto> coursePlan(ToolContext context) {
 		return (AtomicReference<CoursePlanResponseDto>)context.getContext().get(COURSE_PLAN);
+	}
+
+	@SuppressWarnings("unchecked")
+	static AtomicReference<List<PlaceTools.Recommendation>> recommendations(ToolContext context) {
+		return (AtomicReference<List<PlaceTools.Recommendation>>)context.getContext().get(RECOMMENDATIONS);
 	}
 }

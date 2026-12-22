@@ -38,6 +38,11 @@ public interface TripService {
     Long getRegionIdForUpdateCheck(Long tripId);
 
     /**
+     * 여행 삭제 - 방장만
+     */
+    void deleteTrip(Long memberId, Long tripId);
+
+    /**
      * 여행 유효성 검사
      * @param tripId
      * @return

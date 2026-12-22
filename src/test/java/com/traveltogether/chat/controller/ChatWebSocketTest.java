@@ -164,26 +164,41 @@ class ChatWebSocketTest {
 		assertThat(notices.poll(1, TimeUnit.SECONDS)).isNull();
 	}
 
-	/** 여행 멤버가 아니면 여행방을 구독할 수 없다 */
+	/** 여행 멤버가 아니면 여행방을 구독할 수 없다. 연결은 유지되고 그 연결의 공통 알림 큐로 거절 이유가 온다 */
 	@Test
 	void subscribeNotMemberTest() throws Exception {
 		ErrorFrames errorFrames = new ErrorFrames();
 		StompSession outsider = connect(outsiderToken, errorFrames);
+		BlockingQueue<JsonNode> notices = subscribe(outsider, "/user/queue/errors");
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
 		subscribe(outsider, topic());
 
-		StompHeaders error = errorFrames.poll();
-		assertThat(error.getFirst("message")).isEqualTo("권한이 없습니다.");
-		assertThat(error.getFirst("code")).isEqualTo("40300");
+		JsonNode notice = notices.poll(5, TimeUnit.SECONDS);
+		assertThat(notice).as("구독 거절 알림").isNotNull();
+		assertThat(notice.get("code").asInt()).isEqualTo(40300);
+		assertThat(notice.get("message").asString()).isEqualTo("권한이 없습니다.");
+		assertThat(notice.get("data").get("trip_id").asLong()).isEqualTo(tripId);
+		assertThat(notice.get("data").get("destination").asString()).isEqualTo(topic());
+		errorFrames.assertNone();
+		assertThat(outsider.isConnected()).isTrue();
 	}
 
-	/** 다른 여행방을 한꺼번에 듣는 와일드카드 구독은 막는다 */
+	/** 다른 여행방을 한꺼번에 듣는 와일드카드 구독은 막는다. 여행방 주소가 아니라 trip_id는 null이고, 연결은 유지된다 */
 	@Test
 	void subscribeWildcardTest() throws Exception {
 		ErrorFrames errorFrames = new ErrorFrames();
 		StompSession guest = connect(guestToken, errorFrames);
+		BlockingQueue<JsonNode> notices = subscribe(guest, "/user/queue/errors");
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
 		subscribe(guest, "/topic/trips/**");
 
-		assertThat(errorFrames.poll().getFirst("code")).isEqualTo("40300");
+		JsonNode notice = notices.poll(5, TimeUnit.SECONDS);
+		assertThat(notice).as("구독 거절 알림").isNotNull();
+		assertThat(notice.get("code").asInt()).isEqualTo(40300);
+		assertThat(notice.get("data").get("trip_id").isNull()).isTrue();
+		assertThat(notice.get("data").get("destination").asString()).isEqualTo("/topic/trips/**");
+		errorFrames.assertNone();
+		assertThat(guest.isConnected()).isTrue();
 	}
 
 	/** 잘못된 토큰으로는 연결할 수 없다 */
@@ -345,6 +360,11 @@ class ChatWebSocketTest {
 			StompHeaders headers = frames.poll(5, TimeUnit.SECONDS);
 			assertThat(headers).as("ERROR 프레임").isNotNull();
 			return headers;
+		}
+
+		/** ERROR 프레임이 오지 않았는지(연결이 끊기지 않았는지) 확인한다 */
+		void assertNone() throws InterruptedException {
+			assertThat(frames.poll(1, TimeUnit.SECONDS)).as("ERROR 프레임").isNull();
 		}
 	}
 }

@@ -114,6 +114,15 @@ public class TripController {
     }
 
     /**
+     * 여행 삭제(방장만)
+     */
+    @DeleteMapping("/{trip_id}")
+    public ResponseEntity<BaseResponseDto<Void>> deleteTrip(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
+        tripService.deleteTrip(member.memberId(), tripId);
+        return BaseResponseDto.ok(null);
+    }
+
+    /**
      * 여행 멤버 조회
      */
     @GetMapping("/{trip_id}/members")

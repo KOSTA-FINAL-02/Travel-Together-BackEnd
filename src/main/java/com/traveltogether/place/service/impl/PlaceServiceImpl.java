@@ -17,6 +17,8 @@ import com.traveltogether.trip.service.TripService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -101,6 +103,23 @@ public class PlaceServiceImpl implements PlaceService {
         String pattern = (keyword == null || keyword.isBlank()) ? null : "%" + keyword.trim() + "%";
         List<Place> places = placeRepository.findNearbyPlaces(regionId, categoryId, pattern, nearPlaceId,
             near.getX(), near.getY(), PageRequest.of(0, size));
+        return places.isEmpty() ? List.of() : toTripPlaces(tripId, places);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GetTripPlacesResponseDto> getTripPlacesNearPoints(Long memberId, Long tripId, Long regionId,
+        Long categoryId, List<String> keywords, List<Point> points, Collection<Long> excludedPlaceIds, int size) {
+        tripService.validateTripMember(memberId, tripId);
+        // 글자와 숫자만 남겨 정규식 기호가 섞이지 않게 한다
+        String pattern = keywords.stream()
+            .map(keyword -> keyword.replaceAll("[^\\p{L}\\p{N}]", ""))
+            .filter(keyword -> !keyword.isEmpty())
+            .collect(Collectors.joining("|"));
+        String xs = points.stream().map(point -> point.x().toPlainString()).collect(Collectors.joining(","));
+        String ys = points.stream().map(point -> point.y().toPlainString()).collect(Collectors.joining(","));
+        List<Place> places = placeRepository.findPlacesNearPoints(regionId, categoryId,
+            pattern.isEmpty() ? null : pattern, excludedPlaceIds, xs, ys, size);
         return places.isEmpty() ? List.of() : toTripPlaces(tripId, places);
     }
 

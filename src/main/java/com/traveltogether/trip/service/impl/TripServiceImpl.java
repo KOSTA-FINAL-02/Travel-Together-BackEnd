@@ -15,6 +15,7 @@ import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.enums.TripRole;
+import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripService;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,7 @@ public class TripServiceImpl implements TripService {
     private final RegionService regionService;
     private final TripMemberRepository tripMemberRepository;
     private final CourseService courseService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 여행 생성
@@ -182,7 +185,39 @@ public class TripServiceImpl implements TripService {
     }
 
     /**
+     * 여행 삭제 - 방장만
      *
+     * @param memberId
+     * @param tripId
+     */
+    @Override
+    @Transactional
+    public void deleteTrip(Long memberId, Long tripId) {
+        // 여행 존재 확인
+        Trip trip = findTrip(tripId);
+
+        // 여행 멤버인지 확인
+        TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+
+        // 방장인지 확인
+        if(tripMember.getRole() != TripRole.HOST){
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        // 삭제 전에 현재 멤버를 확보
+        List<Long> memberIds = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId).stream()
+            .map(member -> member.getMember().getId())
+            .toList();
+
+        // 삭제
+        tripRepository.delete(trip);
+
+        // 멤버별 AI 비서 대화 정리 (커밋 직전, 같은 트랜잭션에서 실행)
+        memberIds.forEach(id -> eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, id)));
+    }
+
+    /**
+     * 쓰기 직전 확인용 여행 지역 id(없으면 null) 확인
      * @param tripId
      * @return
      */

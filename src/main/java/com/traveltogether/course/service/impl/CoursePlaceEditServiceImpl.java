@@ -1,19 +1,31 @@
 package com.traveltogether.course.service.impl;
 
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.course.dto.request.CreateCoursePlacesRequestDto;
+import com.traveltogether.course.dto.request.CreateCoursePlanRequestDto;
 import com.traveltogether.course.dto.request.UpdateCoursePlaceRequestDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.entity.Course;
 import com.traveltogether.course.entity.CoursePlace;
 import com.traveltogether.course.enums.CourseSection;
+import com.traveltogether.course.event.CourseChangedEvent;
 import com.traveltogether.course.repository.CoursePlaceRepository;
 import com.traveltogether.course.repository.CourseRepository;
 import com.traveltogether.course.service.CoursePlaceEditService;
@@ -50,6 +62,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	private final BookmarkService bookmarkService;
 	private final ExpenseQueryService expenseQueryService;
 	private final TripService tripService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 일차에 장소 추가. 요청 순서대로 DINNER 맨 끝에 붙이고, 같은 장소도 한 줄 더 추가한다.
@@ -90,7 +103,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		courseRepository.flush();
 		// 같은 영속 객체에 장소·카테고리를 한 번에 채워, 응답을 만들 때 장소마다 조회가 나가지 않게 한다
 		courseRepository.findWithPlacesById(courseId);
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
@@ -117,7 +130,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 		for (CourseSection section : CourseSection.values()) {
 			assignPositions(section, getSortedPlaces(course, section, null));
 		}
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
@@ -144,18 +157,19 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 				assignPositions(section, getSortedPlaces(course, section, null));
 			}
 		}
-		return GetCourseResponseDto.from(course);
+		return publishChanged(tripId, GetCourseResponseDto.from(course));
 	}
 
 	/**
-	 * 여러 일차에 구간을 정해 장소 추가.
+	 * 여러 일차에 구간을 정해 장소 추가 또는 교체. 요청에 없는 일차는 건드리지 않는다.
 	 * 카드를 만든 뒤 여행 날짜나 지역이 바뀌었으면 아무것도 담지 않는다(COURSE_PLAN_OUTDATED).
-	 * 일차를 모두 course_id 순서로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어, 동시 요청끼리 교착 상태가 생기지 않게 한다.
+	 * 일차를 모두 course_id 순서(여행 날짜 수정과 같은 순서)로 먼저 잠그고 북마크를 한 번에 id 순서로 넣어,
+	 * 동시 요청끼리 교착 상태가 생기지 않게 한다.
 	 */
 	@Override
 	@Transactional
 	public List<GetCourseResponseDto> createCoursePlan(Long tripId, Long memberId,
-													   CreateCoursePlanRequestDto request) {
+		CreateCoursePlanRequestDto request) {
 		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested = new TreeMap<>();
 		Map<Long, LocalDate> confirmedDates = new HashMap<>();
 		for (CreateCoursePlanRequestDto.Day day : request.days()) {
@@ -163,55 +177,172 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 			requested.computeIfAbsent(day.courseId(), id -> new ArrayList<>()).addAll(day.places());
 		}
 
+		// 멤버를 확인하고 일차를 course_id 순서로 하나씩 잠근다. 잠금을 모두 얻은 뒤 멤버를 다시 확인한다(아래)
+		checkActiveMember(tripId, memberId);
 		Map<Long, Course> courses = new LinkedHashMap<>();
 		for (Map.Entry<Long, List<CreateCoursePlanRequestDto.Place>> entry : requested.entrySet()) {
-			Course course = getLockedCourse(tripId, entry.getKey(), memberId);
+			Course course = lockCourse(tripId, entry.getKey());
 			if (!Objects.equals(course.getDate(), confirmedDates.get(entry.getKey()))) {
 				throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
-			}
-			if (course.getCoursePlaces().size() + entry.getValue().size() > MAX_PLACES_PER_COURSE) {
-				throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
 			}
 			courses.put(entry.getKey(), course);
 		}
 
 		Map<Long, Place> places = new HashMap<>();
 		requested.values().forEach(items -> items.forEach(
-				item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
+			item -> places.computeIfAbsent(item.placeId(), placeService::getPlace)));
 		// 일차를 잠근 뒤에 여행을 잠근다
 		Long regionId = tripService.getRegionIdForUpdateCheck(tripId);
 		if (places.values().stream()
 			.anyMatch(place -> place.getRegion() == null || !Objects.equals(place.getRegion().getId(), regionId))) {
 			throw new CustomException(ErrorCode.COURSE_PLAN_OUTDATED);
 		}
+		// 잠금을 기다리는 사이 탈퇴·강퇴가 커밋됐으면 바꾸기 전에 거절한다
+		checkActiveMember(tripId, memberId);
 		bookmarkService.createBookmarksIfAbsent(tripId, new TreeSet<>(places.keySet()));
 
-		requested.forEach((courseId, items) -> {
-			Course course = courses.get(courseId);
-			for (CreateCoursePlanRequestDto.Place item : items) {
-				course.addCoursePlace(CoursePlace.builder()
-						.place(places.get(item.placeId()))
-						.section(item.section())
-						.position(getNextPosition(course, item.section()))
-						.build());
-			}
-		});
+		if (Boolean.TRUE.equals(request.replace())) {
+			replacePlaces(courses, requested, places);
+		} else {
+			requested.forEach((courseId, items) -> appendPlaces(courses.get(courseId), items, places));
+		}
 
 		courseRepository.flush();
-		return courses.values().stream()
-				.map(course -> {
-					courseRepository.findWithPlacesById(course.getId());
-					return GetCourseResponseDto.from(course);
-				})
-				.toList();
+		List<GetCourseResponseDto> responses = courses.values().stream()
+			.map(course -> {
+				courseRepository.findWithPlacesById(course.getId());
+				return GetCourseResponseDto.from(course);
+			})
+			.toList();
+		eventPublisher.publishEvent(CourseChangedEvent.of(tripId, responses));
+		return responses;
+	}
+
+	/** 구간 끝에 붙인다. 일차에 이미 담긴 장소는 건너뛴다 */
+	private void appendPlaces(Course course, List<CreateCoursePlanRequestDto.Place> items, Map<Long, Place> places) {
+		Set<Long> registered = course.getCoursePlaces().stream()
+			.map(coursePlace -> coursePlace.getPlace().getId())
+			.collect(Collectors.toSet());
+		List<CreateCoursePlanRequestDto.Place> added = items.stream()
+			.filter(item -> !registered.contains(item.placeId()))
+			.toList();
+		checkPlaceLimit(course.getCoursePlaces().size() + added.size());
+		for (CreateCoursePlanRequestDto.Place item : added) {
+			course.addCoursePlace(CoursePlace.builder()
+				.place(places.get(item.placeId()))
+				.section(item.section())
+				.position(getNextPosition(course, item.section()))
+				.build());
+		}
 	}
 
 	/**
-	 * 여행 멤버인지 확인하고 일차를 잠근다. 잠글 때 version이 1 오른다.
-	 * 일차의 장소를 바꾸는 동작(추가·삭제·옮기기)은 모두 이것으로 시작해 같은 순서로 잠근다.
+	 * 요청한 일차를 새 일정으로 바꾼다. 새 일정에도 있는 장소는 그 줄을 옮겨 써서 메모와 지출 연결을 남긴다.
+	 * 새 일정에 없는 장소는 지운다. 지출이 연결된 장소는 지우지 않고 구간의 새 장소 뒤에 둔다.
+	 */
+	private void replacePlaces(Map<Long, Course> courses,
+		Map<Long, List<CreateCoursePlanRequestDto.Place>> requested, Map<Long, Place> places) {
+		// 일차마다 새 일정 순서대로 다시 쓸 줄(새로 담을 자리는 null)
+		Map<Long, List<CoursePlace>> reused = new HashMap<>();
+		// 잠그는 순서를 맞추려고 id 순서로 모은다
+		Map<Long, CoursePlace> leftovers = new TreeMap<>();
+		requested.forEach((courseId, items) -> {
+			List<CoursePlace> remaining = new ArrayList<>(courses.get(courseId).getCoursePlaces());
+			remaining.sort(POSITION_ORDER);
+			List<CoursePlace> matched = new ArrayList<>();
+			for (CreateCoursePlanRequestDto.Place item : items) {
+				CoursePlace found = remaining.stream()
+					.filter(coursePlace -> Objects.equals(coursePlace.getPlace().getId(), item.placeId()))
+					.findFirst()
+					.orElse(null);
+				remaining.remove(found);
+				matched.add(found);
+			}
+			reused.put(courseId, matched);
+			remaining.forEach(coursePlace -> leftovers.put(coursePlace.getId(), coursePlace));
+		});
+
+		// 장소 삭제와 같이, 행을 잠근 뒤 지출을 확인한다. 바꾸기 전에 모두 확인한다
+		List<CoursePlace> removed = new ArrayList<>();
+		leftovers.forEach((coursePlaceId, coursePlace) -> {
+			coursePlaceRepository.findWithUpdateLockById(coursePlaceId);
+			if (!expenseQueryService.existsExpenseByCoursePlaceId(coursePlaceId)) {
+				removed.add(coursePlace);
+			}
+		});
+
+		requested.forEach((courseId, items) -> {
+			Course course = courses.get(courseId);
+			removed.stream()
+				.filter(coursePlace -> course.getCoursePlaces().contains(coursePlace))
+				.toList()
+				.forEach(course::removeCoursePlace);
+			List<CoursePlace> matched = reused.get(courseId);
+			// 새 일정에 없지만 지출 때문에 남은 줄
+			List<CoursePlace> kept = course.getCoursePlaces().stream()
+				.filter(coursePlace -> !matched.contains(coursePlace))
+				.sorted(POSITION_ORDER)
+				.toList();
+			checkPlaceLimit(kept.size() + items.size());
+
+			Map<CourseSection, Integer> positions = new EnumMap<>(CourseSection.class);
+			for (int i = 0; i < items.size(); i++) {
+				CreateCoursePlanRequestDto.Place item = items.get(i);
+				int position = positions.merge(item.section(), 1, Integer::sum);
+				CoursePlace existing = matched.get(i);
+				if (existing != null) {
+					existing.move(item.section(), position);
+				} else {
+					course.addCoursePlace(CoursePlace.builder()
+						.place(places.get(item.placeId()))
+						.section(item.section())
+						.position(position)
+						.build());
+				}
+			}
+			kept.forEach(coursePlace -> coursePlace.move(coursePlace.getSection(),
+				positions.merge(coursePlace.getSection(), 1, Integer::sum)));
+		});
+	}
+
+	private void checkPlaceLimit(int placeCount) {
+		if (placeCount > MAX_PLACES_PER_COURSE) {
+			throw new CustomException(ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED);
+		}
+	}
+
+	/**
+	 * 바뀐 일차를 이벤트로 남기고 그대로 돌려준다. 커밋된 뒤에만 같은 여행의 코스방으로 나간다.
+	 * HTTP 응답과 같은 객체라 version이 같아, 동작한 사람의 앱은 받은 메시지를 이미 가진 것으로 보고 무시한다
+	 */
+	private GetCourseResponseDto publishChanged(Long tripId, GetCourseResponseDto course) {
+		eventPublisher.publishEvent(CourseChangedEvent.of(tripId, course));
+		return course;
+	}
+
+	/**
+	 * 여행 멤버인지 확인하고 일차를 잠근 뒤, 멤버인지 한 번 더 확인한다. 잠글 때 version이 1 오른다.
+	 * 일차 하나의 장소를 바꾸는 동작(추가·삭제·옮기기)은 모두 이것으로 시작해 같은 순서(멤버 확인 → 일차 잠금)로 잠근다.
+	 * 다른 요청이 그 일차를 잡고 있어 기다리는 사이 탈퇴·강퇴가 커밋되면, 잠금을 얻은 뒤의 확인(READ COMMITTED)이 그것을 보고 거절한다.
+	 * 마지막 확인 뒤 커밋 전에 철회되는 경우까지 막으려면 멤버 행 잠금이 필요하다(팀 안건)
 	 */
 	private Course getLockedCourse(Long tripId, Long courseId, Long memberId) {
+		checkActiveMember(tripId, memberId);
+		Course course = lockCourse(tripId, courseId);
+		checkActiveMember(tripId, memberId);
+		return course;
+	}
+
+	/**
+	 * 여행의 현재 멤버가 아니면 FORBIDDEN. 일차의 장소를 바꾸는 동작은 일차를 잠그기 전과, 잠금을 모두 얻은 뒤
+	 * 바꾸기 전에 부른다. 앞의 확인은 멤버가 아닌 요청을 잠금 없이 빨리 거절하고, 뒤의 확인은 잠금을 기다리는 사이의 철회를 잡는다
+	 */
+	private void checkActiveMember(Long tripId, Long memberId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
+	}
+
+	/** 여행에 속한 일차를 잠근다(version +1). 없거나 다른 여행의 일차면 COURSE_NOT_FOUND */
+	private Course lockCourse(Long tripId, Long courseId) {
 		return courseRepository.findWithLockByIdAndTripId(courseId, tripId)
 			.orElseThrow(() -> new CustomException(ErrorCode.COURSE_NOT_FOUND));
 	}
