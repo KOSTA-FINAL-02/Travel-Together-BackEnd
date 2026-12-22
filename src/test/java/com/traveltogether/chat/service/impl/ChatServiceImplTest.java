@@ -18,32 +18,32 @@ import org.springframework.data.domain.Limit;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
-import com.traveltogether.chat.dto.response.DeleteSubscriptionsResponseDto;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
 import com.traveltogether.chat.entity.Message;
 import com.traveltogether.chat.enums.MessageType;
 import com.traveltogether.chat.repository.MessageRepository;
 import com.traveltogether.chat.service.impl.ChatServiceImpl.MessageCreatedEvent;
-import com.traveltogether.chat.service.impl.ChatServiceImpl.SubscriptionsDeletedEvent;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
-import com.traveltogether.global.response.BaseResponseDto;
-import com.traveltogether.global.websocket.TripSubscriptionManager;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.trip.service.TripService;
 
-/** 채팅 서비스 테스트. 저장소·여행 멤버 서비스·전송은 mock으로 대체한다 */
+/** 채팅 서비스 테스트. 저장소·여행·회원 서비스·전송은 mock으로 대체한다 */
 class ChatServiceImplTest {
 
 	private final MessageRepository messageRepository = mock(MessageRepository.class);
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
+	private final TripService tripService = mock(TripService.class);
+	private final MemberService memberService = mock(MemberService.class);
 	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final SimpMessageSendingOperations messagingTemplate = mock(SimpMessageSendingOperations.class);
-	private final TripSubscriptionManager tripSubscriptionManager = mock(TripSubscriptionManager.class);
 	private final ChatServiceImpl chatService = new ChatServiceImpl(messageRepository, tripMemberService,
-		eventPublisher, messagingTemplate, tripSubscriptionManager);
+		tripService, memberService, eventPublisher, messagingTemplate);
 
 	private final Trip trip = Trip.builder().tripName("제주 여행").duration(2).invitationCode("CODE").build();
 	private final Member member = Member.builder().email("jimin@test.com").nickname("지민").build();
@@ -54,12 +54,14 @@ class ChatServiceImplTest {
 		when(tripMemberService.getActiveTripMember(1L, 2L)).thenReturn(TripMember.createGuest(trip, member));
 		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		GetMessageResponseDto response = chatService.createMessage(2L, 1L, new CreateMessageRequestDto("안녕"));
+		chatService.createMessage(2L, 1L, new CreateMessageRequestDto("안녕"));
 
-		assertThat(response.messageType()).isEqualTo(MessageType.TEXT);
-		assertThat(response.nickname()).isEqualTo("지민");
-		assertThat(response.content()).isEqualTo("안녕");
-		verify(eventPublisher).publishEvent(new MessageCreatedEvent(1L, response));
+		ArgumentCaptor<MessageCreatedEvent> event = ArgumentCaptor.forClass(MessageCreatedEvent.class);
+		verify(eventPublisher).publishEvent(event.capture());
+		assertThat(event.getValue().tripId()).isEqualTo(1L);
+		assertThat(event.getValue().message().messageType()).isEqualTo(MessageType.TEXT);
+		assertThat(event.getValue().message().nickname()).isEqualTo("지민");
+		assertThat(event.getValue().message().content()).isEqualTo("안녕");
 		verifyNoInteractions(messagingTemplate);
 	}
 
@@ -110,12 +112,14 @@ class ChatServiceImplTest {
 		verifyNoInteractions(messageRepository);
 	}
 
-	/** SYSTEM 메시지는 보낸 회원 없이 저장하고 전송용 이벤트를 발행한다 */
+	/** 나가기·강퇴되면 "OO님이 나갔습니다." SYSTEM 메시지를 보낸 회원 없이 저장하고, 바로 보내지 않고 전송용 이벤트만 발행한다 */
 	@Test
-	void createSystemMessageTest() {
+	void createLeaveMessageTest() {
+		when(tripService.findTrip(1L)).thenReturn(trip);
+		when(memberService.getMember(2L)).thenReturn(member);
 		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		chatService.createSystemMessage(trip, "지민님이 들어왔습니다.");
+		chatService.createLeaveMessage(new TripMemberLeftEvent(1L, 2L));
 
 		ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
 		verify(messageRepository).save(saved.capture());
@@ -123,8 +127,20 @@ class ChatServiceImplTest {
 		assertThat(saved.getValue().getMember()).isNull();
 		ArgumentCaptor<MessageCreatedEvent> event = ArgumentCaptor.forClass(MessageCreatedEvent.class);
 		verify(eventPublisher).publishEvent(event.capture());
+		assertThat(event.getValue().tripId()).isEqualTo(1L);
 		assertThat(event.getValue().message().memberId()).isNull();
-		assertThat(event.getValue().message().content()).isEqualTo("지민님이 들어왔습니다.");
+		assertThat(event.getValue().message().content()).isEqualTo("지민님이 나갔습니다.");
+		verifyNoInteractions(messagingTemplate);
+	}
+
+	/** 여행 삭제로 나간 것이면 메시지를 남길 여행이 없으므로 저장도 전송도 하지 않는다 */
+	@Test
+	void createLeaveMessageDeletedTripTest() {
+		when(tripService.findTrip(1L)).thenThrow(new CustomException(ErrorCode.TRIP_NOT_FOUND));
+
+		chatService.createLeaveMessage(new TripMemberLeftEvent(1L, 2L));
+
+		verifyNoInteractions(messageRepository, eventPublisher);
 	}
 
 	/** 커밋 뒤 이벤트를 받으면 여행방 주소로 보낸다 */
@@ -135,26 +151,6 @@ class ChatServiceImplTest {
 		chatService.sendMessage(new MessageCreatedEvent(1L, message));
 
 		verify(messagingTemplate).convertAndSend("/topic/trips/1/messages", message);
-	}
-
-	/** 구독 해제는 바로 하지 않고 커밋 뒤 처리용 이벤트만 발행한다 */
-	@Test
-	void deleteSubscriptionsTest() {
-		chatService.deleteSubscriptions(1L, 2L);
-
-		verify(eventPublisher).publishEvent(new SubscriptionsDeletedEvent(1L, 2L));
-		verifyNoInteractions(tripSubscriptionManager, messagingTemplate);
-	}
-
-	/** 커밋 뒤 구독 해제는 TripSubscriptionManager에 맡기고, 본인에게 REMOVED_FROM_TRIP과 trip_id를 보낸다 */
-	@Test
-	void unsubscribeTest() {
-		chatService.unsubscribe(new SubscriptionsDeletedEvent(1L, 2L));
-
-		verify(tripSubscriptionManager).deleteSubscriptions(1L, 2L);
-		ErrorCode errorCode = ErrorCode.REMOVED_FROM_TRIP;
-		verify(messagingTemplate).convertAndSendToUser("2", "/queue/errors",
-			new BaseResponseDto<>(errorCode.getCode(), errorCode.getMessage(), DeleteSubscriptionsResponseDto.of(1L)));
 	}
 
 	private Message text(String content) {

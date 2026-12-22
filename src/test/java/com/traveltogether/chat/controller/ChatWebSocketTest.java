@@ -32,7 +32,6 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
-import com.traveltogether.chat.service.ChatService;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.service.MemberService;
@@ -71,9 +70,6 @@ class ChatWebSocketTest {
 
 	@Autowired
 	private TripRepository tripRepository;
-
-	@Autowired
-	private ChatService chatService;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -229,7 +225,7 @@ class ChatWebSocketTest {
 		assertThat(hostReceived.poll(1, TimeUnit.SECONDS)).isNull();
 	}
 
-	/** 구독 중에 강퇴되면 본인에게 40304가 가고, 그 뒤 여행방 메시지는 방장에게만 간다 */
+	/** 구독 중에 강퇴되면 방장에게 SYSTEM 메시지가, 본인에게 40304가 가고, 그 뒤 여행방 메시지는 방장에게만 간다 */
 	@Test
 	void deleteSubscriptionsTest() throws Exception {
 		StompSession host = connect(hostToken, new ErrorFrames());
@@ -239,14 +235,18 @@ class ChatWebSocketTest {
 		BlockingQueue<JsonNode> guestErrors = subscribe(guest, "/user/queue/errors");
 		Thread.sleep(SUBSCRIBE_WAIT_MS);
 
-		// 2번이 강퇴 처리에서 부를 순서를 그대로 흉내 낸다.
 		tripMemberService.deleteTripMemberByHost(hostId, guestId, tripId);
-		chatService.deleteSubscriptions(tripId, guestId);
 
+		JsonNode leaveMessage = hostReceived.poll(5, TimeUnit.SECONDS);
+		assertThat(leaveMessage).isNotNull();
+		assertThat(leaveMessage.get("message_type").asString()).isEqualTo("SYSTEM");
+		assertThat(leaveMessage.get("content").asString()).endsWith("님이 나갔습니다.");
 		JsonNode notice = guestErrors.poll(5, TimeUnit.SECONDS);
 		assertThat(notice).isNotNull();
 		assertThat(notice.get("code").asInt()).isEqualTo(40304);
 		assertThat(notice.get("data").get("trip_id").asLong()).isEqualTo(tripId);
+		// 나간 메시지 전송과 구독 해제는 둘 다 커밋 뒤라 순서가 정해져 있지 않아, 강퇴된 본인이 나간 메시지를 받았을 수도 있다.
+		guestReceived.clear();
 
 		host.send("/app/trips/" + tripId + "/messages", Map.of("content", "강퇴 뒤 메시지"));
 
@@ -255,6 +255,14 @@ class ChatWebSocketTest {
 		assertThat(message.get("content").asString()).isEqualTo("강퇴 뒤 메시지");
 		assertThat(guestReceived.poll(1, TimeUnit.SECONDS)).isNull();
 		assertThat(guest.isConnected()).isTrue();
+	}
+
+	/** 여행 삭제도 멤버마다 나가기 이벤트를 발행한다. 나간 메시지를 남길 여행이 없어도 삭제는 성공한다 */
+	@Test
+	void deleteTripTest() {
+		tripService.deleteTrip(hostId, tripId);
+
+		assertThat(tripRepository.findById(tripId)).isEmpty();
 	}
 
 	/**

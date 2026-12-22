@@ -61,11 +61,11 @@ public class Message extends BaseEntity {
 
 	/** 회원이 보낸 텍스트 메시지 */
 	public static Message createText(Trip trip, Member member, String content) {
-		return new Message(trip, member, MessageType.TEXT, content);
+		return Message.builder().trip(trip).member(member).messageType(MessageType.TEXT).content(content).build();
 	}
 
 	/** 서버가 남기는 알림 메시지. 보낸 회원이 없다 */
 	public static Message createSystem(Trip trip, String content) {
-		return new Message(trip, null, MessageType.SYSTEM, content);
+		return Message.builder().trip(trip).messageType(MessageType.SYSTEM).content(content).build();
 	}
 }
