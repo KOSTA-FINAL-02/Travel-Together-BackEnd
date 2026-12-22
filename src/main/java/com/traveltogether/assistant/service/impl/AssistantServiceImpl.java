@@ -21,13 +21,16 @@ import com.traveltogether.assistant.dto.request.CreateAssistantMessageRequestDto
 import com.traveltogether.assistant.dto.response.CoursePlanResponseDto;
 import com.traveltogether.assistant.dto.response.CreateAssistantMessageResponseDto;
 import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
+import com.traveltogether.assistant.dto.response.RecommendedPlaceResponseDto;
 import com.traveltogether.assistant.service.AssistantService;
 import com.traveltogether.assistant.tool.AssistantToolContext;
 import com.traveltogether.assistant.tool.CoursePlanTools;
+import com.traveltogether.assistant.tool.PlaceTools;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.trip.service.TripService;
 
 import lombok.RequiredArgsConstructor;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
@@ -48,20 +51,23 @@ public class AssistantServiceImpl implements AssistantService {
 		tripService.validateTripMember(memberId, tripId);
 
 		AtomicReference<CoursePlanResponseDto> coursePlan = new AtomicReference<>();
+		AtomicReference<List<PlaceTools.Recommendation>> recommendations = new AtomicReference<>();
 		String answer;
 		try {
 			answer = assistantChatClient.prompt()
 				.user(request.content())
 				.advisors(advisor -> advisor.param(MemoryAdvisor.CONVERSATION_ID, sessionId(memberId, tripId)))
 				.toolContext(Map.of(AssistantToolContext.MEMBER_ID, memberId, AssistantToolContext.TRIP_ID, tripId,
-					AssistantToolContext.COURSE_PLAN, coursePlan))
+					AssistantToolContext.COURSE_PLAN, coursePlan,
+					AssistantToolContext.RECOMMENDATIONS, recommendations))
 				.call()
 				.content();
 		} finally {
 			deleteIfLeft(memberId, tripId);
 		}
 
-		return CreateAssistantMessageResponseDto.of(toPlainText(answer), coursePlan.get());
+		return CreateAssistantMessageResponseDto.of(toPlainText(answer), coursePlan.get(),
+			RecommendedPlaceResponseDto.listOf(recommendations.get()));
 	}
 
 	@Override
@@ -76,9 +82,15 @@ public class AssistantServiceImpl implements AssistantService {
 		// 도구 호출 id별 일정 인자. 도구가 카드를 보여 줬다고 답한 것만 다음 답에 붙인다
 		Map<String, String> proposals = new HashMap<>();
 		String shownArguments = null;
+		// 추천은 그때 보여 준 결과를 그대로 다시 붙인다
+		List<RecommendedPlaceResponseDto> recommended = null;
 		for (SessionEvent event : sessionService.getEvents(sessionId)) {
 			if (event.getMessage() instanceof ToolResponseMessage tool) {
 				for (ToolResponseMessage.ToolResponse response : tool.getResponses()) {
+					if ("recommendNearCourse".equals(response.name())) {
+						List<RecommendedPlaceResponseDto> found = restoreRecommendations(response.responseData());
+						recommended = found != null ? found : recommended;
+					}
 					String arguments = proposals.remove(response.id());
 					if (arguments != null && response.responseData().contains("\"shown\":true")) {
 						shownArguments = arguments;
@@ -107,9 +119,22 @@ public class AssistantServiceImpl implements AssistantService {
 				plan = restoreCoursePlan(memberId, tripId, shownArguments);
 			}
 			shownArguments = null;
-			messages.add(new GetAssistantMessageResponseDto(event.getId(), isMine, isMine ? text : toPlainText(text), event.getTimestamp(), plan));
+			List<RecommendedPlaceResponseDto> places = isMine ? null : recommended;
+			recommended = null;
+			messages.add(new GetAssistantMessageResponseDto(event.getId(), isMine, isMine ? text : toPlainText(text),
+				event.getTimestamp(), plan, places));
 		}
 		return messages;
+	}
+
+	/** 도구 결과를 읽지 못하면(도구 실패 메시지 등) 카드 없이 보여 준다 */
+	private List<RecommendedPlaceResponseDto> restoreRecommendations(String responseData) {
+		try {
+			return RecommendedPlaceResponseDto.listOf(
+				jsonMapper.readValue(responseData, PlaceTools.RecommendResult.class).places());
+		} catch (JacksonException e) {
+			return null;
+		}
 	}
 
 	private CoursePlanResponseDto restoreCoursePlan(Long memberId, Long tripId, String arguments) {

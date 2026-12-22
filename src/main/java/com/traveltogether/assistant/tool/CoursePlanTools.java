@@ -32,9 +32,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CoursePlanTools {
 
-	/** 코스 등록 API가 일차마다 받는 장소 수, 하루 일정에 담을 수 있는 장소 수 */
+	/** 코스 등록 API가 일차마다 받는 장소 수 */
 	private static final int MAX_PLACES_PER_DAY = 10;
-	private static final int MAX_PLACES_PER_COURSE = 20;
 
 	private final TripService tripService;
 	private final CourseService courseService;
@@ -51,7 +50,7 @@ public class CoursePlanTools {
 
 	/**
 	 * isRestore는 저장해 둔 카드를 다시 만들 때만 true. 예전 일정이 사라지지 않게,
-	 * 중복 장소와 이미 담긴 곳까지 합친 장소 수는 새 제안에서만 검사한다
+	 * 중복 장소는 새 제안에서만 검사한다
 	 */
 	private ProposeResult propose(List<DayPlan> days, boolean onlyRequestedDays, boolean isRestore,
 		ToolContext context) {
@@ -84,9 +83,8 @@ public class CoursePlanTools {
 				return ProposeResult.rejected(plan.day() + "일차는 없거나 두 번 들어 있습니다.");
 			}
 			List<PlanPlace> places = plan.places();
-			if (places == null || places.isEmpty() || places.size() > MAX_PLACES_PER_DAY
-				|| !isRestore && course.places().size() + places.size() > MAX_PLACES_PER_COURSE) {
-				return ProposeResult.rejected(plan.day() + "일차의 장소 수가 맞지 않습니다. 하루 1~10곳이고, 이미 담긴 곳까지 20곳을 넘을 수 없습니다.");
+			if (places == null || places.isEmpty() || places.size() > MAX_PLACES_PER_DAY) {
+				return ProposeResult.rejected(plan.day() + "일차의 장소 수가 맞지 않습니다. 하루 1~10곳입니다.");
 			}
 
 			List<CoursePlanResponseDto.Place> resolved = new ArrayList<>();

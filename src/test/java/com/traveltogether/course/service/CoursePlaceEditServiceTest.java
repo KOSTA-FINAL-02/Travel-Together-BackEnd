@@ -12,8 +12,10 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.traveltogether.course.entity.Course;
+import com.traveltogether.course.entity.CoursePlace;
 import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.course.repository.CoursePlaceRepository;
 import com.traveltogether.course.repository.CourseRepository;
@@ -38,7 +40,9 @@ class CoursePlaceEditServiceTest {
 	private final PlaceService placeService = mock(PlaceService.class);
 	private final TripService tripService = mock(TripService.class);
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
+	private final ExpenseQueryService expenseQueryService = mock(ExpenseQueryService.class);
 	private final Course course = Course.builder().day(1).build();
+	private boolean replace;
 
 	/** 일차를 잠그는 사이 탈퇴·강퇴가 커밋되면(첫 확인은 통과, 잠금 뒤 확인에서 멤버 아님) 아무것도 담지 않는다 */
 	@Test
@@ -67,6 +71,58 @@ class CoursePlaceEditServiceTest {
 				org.assertj.core.groups.Tuple.tuple(11L, CourseSection.MORNING, 1),
 				org.assertj.core.groups.Tuple.tuple(12L, CourseSection.LUNCH, 1),
 				org.assertj.core.groups.Tuple.tuple(13L, CourseSection.LUNCH, 2));
+	}
+
+	/** 추가는 일차에 이미 담긴 장소를 다시 넣지 않고 다른 장소는 남긴다 */
+	@Test
+	void createCoursePlanSkipRegisteredTest() {
+		givenPlan(1L);
+		givenRegistered(1L, 11L, "메모");
+		givenRegistered(2L, 14L, null);
+
+		register(DATE);
+
+		assertThat(course.getCoursePlaces())
+			.extracting(place -> place.getPlace().getId())
+			.containsExactlyInAnyOrder(11L, 14L, 12L, 13L);
+	}
+
+	/** 교체는 새 일정에 없는 장소를 지우고, 겹치는 장소의 메모와 지출이 연결된 장소는 남긴다 */
+	@Test
+	void createCoursePlanReplaceTest() {
+		givenPlan(1L);
+		givenRegistered(1L, 13L, "메모");
+		givenRegistered(2L, 14L, null);
+		givenRegistered(3L, 15L, null);
+		when(expenseQueryService.existsExpenseByCoursePlaceId(3L)).thenReturn(true);
+		replace = true;
+
+		register(DATE);
+
+		assertThat(course.getCoursePlaces())
+			.extracting(place -> place.getPlace().getId(), place -> place.getSection(), place -> place.getPosition(),
+				place -> place.getDescription())
+			.containsExactlyInAnyOrder(
+				org.assertj.core.groups.Tuple.tuple(11L, CourseSection.MORNING, 1, null),
+				org.assertj.core.groups.Tuple.tuple(12L, CourseSection.LUNCH, 1, null),
+				org.assertj.core.groups.Tuple.tuple(13L, CourseSection.LUNCH, 2, "메모"),
+				org.assertj.core.groups.Tuple.tuple(15L, CourseSection.DINNER, 1, null));
+	}
+
+	private void givenRegistered(long coursePlaceId, long placeId, String description) {
+		Place place = mock(Place.class);
+		when(place.getId()).thenReturn(placeId);
+		Category category = mock(Category.class);
+		when(category.getCode()).thenReturn(CategoryCode.FOOD);
+		when(place.getCategory()).thenReturn(category);
+		CoursePlace coursePlace = CoursePlace.builder()
+			.place(place)
+			.section(CourseSection.DINNER)
+			.position((int)coursePlaceId)
+			.description(description)
+			.build();
+		ReflectionTestUtils.setField(coursePlace, "id", coursePlaceId);
+		course.addCoursePlace(coursePlace);
 	}
 
 	/** 카드를 만든 뒤 여행 날짜가 바뀌었으면 담지 않는다 */
@@ -112,11 +168,11 @@ class CoursePlaceEditServiceTest {
 
 	private void register(LocalDate confirmedDate) {
 		new CoursePlaceEditServiceImpl(courseRepository, mock(CoursePlaceRepository.class),
-			tripMemberService, placeService, mock(BookmarkService.class), mock(ExpenseQueryService.class),
+			tripMemberService, placeService, mock(BookmarkService.class), expenseQueryService,
 			tripService, mock(ApplicationEventPublisher.class))
 			.createCoursePlan(3L, 7L, new CreateCoursePlanRequestDto(List.of(new CreateCoursePlanRequestDto.Day(100L,
 				confirmedDate, List.of(new CreateCoursePlanRequestDto.Place(11L, CourseSection.MORNING),
 					new CreateCoursePlanRequestDto.Place(12L, CourseSection.LUNCH),
-					new CreateCoursePlanRequestDto.Place(13L, CourseSection.LUNCH))))));
+					new CreateCoursePlanRequestDto.Place(13L, CourseSection.LUNCH)))), replace));
 	}
 }

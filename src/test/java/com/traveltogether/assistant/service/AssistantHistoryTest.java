@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
@@ -22,6 +23,7 @@ import com.traveltogether.assistant.dto.response.CoursePlanResponseDto;
 import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
 import com.traveltogether.assistant.service.impl.AssistantServiceImpl;
 import com.traveltogether.assistant.tool.CoursePlanTools;
+import com.traveltogether.assistant.tool.PlaceTools;
 import com.traveltogether.trip.service.TripService;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -56,6 +58,39 @@ class AssistantHistoryTest {
 			.containsExactly("전주 여행", "전주\n코스에 등록 할까요?");
 		assertThat(messages.getFirst().isMine()).isTrue();
 		assertThat(messages.getLast().coursePlan()).isSameAs(plan);
+	}
+
+	/** 장소를 추천한 답에는 그때의 도구 결과로 카드를 다시 붙이고, 다른 말에는 붙이지 않는다 */
+	@Test
+	void getRecommendedPlacesTest() {
+		SessionService sessionService = mock(SessionService.class);
+		when(sessionService.findById("3:7")).thenReturn(mock(Session.class));
+		AssistantMessage call = AssistantMessage.builder()
+			.content("")
+			.toolCalls(List.of(new AssistantMessage.ToolCall("c1", "function", "recommendNearCourse", "{}")))
+			.build();
+		String data = JsonMapper.builder().build().writeValueAsString(new PlaceTools.RecommendResult(null,
+			List.of(new PlaceTools.Recommendation(11L, "빵집", "주소", null, 2, "경기전", 200, true, 1,
+				Map.of("맛있어요", 1L), List.of()))));
+		ToolResponseMessage response = ToolResponseMessage.builder()
+			.responses(List.of(new ToolResponseMessage.ToolResponse("c1", "recommendNearCourse", data)))
+			.build();
+		List<SessionEvent> events = List.of(event(new UserMessage("빵집")), event(call), event(response),
+			event(new AssistantMessage("가까운 곳이에요.")), event(new UserMessage("고마워")),
+			event(new AssistantMessage("네.")));
+		when(sessionService.getEvents("3:7")).thenReturn(events);
+
+		List<GetAssistantMessageResponseDto> messages = new AssistantServiceImpl(mock(ChatClient.class),
+			mock(TripService.class), sessionService, mock(CoursePlanTools.class), JsonMapper.builder().build())
+			.getAssistantMessages(7L, 3L);
+
+		assertThat(messages.get(1).recommendedPlaces()).singleElement()
+			.satisfies(place -> {
+				assertThat(place.placeName()).isEqualTo("빵집");
+				assertThat(place.distanceMeters()).isEqualTo(200);
+				assertThat(place.reviewChips()).containsExactly("맛있어요");
+			});
+		assertThat(messages.getLast().recommendedPlaces()).isNull();
 	}
 
 	private SessionEvent event(Message message) {

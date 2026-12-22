@@ -4,9 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -109,24 +106,6 @@ class CoursePlanToolsTest {
 		assertThat(rejected.shown()).isFalse();
 		assertThat(rejected.message()).contains("두 번");
 		assertThat(tools().restoreCoursePlan(7L, 3L, repeated)).isNotNull();
-	}
-
-	/** 등록해서 자리가 모자라진 일차도, 저장해 둔 카드는 다시 만든다. 새 제안은 거절한다 */
-	@Test
-	void restoreCoursePlanAfterRegisterTest() {
-		givenTrip();
-		GetCoursePlaceResponseDto registered = mock(GetCoursePlaceResponseDto.class);
-		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(
-			new GetCourseResponseDto(100L, 1, null, 0L, Collections.nCopies(11, registered))));
-		List<CoursePlanTools.PlanPlace> places = new ArrayList<>();
-		for (long id = 11L; id <= 20L; id++) {
-			givenPlace(id, 1L);
-			places.add(new CoursePlanTools.PlanPlace(id, CourseSection.LUNCH, "점심"));
-		}
-		List<CoursePlanTools.DayPlan> days = List.of(new CoursePlanTools.DayPlan(1, places));
-
-		assertThat(tools().proposeCourse(days, null, context).shown()).isFalse();
-		assertThat(tools().restoreCoursePlan(7L, 3L, days)).isNotNull();
 	}
 
 	private CoursePlanTools tools() {
