@@ -326,6 +326,20 @@ class ExpenseServiceImplTest {
 		verify(expenseRepository, never()).delete(any());
 	}
 
+	/** 완료 처리된 정산이 있으면 결제자라도 삭제할 수 없고 정산도 남는다 */
+	@Test
+	void deleteExpenseSettledTest() {
+		givenActiveMembers(1L, 2L);
+		givenExpense(1L, 1L);
+		when(settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(10L)).thenReturn(true);
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SETTLED_EXPENSE));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+		verify(expenseRepository, never()).delete(any());
+	}
+
 	/** 해당 여행에 지출이 없으면 EXPENSE_NOT_FOUND 예외가 난다 */
 	@Test
 	void deleteExpenseNotFoundTest() {

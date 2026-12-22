@@ -59,6 +59,7 @@ public enum ErrorCode {
 	VOTE_ENDED(40904, HttpStatus.CONFLICT, "마감된 투표입니다."),
 	COURSE_PLAN_OUTDATED(40906, HttpStatus.CONFLICT, "여행 날짜나 지역이 바뀌어 등록할 수 없습니다. 일정을 다시 요청해 주세요."),
 	COURSE_PLACE_HAS_EXPENSE(40905, HttpStatus.CONFLICT, "지출이 연결된 장소는 삭제할 수 없습니다."),
+	SETTLED_EXPENSE(40907, HttpStatus.CONFLICT, "정산이 완료된 지출은 삭제할 수 없습니다."),
 
 	// 415 Unsupported Media Type
 	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),

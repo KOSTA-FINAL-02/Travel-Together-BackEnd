@@ -81,8 +81,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 	/**
 	 * 지출 삭제
-	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 다음 날 하는 방향이라 시작일 이후에도 삭제를 막지 않는다
-	 * (정산 완료 건이 생기면 그때 삭제 제한을 정한다)
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 다음 날 하는 방향이라 시작일 이후에도 삭제를 막지 않는다.
+	 * 다만 완료 처리된 정산이 하나라도 있으면 SETTLED_EXPENSE로 거절한다
 	 */
 	@Override
 	@Transactional
@@ -90,6 +90,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
 		validatePayer(expense, memberId);
+		// 이미 주고받은 돈의 기록이 사라지지 않도록 지우기 전에 확인한다
+		if (settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(expenseId)) {
+			throw new CustomException(ErrorCode.SETTLED_EXPENSE);
+		}
 
 		settlementRepository.deleteByExpenseId(expenseId);
 		expenseRepository.delete(expense);
