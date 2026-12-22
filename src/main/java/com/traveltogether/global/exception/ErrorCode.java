@@ -19,6 +19,7 @@ public enum ErrorCode {
 	INVALID_VOTE_OPTION(40006, HttpStatus.BAD_REQUEST, "투표 항목이 올바르지 않습니다."),
 	INVALID_VOTE_END_AT(40007, HttpStatus.BAD_REQUEST, "마감 시각은 지금 이후여야 합니다."),
 	MULTIPLE_CHOICE_NOT_ALLOWED(40008, HttpStatus.BAD_REQUEST, "여러 항목을 고를 수 없는 투표입니다."),
+	WRONG_PASSWORD(40009, HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
 
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
