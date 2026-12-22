@@ -4,11 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
-import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 
-/** 지출 서비스: 지출 등록·수정·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 */
+/** 지출 서비스: 지출 등록·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 */
 public interface ExpenseService {
 
 	/**
@@ -19,14 +18,6 @@ public interface ExpenseService {
 	 * @return 등록된 지출 id
 	 */
 	Long createExpense(Long memberId, Long tripId, CreateExpenseRequestDto requestDto);
-
-	/**
-	 * 지출 수정 및 정산 내역 재저장
-	 * 여행이 진행 중일 때도 수정은 가능하다. 결제자 본인만 수정할 수 있다
-	 *
-	 * @return 수정된 지출 id
-	 */
-	Long updateExpense(Long memberId, Long tripId, Long expenseId, UpdateExpenseRequestDto requestDto);
 
 	/**
 	 * 지출 삭제
