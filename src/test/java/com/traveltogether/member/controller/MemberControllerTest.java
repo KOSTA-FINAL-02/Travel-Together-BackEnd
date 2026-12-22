@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.traveltogether.global.exception.GlobalExceptionHandler;
+import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.repository.MemberRepository;
@@ -43,7 +44,7 @@ class MemberControllerTest {
 	@BeforeEach
 	void setUp() {
 		MemberService memberService = new MemberServiceImpl(memberRepository, passwordEncoder,
-			new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!"));
+			new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!"), mock(KakaoClient.class));
 		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();

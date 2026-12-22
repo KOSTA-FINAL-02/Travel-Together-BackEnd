@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
@@ -29,9 +31,16 @@ public class MemberServiceImpl implements MemberService {
 	/** Member.email 컬럼 길이와 같아야 한다. */
 	private static final int MAX_EMAIL_LENGTH = 254;
 
+	/** Member.nickname 컬럼 길이와 같아야 한다. */
+	private static final int MAX_NICKNAME_LENGTH = 20;
+
+	/** 카카오에서 닉네임을 받지 못했을 때 쓰는 닉네임 */
+	private static final String DEFAULT_NICKNAME = "여행자";
+
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
+	private final KakaoClient kakaoClient;
 
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
@@ -67,8 +76,53 @@ public class MemberServiceImpl implements MemberService {
 	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
 		return memberRepository.findByEmail(normalize(request.email()))
 			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
-			.map(member -> LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail())))
+			.map(this::createLoginResponse)
 			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
+	}
+
+	/**
+	 * 카카오 토큰을 확인하고 카카오 회원번호로 로그인시킨다. 처음 온 회원번호면 가입시킨다.
+	 * DB를 한 번 조회하면 요청이 끝날 때까지 연결을 잡고 있다(open-in-view 기본 설정).
+	 * 카카오 응답을 기다리는 동안 연결을 잡지 않도록 카카오 호출을 모두 끝낸 뒤 조회하고, @Transactional도 붙이지 않는다.
+	 */
+	@Override
+	public LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request) {
+		Long kakaoId = kakaoClient.fetchKakaoId(request.accessToken());
+		String kakaoNickname = kakaoClient.fetchNickname(request.accessToken());
+		Member member = memberRepository.findByKakaoId(kakaoId)
+			.orElseGet(() -> createKakaoMember(kakaoId, kakaoNickname));
+		return createLoginResponse(member);
+	}
+
+	/** 카카오 회원을 저장한다. 이메일과 비밀번호는 비워 둔다 */
+	private Member createKakaoMember(Long kakaoId, String kakaoNickname) {
+		Member member = Member.builder()
+			.kakaoId(kakaoId)
+			.nickname(toNickname(kakaoNickname))
+			.build();
+		try {
+			return memberRepository.saveAndFlush(member);
+		} catch (DataIntegrityViolationException exception) {
+			// 같은 사람의 첫 로그인이 동시에 들어오면 UNIQUE 제약에 걸린다. 먼저 저장된 회원으로 로그인시킨다.
+			return memberRepository.findByKakaoId(kakaoId).orElseThrow(() -> exception);
+		}
+	}
+
+	/** 카카오 닉네임을 컬럼 길이에 맞춘다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
+	private String toNickname(String kakaoNickname) {
+		if (kakaoNickname == null || kakaoNickname.isBlank()) {
+			return DEFAULT_NICKNAME;
+		}
+		String nickname = kakaoNickname.strip();
+		if (nickname.codePointCount(0, nickname.length()) <= MAX_NICKNAME_LENGTH) {
+			return nickname;
+		}
+		return nickname.substring(0, nickname.offsetByCodePoints(0, MAX_NICKNAME_LENGTH));
+	}
+
+	/** 액세스 토큰을 발급해 로그인 응답을 만든다 */
+	private LoginMemberResponseDto createLoginResponse(Member member) {
+		return LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail()));
 	}
 
 	/**

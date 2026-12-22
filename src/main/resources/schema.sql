@@ -43,9 +43,12 @@ CREATE TABLE IF NOT EXISTS member (
     member_name VARCHAR(20),
     bank_code   VARCHAR(3),
     account_num VARCHAR(30),
+    kakao_id    BIGINT UNIQUE,
     created_at  TIMESTAMP    NOT NULL DEFAULT now(),
     updated_at  TIMESTAMP    NOT NULL DEFAULT now()
 );
+-- kakao_id: 카카오 회원번호 (이메일로 가입한 회원은 NULL)
+ALTER TABLE member ADD COLUMN IF NOT EXISTS kakao_id BIGINT UNIQUE;
 
 -- 이미 만든 DB용
 ALTER TABLE member ADD COLUMN IF NOT EXISTS bank_code VARCHAR(3);

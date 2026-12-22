@@ -35,7 +35,8 @@ public class SecurityConfig {
 			.logout(AbstractHttpConfigurer::disable)
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login",
+					"/api/v1/members/login/kakao").permitAll()
 				.requestMatchers("/error").permitAll()
 				// 채팅 웹소켓 연결. 인증은 연결 뒤 STOMP CONNECT 프레임에서 한다(StompAuthChannelInterceptor).
 				.requestMatchers("/ws").permitAll()
