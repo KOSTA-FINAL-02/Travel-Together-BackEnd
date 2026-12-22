@@ -4,11 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
-import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 
-/** 지출 서비스: 지출 등록·수정·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 */
+/** 지출 서비스: 지출 등록·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 */
 public interface ExpenseService {
 
 	/**
@@ -21,16 +20,9 @@ public interface ExpenseService {
 	Long createExpense(Long memberId, Long tripId, CreateExpenseRequestDto requestDto);
 
 	/**
-	 * 지출 수정 및 정산 내역 재저장
-	 * 여행이 진행 중일 때도 수정은 가능하다. 결제자 본인만 수정할 수 있다
-	 *
-	 * @return 수정된 지출 id
-	 */
-	Long updateExpense(Long memberId, Long tripId, Long expenseId, UpdateExpenseRequestDto requestDto);
-
-	/**
 	 * 지출 삭제
-	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다.
+	 * 완료 처리된 정산이 하나라도 있으면 삭제할 수 없다
 	 */
 	void deleteExpense(Long memberId, Long tripId, Long expenseId);
 
@@ -42,8 +34,6 @@ public interface ExpenseService {
 	 * @param date 조회할 날짜(yyyy-MM-dd), 전체 조회면 null
 	 */
 	List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date);
-
-
 
 	/**
 	 * 여행 본인 예산 입력·수정
@@ -69,5 +59,4 @@ public interface ExpenseService {
 	 * @return 내가 쓴 돈(spent_amount), 나의 총 예산(budget), 사용 비율(usage_rate)
 	 */
 	GetExpenseSummaryResponseDto getExpenseSummary(Long memberId, Long tripId);
-
 }

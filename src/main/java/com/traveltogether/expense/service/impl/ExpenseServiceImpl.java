@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
-import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
@@ -29,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 지출 등록·예산 입력·수정 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
+/** 지출 등록·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
 @Service
 @RequiredArgsConstructor
 public class ExpenseServiceImpl implements ExpenseService {
@@ -81,42 +80,9 @@ public class ExpenseServiceImpl implements ExpenseService {
 	}
 
 	/**
-	 * 지출 수정 및 정산 내역 재저장
-	 * 여행이 시작된 이후에도 수정은 허용한다. 결제자 본인만 수정할 수 있다
-	 */
-	@Override
-	@Transactional
-	public Long updateExpense(Long memberId, Long tripId, Long expenseId, UpdateExpenseRequestDto requestDto) {
-		tripMemberService.getActiveTripMember(tripId, memberId);
-		// 동일 지출에 대한 동시 수정이 정산 행을 섞지 않도록 부모 지출 행을 잠근다
-		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
-		validatePayer(expense, memberId);
-
-		int total = requestDto.amount().intValueExact();
-
-		// 코스 장소를 연결했다면 이 여행에 속한 장소여야 한다
-		if (requestDto.coursePlaceId() != null) {
-			coursePlaceService.getCoursePlace(tripId, requestDto.coursePlaceId());
-		}
-
-		// 분담자 검증 및 금액 계산
-		Map<Long, Member> activeMembers = getActiveMembers(tripId);
-		List<SplitRequestDto> splits = requestDto.splitWithUserId();
-		validateSplitMembers(splits, activeMembers.keySet());
-		Map<Long, Integer> shares = useGivenShares(total, splits);
-
-		expense.update(requestDto.coursePlaceId(), requestDto.title(), total, requestDto.date());
-
-		// 기존 정산 내역을 지우고 변경된 분담 내역으로 다시 저장한다
-		settlementRepository.deleteByExpenseId(expenseId);
-		saveSettlements(expense, memberId, activeMembers, shares);
-		return expense.getId();
-	}
-
-	/**
 	 * 지출 삭제
-	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 다음 날 하는 방향이라 시작일 이후에도 삭제를 막지 않는다
-	 * (정산 완료 건이 생기면 그때 삭제·수정 제한을 정한다)
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 다음 날 하는 방향이라 시작일 이후에도 삭제를 막지 않는다.
+	 * 다만 완료 처리된 정산이 하나라도 있으면 SETTLED_EXPENSE로 거절한다
 	 */
 	@Override
 	@Transactional
@@ -124,6 +90,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
 		validatePayer(expense, memberId);
+		// 이미 주고받은 돈의 기록이 사라지지 않도록 지우기 전에 확인한다
+		if (settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(expenseId)) {
+			throw new CustomException(ErrorCode.SETTLED_EXPENSE);
+		}
 
 		settlementRepository.deleteByExpenseId(expenseId);
 		expenseRepository.delete(expense);
@@ -233,8 +203,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 				settlementsByExpenseId.getOrDefault(expense.getId(), List.of())))
 			.toList();
 	}
-
-
 
 	/**
 	 * 여행 본인 예산 입력·수정

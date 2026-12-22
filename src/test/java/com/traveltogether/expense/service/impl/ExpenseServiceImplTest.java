@@ -20,7 +20,6 @@ import org.mockito.ArgumentCaptor;
 import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
-import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
@@ -302,38 +301,6 @@ class ExpenseServiceImplTest {
 		return expense;
 	}
 
-	/** 여행이 시작된 이후에도 지출 수정은 가능하고 기존 정산을 삭제한 뒤 새 부담액으로 다시 저장한다 */
-	@Test
-	void updateExpenseAfterTripStartTest() {
-		givenActiveMembers(1L, 2L);
-		Expense expense = givenExpense(1L, 1L);
-		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
-			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
-
-		expenseService.updateExpense(1L, 1L, 10L, updateDto);
-
-		assertThat(expense.getTitle()).isEqualTo("김밥");
-		assertThat(expense.getAmount()).isEqualTo(4000);
-		verify(settlementRepository).deleteByExpenseId(10L);
-		List<Settlement> settlements = savedSettlements();
-		assertThat(settlements).hasSize(1);
-		assertThat(settlements.get(0).getAmount()).isEqualTo(2000);
-	}
-
-	/** 결제자가 아니면 지출을 수정할 수 없다 */
-	@Test
-	void updateExpenseNotPayerTest() {
-		givenActiveMembers(2L, 1L);
-		givenExpense(1L, 1L);
-		UpdateExpenseRequestDto updateDto = new UpdateExpenseRequestDto("김밥", BigDecimal.valueOf(4000),
-			LocalDate.now(), null, List.of(split(1L, 2000), split(2L, 2000)));
-
-		assertThatThrownBy(() -> expenseService.updateExpense(2L, 1L, 10L, updateDto))
-			.isInstanceOfSatisfying(CustomException.class,
-				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
-		verify(settlementRepository, never()).deleteByExpenseId(any());
-	}
-
 	/** 결제자 본인은 여행 시작 여부와 상관없이 지출과 정산 내역을 삭제할 수 있다 */
 	@Test
 	void deleteExpenseTest() {
@@ -355,6 +322,20 @@ class ExpenseServiceImplTest {
 		assertThatThrownBy(() -> expenseService.deleteExpense(2L, 1L, 10L))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+		verify(expenseRepository, never()).delete(any());
+	}
+
+	/** 완료 처리된 정산이 있으면 결제자라도 삭제할 수 없고 정산도 남는다 */
+	@Test
+	void deleteExpenseSettledTest() {
+		givenActiveMembers(1L, 2L);
+		givenExpense(1L, 1L);
+		when(settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(10L)).thenReturn(true);
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SETTLED_EXPENSE));
 		verify(settlementRepository, never()).deleteByExpenseId(any());
 		verify(expenseRepository, never()).delete(any());
 	}

@@ -5,7 +5,6 @@ import java.util.List;
 
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.UpdateBudgetRequestDto;
-import com.traveltogether.expense.dto.request.UpdateExpenseRequestDto;
 import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.service.ExpenseService;
@@ -27,12 +26,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 지출 API: 지출 등록·조회·수정·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정, 본인 지출 요약 조회 */
+/** 지출 API: 지출 등록·조회·삭제와 정산 내역 저장, 여행 멤버 본인의 예산 입력·수정, 본인 지출 요약 조회 */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
 public class ExpenseController {
-	/** 예산 처리를 맡는 서비스 */
+	/** 지출·예산 처리를 맡는 서비스 */
 	private final ExpenseService expenseService;
 
 	/**
@@ -72,20 +71,9 @@ public class ExpenseController {
 	}
 
 	/**
-	 * 지출 수정 및 정산 내역 재저장
-	 * 여행이 시작된 이후에도 수정은 가능하다. 결제자 본인만 수정할 수 있다
-	 */
-	@PatchMapping("/expenses/{expense_id}")
-	public ResponseEntity<BaseResponseDto<Long>> updateExpense(@AuthenticationPrincipal CustomMemberDetails member,
-		@PathVariable("trip_id") Long tripId, @PathVariable("expense_id") Long expenseId,
-		@Valid @RequestBody UpdateExpenseRequestDto requestDto) {
-
-		return BaseResponseDto.ok(expenseService.updateExpense(member.memberId(), tripId, expenseId, requestDto));
-	}
-
-	/**
 	 * 지출 삭제
-	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다
+	 * 결제자 본인만 삭제할 수 있다. 정산은 여행이 끝난 뒤에 하므로 시작일 제한은 없다.
+	 * 완료 처리된 정산이 하나라도 있으면 삭제할 수 없다
 	 */
 	@DeleteMapping("/expenses/{expense_id}")
 	public ResponseEntity<BaseResponseDto<Void>> deleteExpense(@AuthenticationPrincipal CustomMemberDetails member,
