@@ -15,13 +15,34 @@ java {
 
 repositories {
 	mavenCentral()
+	// GeoTools and the libraries it needs that are not on Maven Central: reads the legal-dong boundary SHP in ingest
+	maven { url = 'https://repo.osgeo.org/repository/release/' }
 }
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-websocket'
+	// AOP request / service logging (global/aop/LogAspect)
+	implementation 'org.springframework.boot:spring-boot-starter-aspectj'
+	implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.3'
+	implementation 'org.springframework.boot:spring-boot-starter-restclient'
+	implementation 'org.geotools:gt-shapefile:35.3'
+	// implementation (not runtimeOnly): PlaceSnapshotLoader uses the driver's COPY API
+	implementation 'org.postgresql:postgresql'
+	// AI assistant (Spring AI): OpenAI chat and embedding, conversation session in PostgreSQL, pgvector search
+	implementation platform('org.springframework.ai:spring-ai-bom:2.1.1')
+	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+	implementation 'org.springframework.ai:spring-ai-starter-model-session-jdbc'
+	implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'

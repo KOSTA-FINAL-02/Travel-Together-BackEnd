@@ -1,0 +1,80 @@
+# When main changes: build the jar, push the image to Docker Hub, then restart the server on EC2.
+# Secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One deploy at a time
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/travel-together-backend:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      # Tests are run on each developer's PC before the pull request
+      - name: Build the jar
+        run: ./gradlew bootJar
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push the image
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # .env and place-snapshot are already on the server and are not sent from here
+      - name: Send the compose and nginx files to EC2
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "compose.prod.yml,nginx/default.conf"
+          target: "~/travel-together"
+
+      - name: Restart the server on EC2
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/travel-together
+            echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+            docker compose -f compose.prod.yml pull
+            docker compose -f compose.prod.yml down
+            docker compose -f compose.prod.yml up -d
+            docker logout
+            docker image prune -f
+            # Wait up to 5 minutes for Spring. An API that needs login answers 401 when nginx and Spring both work.
+            for i in $(seq 60); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/members/me || true)
+              if [ "$code" = 401 ]; then echo "Server is up"; exit 0; fi
+              sleep 5
+            done
+            echo "Server did not start (last HTTP code: $code). Check the app log on the server."
+            exit 1

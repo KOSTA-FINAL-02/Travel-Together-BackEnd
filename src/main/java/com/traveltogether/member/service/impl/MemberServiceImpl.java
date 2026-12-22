@@ -1,0 +1,189 @@
+package com.traveltogether.member.service.impl;
+
+import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
+import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
+import java.util.Locale;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.client.KakaoClient;
+import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.response.GetMemberResponseDto;
+import com.traveltogether.member.dto.response.LoginMemberResponseDto;
+import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.repository.MemberRepository;
+import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.member.service.MemberService;
+
+import lombok.RequiredArgsConstructor;
+
+/** MemberService 구현체 */
+@Service
+@RequiredArgsConstructor
+public class MemberServiceImpl implements MemberService {
+
+	/** Member.email 컬럼 길이와 같아야 한다. */
+	private static final int MAX_EMAIL_LENGTH = 254;
+
+	/** Member.nickname 컬럼 길이와 같아야 한다. */
+	private static final int MAX_NICKNAME_LENGTH = 20;
+
+	/** 카카오에서 닉네임을 받지 못했을 때 쓰는 닉네임 */
+	private static final String DEFAULT_NICKNAME = "여행자";
+
+	private final MemberRepository memberRepository;
+	private final PasswordEncoder passwordEncoder;
+	private final JwtProvider jwtProvider;
+	private final KakaoClient kakaoClient;
+
+	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
+	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
+	/** 이메일 중복을 확인하고 비밀번호를 암호화해 저장한 뒤 회원 id를 반환한다 */
+	@Override
+	@Transactional
+	public Long signUp(CreateMemberRequestDto request) {
+		String email = normalize(request.email());
+		// 소문자로 바꾸면 길어지는 글자가 있어, 입력 검증을 통과해도 컬럼 길이를 넘을 수 있다.
+		if (email.length() > MAX_EMAIL_LENGTH) {
+			throw new CustomException(ErrorCode.INVALID_INPUT);
+		}
+		if (memberRepository.existsByEmail(email)) {
+			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
+		}
+		Member member = Member.builder()
+			.email(email)
+			.password(passwordEncoder.encode(request.password()))
+			.nickname(request.nickname())
+			.build();
+		try {
+			memberRepository.saveAndFlush(member);
+		} catch (DataIntegrityViolationException exception) {
+			// 같은 이메일이 동시에 가입한 경우 UNIQUE 제약에 걸린다.
+			throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
+		}
+		return member.getId();
+	}
+
+	/** 이메일과 비밀번호가 맞으면 액세스 토큰을 발급한다. 어느 쪽이 틀렸는지는 알려 주지 않는다 */
+	@Override
+	@Transactional(readOnly = true)
+	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
+		return memberRepository.findByEmail(normalize(request.email()))
+			.filter(member -> passwordEncoder.matches(request.password(), member.getPassword()))
+			.map(this::createLoginResponse)
+			.orElseThrow(() -> new CustomException(ErrorCode.LOGIN_FAILED));
+	}
+
+	/**
+	 * 카카오 토큰을 확인하고 카카오 회원번호로 로그인시킨다. 처음 온 회원번호면 가입시킨다.
+	 * DB를 한 번 조회하면 요청이 끝날 때까지 연결을 잡고 있다(open-in-view 기본 설정).
+	 * 카카오 응답을 기다리는 동안 연결을 잡지 않도록 카카오 호출을 모두 끝낸 뒤 조회하고, @Transactional도 붙이지 않는다.
+	 */
+	@Override
+	public LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request) {
+		Long kakaoId = kakaoClient.fetchKakaoId(request.accessToken());
+		String kakaoNickname = kakaoClient.fetchNickname(request.accessToken());
+		Member member = memberRepository.findByKakaoId(kakaoId)
+			.orElseGet(() -> createKakaoMember(kakaoId, kakaoNickname));
+		return createLoginResponse(member);
+	}
+
+	/** 카카오 회원을 저장한다. 이메일과 비밀번호는 비워 둔다 */
+	private Member createKakaoMember(Long kakaoId, String kakaoNickname) {
+		Member member = Member.builder()
+			.kakaoId(kakaoId)
+			.nickname(toNickname(kakaoNickname))
+			.build();
+		try {
+			return memberRepository.saveAndFlush(member);
+		} catch (DataIntegrityViolationException exception) {
+			// 같은 사람의 첫 로그인이 동시에 들어오면 UNIQUE 제약에 걸린다. 먼저 저장된 회원으로 로그인시킨다.
+			return memberRepository.findByKakaoId(kakaoId).orElseThrow(() -> exception);
+		}
+	}
+
+	/** 카카오 닉네임을 컬럼 길이에 맞춘다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
+	private String toNickname(String kakaoNickname) {
+		if (kakaoNickname == null || kakaoNickname.isBlank()) {
+			return DEFAULT_NICKNAME;
+		}
+		String nickname = kakaoNickname.strip();
+		if (nickname.codePointCount(0, nickname.length()) <= MAX_NICKNAME_LENGTH) {
+			return nickname;
+		}
+		return nickname.substring(0, nickname.offsetByCodePoints(0, MAX_NICKNAME_LENGTH));
+	}
+
+	/** 액세스 토큰을 발급해 로그인 응답을 만든다 */
+	private LoginMemberResponseDto createLoginResponse(Member member) {
+		return LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail()));
+	}
+
+	/**
+	 * 내 정보 조회
+	 *
+	 * @param memberId
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public GetMemberResponseDto getMyInfo(Long memberId) {
+		return GetMemberResponseDto.from(getMember(memberId));
+	}
+
+	/**
+	 * 프로필 수정
+	 *
+	 * @param memberId
+	 * @param requestDto
+	 */
+	@Override
+	@Transactional
+	public Long updateMember(Long memberId, UpdateMemberRequestDto requestDto) {
+		// 회원 유효한지
+		Member member = getMember(memberId);
+
+		member.update(requestDto.nickname(), requestDto.memberName(), requestDto.bankCode(), requestDto.accountNum());
+		return member.getId();
+	}
+
+	/**
+	 * 비밀번호 변경
+	 *
+	 * @param memberId
+	 * @param requestDto
+	 */
+	@Override
+	@Transactional
+	public Long updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto) {
+		// 회원 유효한지
+		Member member = getMember(memberId);
+
+		// 현재 비밀번호가 맞는지
+		if (!passwordEncoder.matches(requestDto.currentPassword(), member.getPassword())) {
+			throw new CustomException(ErrorCode.WRONG_PASSWORD);
+		}
+
+		member.updatePassword(passwordEncoder.encode(requestDto.newPassword()));
+		return member.getId();
+	}
+
+	/** 이메일을 소문자로 통일한다 */
+	private String normalize(String email) {
+		return email.toLowerCase(Locale.ROOT);
+	}
+
+	/** id로 회원을 조회한다. 없으면 MEMBER_NOT_FOUND */
+	@Override
+	@Transactional(readOnly = true)
+	public Member getMember(Long id){
+		return memberRepository.findById(id).orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+	}
+
+}

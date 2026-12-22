@@ -1,0 +1,37 @@
+# Production server: nginx -> app. The deploy workflow runs down and up on this file.
+# The database is in compose.db.yml. Values come from .env on the server.
+name: travel-together
+
+services:
+  nginx:
+    image: nginx:alpine
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
+    depends_on:
+      - app
+    networks:
+      - mynet
+
+  app:
+    image: ${DOCKERHUB_USERNAME}/travel-together-backend:latest
+    restart: always
+    env_file: .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      PLACE_SNAPSHOT_URL: file:/data/place_snapshot.csv.gz
+      # Never collect place data on this server, whatever .env says
+      INGEST_AUTO_COLLECT_ENABLED: "false"
+      TZ: Asia/Seoul
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    volumes:
+      - ./place-snapshot:/data:ro
+    networks:
+      - mynet
+
+networks:
+  # Made once on the server: docker network create mynet
+  mynet:
+    external: true

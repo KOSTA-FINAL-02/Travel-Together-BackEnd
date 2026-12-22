@@ -1,0 +1,104 @@
+package com.traveltogether.expense.service.impl;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
+import com.traveltogether.expense.entity.Expense;
+import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.repository.ExpenseRepository;
+import com.traveltogether.expense.repository.SettlementRepository;
+import com.traveltogether.expense.service.SettlementService;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.entity.Member;
+import com.traveltogether.trip.service.TripMemberService;
+
+import lombok.RequiredArgsConstructor;
+
+/** 정산 목록 조회, 완료·되돌리기 구현 */
+@Service
+@RequiredArgsConstructor
+public class SettlementServiceImpl implements SettlementService {
+
+	/** 여행 멤버 확인을 맡는 trip 도메인 서비스 */
+	private final TripMemberService tripMemberService;
+	private final SettlementRepository settlementRepository;
+	/** 정산 처리 중 지출이 삭제되지 않게 지출 행을 잠글 때 쓴다 */
+	private final ExpenseRepository expenseRepository;
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<GetSettlementResponseDto> getSettlements(Long memberId, Long tripId) {
+		tripMemberService.getActiveTripMember(tripId, memberId);
+
+		// 상대 id로 묶는다. LinkedHashMap이라 조회 순서(지출 날짜순)에서 먼저 나온 상대가 앞에 온다
+		return settlementRepository.findAllByTripIdAndMemberId(tripId, memberId).stream()
+			.collect(Collectors.groupingBy(settlement -> getCounterpart(memberId, settlement).getId(),
+				LinkedHashMap::new, Collectors.toList()))
+			.values().stream()
+			.map(settlements -> GetSettlementResponseDto.of(memberId,
+				getCounterpart(memberId, settlements.getFirst()), settlements))
+			.toList();
+	}
+
+	@Override
+	@Transactional
+	public void updateSettlement(Long memberId, Long tripId, Long targetMemberId, boolean completed) {
+		tripMemberService.getActiveTripMember(tripId, memberId);
+		// 자기 자신과는 정산이 없다. 본인 지출 행을 잠그기 전에 거절한다
+		if (memberId.equals(targetMemberId)) {
+			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
+		}
+		// 나간 상대와의 완료를 되돌리면 다시 완료할 수 없는 상황이 생길 수 있어, 되돌리기는 상대도 확인한다
+		if (!completed) {
+			tripMemberService.getActiveTripMember(tripId, targetMemberId);
+		}
+		// 정산을 읽기 전에 잠가야 그 사이에 지출이 삭제되지 않는다
+		Set<Long> lockedExpenseIds = expenseRepository
+			.findAllByTripIdAndMemberIdInForUpdate(tripId, List.of(memberId, targetMemberId))
+			.stream()
+			.map(Expense::getId)
+			.collect(Collectors.toSet());
+
+		List<Settlement> withTarget = settlementRepository.findAllByTripIdAndMemberId(tripId, memberId).stream()
+			.filter(settlement -> getCounterpart(memberId, settlement).getId().equals(targetMemberId))
+			// 잠근 뒤에 등록된 지출은 삭제와 순서를 맞출 수 없어 이번 처리에서 뺀다
+			.filter(settlement -> lockedExpenseIds.contains(settlement.getExpense().getId()))
+			.toList();
+		if (withTarget.isEmpty()) {
+			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
+		}
+
+		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
+		List<Settlement> targets = withTarget.stream()
+			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+			.toList();
+		// 순액 = 받을 합계 - 보낼 합계. 대상이 없으면 0이라 그대로 성공한다
+		long net = targets.stream()
+			.mapToLong(settlement -> settlement.getExpense().getMember().getId().equals(memberId)
+				? settlement.getAmount() : -settlement.getAmount())
+			.sum();
+		if (net < 0) {
+			throw new CustomException(ErrorCode.FORBIDDEN);
+		}
+		if (completed) {
+			LocalDateTime now = LocalDateTime.now();
+			targets.forEach(settlement -> settlement.settle(now));
+		} else {
+			targets.forEach(Settlement::cancelSettle);
+		}
+	}
+
+	/** 내가 결제자면 상대는 보내는 사람이고, 아니면 결제자다 */
+	private Member getCounterpart(Long memberId, Settlement settlement) {
+		Member payer = settlement.getExpense().getMember();
+		return payer.getId().equals(memberId) ? settlement.getMember() : payer;
+	}
+}
