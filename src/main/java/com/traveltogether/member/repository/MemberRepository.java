@@ -14,4 +14,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
 	/** 로그인할 때 이메일로 회원 조회 */
 	Optional<Member> findByEmail(String email);
+
+	/** 카카오로 로그인할 때 카카오 회원번호로 회원 조회 */
+	Optional<Member> findByKakaoId(Long kakaoId);
 }

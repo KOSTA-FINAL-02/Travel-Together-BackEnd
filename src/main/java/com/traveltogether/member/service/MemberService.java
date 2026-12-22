@@ -1,6 +1,7 @@
 package com.traveltogether.member.service;
 
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
@@ -16,6 +17,11 @@ public interface MemberService {
 	 * 앱 로그인
 	 * */
 	LoginMemberResponseDto login(LoginMemberRequestDto request);
+
+	/**
+	 * 카카오 로그인. 처음 온 사람은 가입까지 한다
+	 */
+	LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request);
 
 	/**
 	 * 회원 유효성 검사

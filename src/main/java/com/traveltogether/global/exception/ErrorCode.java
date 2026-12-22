@@ -23,6 +23,7 @@ public enum ErrorCode {
 	// 401 Unauthorized
 	LOGIN_FAILED(40100, HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
 	UNAUTHORIZED(40101, HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+	INVALID_KAKAO_TOKEN(40102, HttpStatus.UNAUTHORIZED, "카카오 로그인 정보가 유효하지 않습니다. 다시 로그인해 주세요."),
 
 	FORBIDDEN(40300, HttpStatus.FORBIDDEN, "권한이 없습니다."),
 	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),

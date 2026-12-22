@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.service.MemberService;
@@ -17,7 +18,7 @@ import com.traveltogether.member.service.MemberService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 회원 API: 회원가입, 로그인 */
+/** 회원 API: 회원가입, 로그인, 카카오 로그인 */
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -39,5 +40,12 @@ public class MemberController {
 	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> login(
 		@Valid @RequestBody LoginMemberRequestDto request) {
 		return BaseResponseDto.ok(memberService.login(request));
+	}
+
+	/** 카카오 토큰으로 로그인한 뒤 액세스 토큰을 반환한다. 처음이면 가입도 함께 한다 */
+	@PostMapping("/login/kakao")
+	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> loginKakao(
+		@Valid @RequestBody LoginKakaoMemberRequestDto request) {
+		return BaseResponseDto.ok(memberService.loginKakao(request));
 	}
 }

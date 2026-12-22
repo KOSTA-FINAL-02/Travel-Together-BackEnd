@@ -121,7 +121,7 @@ public class LogAspect {
 		return "-";
 	}
 
-	/** 요청·응답·인증 객체는 빼고, record는 password가 들어간 필드를 가린다 */
+	/** 요청·응답·인증 객체는 빼고, record는 password·token이 들어간 필드를 가린다 */
 	private String args(Object[] args) {
 		List<String> values = new ArrayList<>();
 		for (Object arg : args) {
@@ -134,13 +134,14 @@ public class LogAspect {
 		return values.toString();
 	}
 
-	/** record의 toString과 같은 모양으로 만들되 이름에 password가 들어간 필드는 **** */
+	/** record의 toString과 같은 모양으로 만들되 이름에 password나 token이 들어간 필드는 **** */
 	private String maskRecord(Record record) {
 		List<String> fields = new ArrayList<>();
 		for (RecordComponent component : record.getClass().getRecordComponents()) {
 			String name = component.getName();
+			String lowerName = name.toLowerCase(Locale.ROOT);
 			Object value;
-			if (name.toLowerCase(Locale.ROOT).contains("password")) {
+			if (lowerName.contains("password") || lowerName.contains("token")) {
 				value = MASK;
 			} else {
 				try {

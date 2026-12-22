@@ -44,12 +44,17 @@ public class Member extends BaseEntity {
 	@Column(name = "account_num", length = 30)
 	private String accountNum;
 
+	/** 카카오 회원번호. 이메일로 가입한 회원은 비어 있다 */
+	@Column(name = "kakao_id", nullable = true, unique = true)
+	private Long kakaoId;
+
 	/** 가입할 때 필요한 값만 받는 생성자 */
 	@Builder
-	private Member(String email, String password, String nickname) {
+	private Member(String email, String password, String nickname, Long kakaoId) {
 		this.email = email;
 		this.password = password;
 		this.nickname = nickname;
+		this.kakaoId = kakaoId;
 	}
 
 	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)
