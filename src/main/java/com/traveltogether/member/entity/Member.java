@@ -4,6 +4,7 @@ import com.traveltogether.global.entity.BaseEntity;
 import com.traveltogether.place.entity.Review;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import org.hibernate.annotations.DynamicUpdate;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 회원. 앱 가입 정보와 정산에 쓰는 이름·계좌번호 */
+// 바뀐 컬럼만 UPDATE한다. 프로필 수정이 그 사이 바뀐 비밀번호를 옛 값으로 덮지 않게 한다
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
