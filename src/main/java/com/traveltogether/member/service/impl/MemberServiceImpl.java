@@ -82,13 +82,15 @@ public class MemberServiceImpl implements MemberService {
 
 	/**
 	 * 카카오 토큰을 확인하고 카카오 회원번호로 로그인시킨다. 처음 온 회원번호면 가입시킨다.
-	 * 카카오 응답을 기다리는 동안 DB 연결을 잡지 않도록 @Transactional을 붙이지 않는다.
+	 * DB를 한 번 조회하면 요청이 끝날 때까지 연결을 잡고 있다(open-in-view 기본 설정).
+	 * 카카오 응답을 기다리는 동안 연결을 잡지 않도록 카카오 호출을 모두 끝낸 뒤 조회하고, @Transactional도 붙이지 않는다.
 	 */
 	@Override
 	public LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request) {
 		Long kakaoId = kakaoClient.fetchKakaoId(request.accessToken());
+		String kakaoNickname = kakaoClient.fetchNickname(request.accessToken());
 		Member member = memberRepository.findByKakaoId(kakaoId)
-			.orElseGet(() -> createKakaoMember(kakaoId, kakaoClient.fetchNickname(request.accessToken())));
+			.orElseGet(() -> createKakaoMember(kakaoId, kakaoNickname));
 		return createLoginResponse(member);
 	}
 

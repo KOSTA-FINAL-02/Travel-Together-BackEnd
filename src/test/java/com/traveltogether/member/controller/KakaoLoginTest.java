@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -82,15 +84,29 @@ class KakaoLoginTest {
 		assertThat(jwtProvider.parseAccessToken(accessToken).email()).isNull();
 	}
 
-	/** 이미 가입한 회원이면 새로 저장하지 않는다 */
+	/** 이미 가입한 회원이면 새로 저장하지 않고, 카카오 닉네임이 달라도 우리 닉네임을 바꾸지 않는다 */
 	@Test
 	void loginKakaoExistingMemberTest() throws Exception {
 		when(memberRepository.findByKakaoId(KAKAO_ID)).thenReturn(Optional.of(member()));
+		when(kakaoClient.fetchNickname("token")).thenReturn("바뀐이름");
 
-		login("token").andExpect(status().isOk()).andExpect(jsonPath("$.data.member_id").value(7));
+		login("token")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.member_id").value(7))
+			.andExpect(jsonPath("$.data.nickname").value("지민"));
 
 		verify(memberRepository, never()).saveAndFlush(any());
-		verify(kakaoClient, never()).fetchNickname(any());
+	}
+
+	/** 카카오를 기다리는 동안 DB 연결을 잡지 않도록, 카카오 호출이 모두 끝난 뒤 DB를 조회한다 */
+	@Test
+	void loginKakaoCallOrderTest() throws Exception {
+		login("token").andExpect(status().isOk());
+
+		InOrder order = inOrder(kakaoClient, memberRepository);
+		order.verify(kakaoClient).fetchKakaoId("token");
+		order.verify(kakaoClient).fetchNickname("token");
+		order.verify(memberRepository).findByKakaoId(KAKAO_ID);
 	}
 
 	/** 닉네임을 받지 못하면 기본 닉네임 */
