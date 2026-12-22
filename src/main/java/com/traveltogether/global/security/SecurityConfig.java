@@ -17,7 +17,7 @@ import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.service.MemberService;
 
-/** 인가 설정: 회원가입·로그인을 뺀 모든 API는 JWT가 필요하다 */
+/** 인가 설정: 회원가입·로그인·토큰 재발급·로그아웃을 뺀 모든 API는 JWT가 필요하다 */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -37,6 +37,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login",
 					"/api/v1/members/login/kakao").permitAll()
+				// 액세스 토큰이 만료된 뒤에도 부른다. 본문의 리프레시 토큰으로 확인한다.
+				.requestMatchers(HttpMethod.POST, "/api/v1/members/reissue", "/api/v1/members/logout").permitAll()
 				.requestMatchers("/error").permitAll()
 				// 채팅 웹소켓 연결. 인증은 연결 뒤 STOMP CONNECT 프레임에서 한다(StompAuthChannelInterceptor).
 				.requestMatchers("/ws").permitAll()

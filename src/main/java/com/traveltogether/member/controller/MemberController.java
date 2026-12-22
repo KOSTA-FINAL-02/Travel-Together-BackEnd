@@ -18,14 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
+import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
 import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
+import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.service.MemberService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 회원 API: 회원가입, 로그인, 카카오 로그인 */
+/** 회원 API: 회원가입, 로그인, 카카오 로그인, 토큰 재발급, 로그아웃 */
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -62,26 +65,39 @@ public class MemberController {
 	}
 
 	/**
-	 * 비밀번호 변경
+	 * 비밀번호 변경. 지금 기기가 이어서 쓸 두 토큰을 새로 반환한다
 	 */
 	@PatchMapping("/me/password")
-	public ResponseEntity<BaseResponseDto<Long>> updatePassword(@AuthenticationPrincipal
+	public ResponseEntity<BaseResponseDto<ReissueTokenResponseDto>> updatePassword(@AuthenticationPrincipal
 		CustomMemberDetails member, @Valid @RequestBody UpdateMemberPasswordRequestDto requestDto){
-		Long memberId = memberService.updatePassword(member.memberId(), requestDto);
-		return BaseResponseDto.ok(memberId);
+		return BaseResponseDto.ok(memberService.updatePassword(member.memberId(), requestDto));
 	}
 
-	/** 로그인 후 액세스 토큰을 반환한다 */
+	/** 로그인 후 액세스 토큰과 리프레시 토큰을 반환한다 */
 	@PostMapping("/login")
 	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> login(
 		@Valid @RequestBody LoginMemberRequestDto request) {
 		return BaseResponseDto.ok(memberService.login(request));
 	}
 
-	/** 카카오 토큰으로 로그인한 뒤 액세스 토큰을 반환한다. 처음이면 가입도 함께 한다 */
+	/** 카카오 토큰으로 로그인한 뒤 액세스 토큰과 리프레시 토큰을 반환한다. 처음이면 가입도 함께 한다 */
 	@PostMapping("/login/kakao")
 	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> loginKakao(
 		@Valid @RequestBody LoginKakaoMemberRequestDto request) {
 		return BaseResponseDto.ok(memberService.loginKakao(request));
+	}
+
+	/** 리프레시 토큰으로 두 토큰을 새로 받는다. 액세스 토큰이 만료돼도 부를 수 있다 */
+	@PostMapping("/reissue")
+	public ResponseEntity<BaseResponseDto<ReissueTokenResponseDto>> reissueToken(
+		@Valid @RequestBody ReissueTokenRequestDto request) {
+		return BaseResponseDto.ok(memberService.reissueToken(request));
+	}
+
+	/** 로그아웃. 액세스 토큰이 만료돼도 부를 수 있다 */
+	@PostMapping("/logout")
+	public ResponseEntity<BaseResponseDto<Void>> logout(@Valid @RequestBody LogoutMemberRequestDto request) {
+		memberService.logout(request);
+		return BaseResponseDto.ok(null);
 	}
 }
