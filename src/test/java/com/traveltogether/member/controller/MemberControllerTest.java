@@ -154,6 +154,18 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.code").value(40100));
 	}
 
+	/** 비밀번호를 확인하는 사이 비밀번호가 바뀌었으면 401이고 토큰을 만들지 않는다 */
+	@Test
+	void loginPasswordChangedTest() throws Exception {
+		saveMember();
+		when(memberRepository.findPasswordByIdForUpdate(1L)).thenReturn(Optional.of("changed"));
+
+		send("/api/v1/members/login", "{\"email\":\"a@test.com\",\"password\":\"password1!\"}")
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40100));
+		verify(refreshTokenRepository, never()).create(any());
+	}
+
 	/** 재발급: 쓴 토큰의 회원에게 두 토큰을 새로 준다 */
 	@Test
 	void reissueTokenTest() throws Exception {
@@ -224,6 +236,7 @@ class MemberControllerTest {
 			.build();
 		ReflectionTestUtils.setField(member, "id", 1L);
 		when(memberRepository.findByEmail("a@test.com")).thenReturn(Optional.of(member));
+		when(memberRepository.findPasswordByIdForUpdate(1L)).thenReturn(Optional.of(member.getPassword()));
 		return member;
 	}
 

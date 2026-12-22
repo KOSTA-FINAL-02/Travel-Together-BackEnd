@@ -54,22 +54,28 @@ public class RefreshTokenRepository {
 		return token;
 	}
 
+	/** 토큰에 적힌 회원 id. 형식만 보며, 유효한 토큰인지는 consume으로 확인한다 */
+	public Optional<Long> findMemberId(String token) {
+		Matcher matcher = TOKEN.matcher(token);
+		return matcher.matches() ? Optional.of(Long.valueOf(matcher.group(1))) : Optional.empty();
+	}
+
 	/**
 	 * 토큰을 지우고, 유효한 토큰이었으면 회원 id를 돌려준다.
 	 * 삭제(HDEL)는 한 요청만 성공하므로 같은 토큰이 동시에 와도 하나만 통과한다.
 	 */
 	public Optional<Long> consume(String token) {
-		Matcher matcher = TOKEN.matcher(token);
-		if (!matcher.matches()) {
+		Optional<Long> memberId = findMemberId(token);
+		if (memberId.isEmpty()) {
 			return Optional.empty();
 		}
-		String key = KEY_PREFIX + matcher.group(1);
+		String key = KEY_PREFIX + memberId.get();
 		String field = sha256(token);
 		String expiresAt = hash().get(key, field);
 		if (expiresAt == null || hash().delete(key, field) == 0 || isExpired(expiresAt)) {
 			return Optional.empty();
 		}
-		return Optional.of(Long.valueOf(matcher.group(1)));
+		return memberId;
 	}
 
 	/** 회원의 모든 기기 토큰을 지운다 */
