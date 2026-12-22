@@ -9,14 +9,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
 import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
 import com.traveltogether.expense.service.SettlementService;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.trip.service.TripMemberService;
 
 import lombok.RequiredArgsConstructor;
 
-/** 정산 목록 조회 구현 */
+/** 정산 목록 조회, 완료·되돌리기 구현 */
 @Service
 @RequiredArgsConstructor
 public class SettlementServiceImpl implements SettlementService {
@@ -24,6 +27,8 @@ public class SettlementServiceImpl implements SettlementService {
 	/** 여행 멤버 확인을 맡는 trip 도메인 서비스 */
 	private final TripMemberService tripMemberService;
 	private final SettlementRepository settlementRepository;
+	/** 정산 처리 중 지출이 삭제되지 않게 지출 행을 잠글 때 쓴다 */
+	private final ExpenseRepository expenseRepository;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -38,6 +43,39 @@ public class SettlementServiceImpl implements SettlementService {
 			.map(settlements -> GetSettlementResponseDto.of(memberId,
 				getCounterpart(memberId, settlements.getFirst()), settlements))
 			.toList();
+	}
+
+	@Override
+	@Transactional
+	public void updateSettlement(Long memberId, Long tripId, Long targetMemberId, boolean completed) {
+		tripMemberService.getActiveTripMember(tripId, memberId);
+		// 나간 상대와의 완료를 되돌리면 다시 완료할 수 없는 상황이 생길 수 있어, 되돌리기는 상대도 확인한다
+		if (!completed) {
+			tripMemberService.getActiveTripMember(tripId, targetMemberId);
+		}
+		// 정산을 읽기 전에 잠가야 그 사이에 지출이 삭제되지 않는다
+		expenseRepository.findAllByTripIdAndMemberIdInForUpdate(tripId, List.of(memberId, targetMemberId));
+
+		List<Settlement> withTarget = settlementRepository.findAllByTripIdAndMemberId(tripId, memberId).stream()
+			.filter(settlement -> getCounterpart(memberId, settlement).getId().equals(targetMemberId))
+			.toList();
+		if (withTarget.isEmpty()) {
+			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
+		}
+
+		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
+		List<Settlement> targets = withTarget.stream()
+			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+			.toList();
+		// 순액 = 받을 합계 - 보낼 합계. 대상이 없으면 0이라 그대로 성공한다
+		long net = targets.stream()
+			.mapToLong(settlement -> settlement.getExpense().getMember().getId().equals(memberId)
+				? settlement.getAmount() : -settlement.getAmount())
+			.sum();
+		if (net < 0) {
+			throw new CustomException(ErrorCode.FORBIDDEN);
+		}
+		targets.forEach(completed ? Settlement::settle : Settlement::cancelSettle);
 	}
 
 	/** 내가 결제자면 상대는 보내는 사람이고, 아니면 결제자다 */
