@@ -57,9 +57,9 @@ public class Settlement extends BaseEntity {
 		this.amount = amount;
 	}
 
-	/** 정산 완료 처리: 완료일을 지금으로 기록한다 */
-	public void settle() {
-		this.endedAt = LocalDateTime.now();
+	/** 정산 완료 처리: 완료일을 기록한다. 같은 요청으로 완료하는 행들은 같은 시각을 넘겨받는다 */
+	public void settle(LocalDateTime endedAt) {
+		this.endedAt = endedAt;
 	}
 
 	/** 정산 완료 되돌리기: 완료일을 비운다 */

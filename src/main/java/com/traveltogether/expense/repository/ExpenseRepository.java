@@ -40,13 +40,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
 	/**
 	 * 코스 장소에 연결된 지출이 하나라도 있는지 확인한다.
-	 * 코스 도메인이 장소를 삭제하기 전에 ExpenseService를 거쳐 호출한다(연결된 지출이 있으면 삭제를 거절).
+	 * 코스 도메인이 장소를 삭제하기 전에 ExpenseQueryService를 거쳐 호출한다(연결된 지출이 있으면 삭제를 거절).
 	 * Expense.coursePlaceId 필드 이름으로 Spring Data가 쿼리를 만든다: select ... where course_place_id = ? limit 1
 	 */
 	boolean existsByCoursePlaceId(Long coursePlaceId);
 
 	/**
-	 * 이 여행에서 내가 결제한 지출 금액의 합계("내가 쓴 돈"). 정산 완료 여부와 상관없는 소비액이다.
+	 * 이 여행에서 내가 결제한 금액 합계. 정산 완료 여부와 상관없다.
 	 * 지출이 없으면 null 대신 0을 돌려준다
 	 */
 	@Query("select coalesce(sum(e.amount), 0L) from Expense e where e.trip.id = :tripId and e.member.id = :memberId")

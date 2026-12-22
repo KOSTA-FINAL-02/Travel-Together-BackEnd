@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -82,7 +83,7 @@ class SettlementServiceImplTest {
 		settlementService.updateSettlement(1L, 10L, 2L, true);
 
 		assertThat(receive.getEndedAt()).isNotNull();
-		assertThat(send.getEndedAt()).isNotNull();
+		assertThat(send.getEndedAt()).isEqualTo(receive.getEndedAt());
 		assertThat(other.getEndedAt()).isNull();
 		InOrder order = inOrder(expenseRepository, settlementRepository);
 		order.verify(expenseRepository).findAllByTripIdAndMemberIdInForUpdate(10L, List.of(1L, 2L));
@@ -98,7 +99,7 @@ class SettlementServiceImplTest {
 		assertErrorCode(true, ErrorCode.FORBIDDEN);
 		assertThat(send.getEndedAt()).isNull();
 
-		send.settle();
+		send.settle(LocalDateTime.now());
 		assertErrorCode(false, ErrorCode.FORBIDDEN);
 		assertThat(send.getEndedAt()).isNotNull();
 	}
@@ -107,7 +108,7 @@ class SettlementServiceImplTest {
 	@Test
 	void completeSettlementSelectedRowsNetTest() {
 		Settlement receive = settlement(member(1L), member(2L), 5000);
-		receive.settle();
+		receive.settle(LocalDateTime.now());
 		Settlement send = settlement(member(2L), member(1L), 3000);
 		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
 
@@ -119,7 +120,7 @@ class SettlementServiceImplTest {
 	@Test
 	void cancelSettlementTest() {
 		Settlement receive = settlement(member(1L), member(2L), 5000);
-		receive.settle();
+		receive.settle(LocalDateTime.now());
 		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive));
 
 		settlementService.updateSettlement(1L, 10L, 2L, false);
@@ -133,6 +134,15 @@ class SettlementServiceImplTest {
 	@Test
 	void updateSettlementNotFoundTest() {
 		assertErrorCode(true, ErrorCode.SETTLEMENT_NOT_FOUND);
+	}
+
+	/** 자기 자신을 대상으로 하면 지출 행을 잠그지 않고 SETTLEMENT_NOT_FOUND다 */
+	@Test
+	void updateSettlementSelfTest() {
+		assertThatThrownBy(() -> settlementService.updateSettlement(1L, 10L, 1L, true))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SETTLEMENT_NOT_FOUND));
+		verifyNoInteractions(expenseRepository);
 	}
 
 	/** 나간 상대와는 완료는 되지만 되돌릴 수 없다 */

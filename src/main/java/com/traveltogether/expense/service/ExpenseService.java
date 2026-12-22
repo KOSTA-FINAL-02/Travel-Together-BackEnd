@@ -35,8 +35,6 @@ public interface ExpenseService {
 	 */
 	List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date);
 
-
-
 	/**
 	 * 여행 본인 예산 입력·수정
 	 * 여행의 현재 멤버가 아니면 FORBIDDEN 예외가 난다
@@ -61,5 +59,4 @@ public interface ExpenseService {
 	 * @return 내가 쓴 돈(spent_amount), 나의 총 예산(budget), 사용 비율(usage_rate)
 	 */
 	GetExpenseSummaryResponseDto getExpenseSummary(Long memberId, Long tripId);
-
 }

@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 지출 등록·예산 입력·수정 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
+/** 지출 등록·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
 @Service
 @RequiredArgsConstructor
 public class ExpenseServiceImpl implements ExpenseService {
@@ -203,8 +203,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 				settlementsByExpenseId.getOrDefault(expense.getId(), List.of())))
 			.toList();
 	}
-
-
 
 	/**
 	 * 여행 본인 예산 입력·수정

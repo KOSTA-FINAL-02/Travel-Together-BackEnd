@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/trips/{trip_id}")
 public class ExpenseController {
-	/** 예산 처리를 맡는 서비스 */
+	/** 지출·예산 처리를 맡는 서비스 */
 	private final ExpenseService expenseService;
 
 	/**

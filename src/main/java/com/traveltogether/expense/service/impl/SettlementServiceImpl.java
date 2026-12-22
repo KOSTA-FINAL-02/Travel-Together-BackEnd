@@ -1,5 +1,6 @@
 package com.traveltogether.expense.service.impl;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -49,6 +50,10 @@ public class SettlementServiceImpl implements SettlementService {
 	@Transactional
 	public void updateSettlement(Long memberId, Long tripId, Long targetMemberId, boolean completed) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
+		// 자기 자신과는 정산이 없다. 본인 지출 행을 잠그기 전에 거절한다
+		if (memberId.equals(targetMemberId)) {
+			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
+		}
 		// 나간 상대와의 완료를 되돌리면 다시 완료할 수 없는 상황이 생길 수 있어, 되돌리기는 상대도 확인한다
 		if (!completed) {
 			tripMemberService.getActiveTripMember(tripId, targetMemberId);
@@ -75,7 +80,12 @@ public class SettlementServiceImpl implements SettlementService {
 		if (net < 0) {
 			throw new CustomException(ErrorCode.FORBIDDEN);
 		}
-		targets.forEach(completed ? Settlement::settle : Settlement::cancelSettle);
+		if (completed) {
+			LocalDateTime now = LocalDateTime.now();
+			targets.forEach(settlement -> settlement.settle(now));
+		} else {
+			targets.forEach(Settlement::cancelSettle);
+		}
 	}
 
 	/** 내가 결제자면 상대는 보내는 사람이고, 아니면 결제자다 */
