@@ -22,7 +22,7 @@ class GetSettlementResponseDtoTest {
 	private final Member me = member(1L, "나");
 	private final Member other = member(2L, "상대");
 
-	/** 미완료 행을 상계해 보낼 돈이 남으면 절댓값과 상대의 이름·계좌번호를 내려준다 */
+	/** 미완료 행을 상계해 보낼 돈이 남으면 절댓값과 상대의 이름·은행코드·계좌번호를 내려준다 */
 	@Test
 	void sendNetAmountTest() {
 		GetSettlementResponseDto result = GetSettlementResponseDto.of(1L, other,
@@ -34,6 +34,7 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.amount()).isEqualTo(7000L);
 		assertThat(result.completed()).isFalse();
 		assertThat(result.memberName()).isEqualTo("김상대");
+		assertThat(result.bankCode()).isEqualTo("090");
 		assertThat(result.accountNum()).isEqualTo("123-456");
 		assertThat(result.items())
 			.extracting(SettlementItemResponseDto::settlementId, SettlementItemResponseDto::expenseId,
@@ -54,6 +55,7 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.amount()).isEqualTo(2000L);
 		assertThat(result.completed()).isFalse();
 		assertThat(result.memberName()).isNull();
+		assertThat(result.bankCode()).isNull();
 		assertThat(result.accountNum()).isNull();
 		assertThat(result.items()).hasSize(3);
 	}
@@ -68,6 +70,7 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.amount()).isEqualTo(5000L);
 		assertThat(result.completed()).isTrue();
 		assertThat(result.memberName()).isNull();
+		assertThat(result.bankCode()).isNull();
 		assertThat(result.accountNum()).isNull();
 	}
 
@@ -80,6 +83,7 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.direction()).isEqualTo(SettlementDirection.NONE);
 		assertThat(result.amount()).isZero();
 		assertThat(result.completed()).isFalse();
+		assertThat(result.bankCode()).isNull();
 		assertThat(result.accountNum()).isNull();
 	}
 
@@ -125,6 +129,7 @@ class GetSettlementResponseDtoTest {
 		Member member = Member.builder().nickname(nickname).build();
 		ReflectionTestUtils.setField(member, "id", id);
 		ReflectionTestUtils.setField(member, "memberName", "김" + nickname);
+		ReflectionTestUtils.setField(member, "bankCode", "090");
 		ReflectionTestUtils.setField(member, "accountNum", "123-456");
 		return member;
 	}
