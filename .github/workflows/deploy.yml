@@ -70,3 +70,11 @@ jobs:
             docker compose -f compose.prod.yml up -d
             docker logout
             docker image prune -f
+            # Wait up to 5 minutes for Spring. An API that needs login answers 401 when nginx and Spring both work.
+            for i in $(seq 60); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/members/me || true)
+              if [ "$code" = 401 ]; then echo "Server is up"; exit 0; fi
+              sleep 5
+            done
+            echo "Server did not start (last HTTP code: $code). Check the app log on the server."
+            exit 1
