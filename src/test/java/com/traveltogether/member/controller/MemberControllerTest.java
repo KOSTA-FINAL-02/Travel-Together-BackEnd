@@ -2,7 +2,9 @@ package com.traveltogether.member.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,9 +30,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.member.client.KakaoClient;
+import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
+import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.repository.MemberRepository;
+import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
@@ -38,13 +44,16 @@ class MemberControllerTest {
 
 	private final MemberRepository memberRepository = mock(MemberRepository.class);
 	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+	private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
+	private MemberService memberService;
 	private MockMvc mockMvc;
 
 	/** 실제 서비스와 예외 처리기를 연결한 MockMvc를 만든다 */
 	@BeforeEach
 	void setUp() {
-		MemberService memberService = new MemberServiceImpl(memberRepository, passwordEncoder,
-			new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!"), mock(KakaoClient.class));
+		memberService = new MemberServiceImpl(memberRepository, passwordEncoder, jwtProvider,
+			mock(KakaoClient.class), refreshTokenRepository);
 		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
@@ -118,15 +127,17 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.data").doesNotExist());
 	}
 
-	/** 로그인 성공: 액세스 토큰을 주고 비밀번호는 내려주지 않는다 */
+	/** 로그인 성공: 두 토큰을 주고 비밀번호는 내려주지 않는다 */
 	@Test
 	void loginTest() throws Exception {
 		saveMember();
+		when(refreshTokenRepository.create(1L)).thenReturn("refresh");
 
 		send("/api/v1/members/login", "{\"email\":\"A@test.com\",\"password\":\"password1!\"}")
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.nickname").value("여행자"))
 			.andExpect(jsonPath("$.data.access_token").isNotEmpty())
+			.andExpect(jsonPath("$.data.refresh_token").value("refresh"))
 			.andExpect(jsonPath("$.data.password").doesNotExist());
 	}
 
@@ -143,8 +154,69 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.code").value(40100));
 	}
 
+	/** 재발급: 쓴 토큰의 회원에게 두 토큰을 새로 준다 */
+	@Test
+	void reissueTokenTest() throws Exception {
+		Member member = saveMember();
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+		when(refreshTokenRepository.consume("old")).thenReturn(Optional.of(1L));
+		when(refreshTokenRepository.create(1L)).thenReturn("new");
+
+		String body = send("/api/v1/members/reissue", "{\"refresh_token\":\"old\"}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.refresh_token").value("new"))
+			.andReturn().getResponse().getContentAsString();
+
+		String accessToken = body.replaceAll(".*\"access_token\":\"([^\"]+)\".*", "$1");
+		assertThat(jwtProvider.parseAccessToken(accessToken).memberId()).isEqualTo(1L);
+	}
+
+	/** 무효인 토큰이거나 탈퇴한 회원이면 401(40103)이고 새 토큰을 만들지 않는다. 값이 없으면 400 */
+	@Test
+	void reissueTokenFailTest() throws Exception {
+		when(refreshTokenRepository.consume("deleted-member")).thenReturn(Optional.of(9L));
+
+		for (String token : new String[] {"wrong", "deleted-member"}) {
+			send("/api/v1/members/reissue", "{\"refresh_token\":\"" + token + "\"}")
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40103));
+		}
+		send("/api/v1/members/reissue", "{}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
+		verify(refreshTokenRepository, never()).create(any());
+	}
+
+	/** 로그아웃은 보낸 토큰을 버리고, 이미 무효인 토큰이어도 성공한다 */
+	@Test
+	void logoutTest() throws Exception {
+		send("/api/v1/members/logout", "{\"refresh_token\":\"old\"}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(20000));
+		verify(refreshTokenRepository).consume("old");
+	}
+
+	/** 비밀번호를 바꾸면 모든 기기의 리프레시 토큰을 지운 뒤 지금 기기에 새 토큰을 준다 */
+	@Test
+	void updatePasswordTest() {
+		Member member = saveMember();
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+		when(refreshTokenRepository.create(1L)).thenReturn("new");
+
+		ReissueTokenResponseDto tokens = memberService.updatePassword(1L,
+			new UpdateMemberPasswordRequestDto("password1!", "password2!"));
+
+		assertThat(passwordEncoder.matches("password2!", member.getPassword())).isTrue();
+		assertThat(tokens.refreshToken()).isEqualTo("new");
+		assertThat(jwtProvider.parseAccessToken(tokens.accessToken()).memberId()).isEqualTo(1L);
+		// 순서가 바뀌면 방금 만든 토큰까지 지워진다
+		InOrder inOrder = inOrder(refreshTokenRepository);
+		inOrder.verify(refreshTokenRepository).deleteAll(1L);
+		inOrder.verify(refreshTokenRepository).create(1L);
+	}
+
 	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */
-	private void saveMember() {
+	private Member saveMember() {
 		Member member = Member.builder()
 			.email("a@test.com")
 			.password(passwordEncoder.encode("password1!"))
@@ -152,6 +224,7 @@ class MemberControllerTest {
 			.build();
 		ReflectionTestUtils.setField(member, "id", 1L);
 		when(memberRepository.findByEmail("a@test.com")).thenReturn(Optional.of(member));
+		return member;
 	}
 
 	/** JSON 본문으로 POST 요청을 보낸다 */

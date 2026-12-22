@@ -3,10 +3,13 @@ package com.traveltogether.member.service;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
+import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
+import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
 
 /** 회원가입, 로그인, 회원 조회 기능 */
@@ -27,6 +30,16 @@ public interface MemberService {
 	LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request);
 
 	/**
+	 * 리프레시 토큰으로 두 토큰을 새로 발급한다. 쓴 리프레시 토큰은 다시 쓸 수 없다
+	 */
+	ReissueTokenResponseDto reissueToken(ReissueTokenRequestDto request);
+
+	/**
+	 * 로그아웃. 보낸 리프레시 토큰만 무효로 만든다. 이미 무효인 토큰이어도 성공이다
+	 */
+	void logout(LogoutMemberRequestDto request);
+
+	/**
 	 * 내 정보 조회
 	 */
 	GetMemberResponseDto getMyInfo(Long memberId);
@@ -37,9 +50,9 @@ public interface MemberService {
 	Long updateMember(Long memberId, UpdateMemberRequestDto requestDto);
 
 	/**
-	 * 비밀번호 변경
+	 * 비밀번호 변경. 모든 기기의 리프레시 토큰을 무효로 만들고, 지금 기기가 쓸 두 토큰을 새로 발급한다
 	 */
-	Long updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto);
+	ReissueTokenResponseDto updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto);
 
 	/**
 	 * 회원 유효성 검사

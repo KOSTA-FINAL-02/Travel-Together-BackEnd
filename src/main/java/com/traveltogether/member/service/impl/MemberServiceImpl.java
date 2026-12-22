@@ -15,10 +15,14 @@ import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
+import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
 import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
+import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
+import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.service.MemberService;
 
@@ -42,6 +46,7 @@ public class MemberServiceImpl implements MemberService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final KakaoClient kakaoClient;
+	private final RefreshTokenRepository refreshTokenRepository;
 
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
@@ -71,7 +76,7 @@ public class MemberServiceImpl implements MemberService {
 		return member.getId();
 	}
 
-	/** 이메일과 비밀번호가 맞으면 액세스 토큰을 발급한다. 어느 쪽이 틀렸는지는 알려 주지 않는다 */
+	/** 이메일과 비밀번호가 맞으면 토큰을 발급한다. 어느 쪽이 틀렸는지는 알려 주지 않는다 */
 	@Override
 	@Transactional(readOnly = true)
 	public LoginMemberResponseDto login(LoginMemberRequestDto request) {
@@ -121,9 +126,32 @@ public class MemberServiceImpl implements MemberService {
 		return nickname.substring(0, nickname.offsetByCodePoints(0, MAX_NICKNAME_LENGTH));
 	}
 
-	/** 액세스 토큰을 발급해 로그인 응답을 만든다 */
+	/** 액세스 토큰과 리프레시 토큰을 발급해 로그인 응답을 만든다 */
 	private LoginMemberResponseDto createLoginResponse(Member member) {
-		return LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail()));
+		return LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail()),
+			refreshTokenRepository.create(member.getId()));
+	}
+
+	/** 리프레시 토큰을 한 번 쓰고 버린 뒤 두 토큰을 새로 발급한다. 무효이거나 회원이 없으면 INVALID_REFRESH_TOKEN */
+	@Override
+	@Transactional(readOnly = true)
+	public ReissueTokenResponseDto reissueToken(ReissueTokenRequestDto request) {
+		Member member = refreshTokenRepository.consume(request.refreshToken())
+			.flatMap(memberRepository::findById)
+			.orElseThrow(() -> new CustomException(ErrorCode.INVALID_REFRESH_TOKEN));
+		return createTokens(member);
+	}
+
+	/** 두 토큰을 새로 발급한다 */
+	private ReissueTokenResponseDto createTokens(Member member) {
+		return ReissueTokenResponseDto.of(jwtProvider.createAccessToken(member.getId(), member.getEmail()),
+			refreshTokenRepository.create(member.getId()));
+	}
+
+	/** 이 기기의 리프레시 토큰을 지운다. 이미 발급된 액세스 토큰은 만료될 때까지 유효하다 */
+	@Override
+	public void logout(LogoutMemberRequestDto request) {
+		refreshTokenRepository.consume(request.refreshToken());
 	}
 
 	/**
@@ -161,7 +189,7 @@ public class MemberServiceImpl implements MemberService {
 	 */
 	@Override
 	@Transactional
-	public Long updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto) {
+	public ReissueTokenResponseDto updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto) {
 		// 회원 유효한지
 		Member member = getMember(memberId);
 
@@ -171,7 +199,9 @@ public class MemberServiceImpl implements MemberService {
 		}
 
 		member.updatePassword(passwordEncoder.encode(requestDto.newPassword()));
-		return member.getId();
+		// 다른 기기는 다시 로그인하게 하고, 지금 기기에는 새 토큰을 준다. Redis가 실패하면 비밀번호 변경도 되돌아간다
+		refreshTokenRepository.deleteAll(memberId);
+		return createTokens(member);
 	}
 
 	/** 이메일을 소문자로 통일한다 */
