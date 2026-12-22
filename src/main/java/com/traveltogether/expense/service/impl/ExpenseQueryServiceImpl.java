@@ -18,7 +18,7 @@ public class ExpenseQueryServiceImpl implements ExpenseQueryService {
 	/**
 	 * 코스 장소에 연결된 지출이 있는지 확인
 	 * 코스 장소 삭제 트랜잭션 안에서 불린다. 코스 쪽이 그 장소 행을 먼저 FOR UPDATE로 잠그므로,
-	 * 확인한 뒤 삭제하기 전까지 새 지출이 그 장소에 연결될 수 없다(지출 등록·수정의 getCoursePlace가 기다림)
+	 * 확인한 뒤 삭제하기 전까지 새 지출이 그 장소에 연결될 수 없다(지출 등록의 getCoursePlace가 기다림)
 	 */
 	@Override
 	@Transactional(readOnly = true)

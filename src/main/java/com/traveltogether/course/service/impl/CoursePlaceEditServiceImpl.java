@@ -110,7 +110,7 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	 * 일차에서 장소 삭제. 지운 뒤 세 구간 모두 position을 1부터 빈칸 없이 다시 매긴다.
 	 * 일차를 잠가서 같은 일차의 다른 동작과 한 요청씩 처리하고, version을 1 올린다.
 	 * 지출이 연결된 장소는 지우지 않는다(COURSE_PLACE_HAS_EXPENSE). DB의 CASCADE로 결제자 확인 없이 지출·정산이 지워지는 것을 막고,
-	 * 지출 행을 잠그지 않으므로 지출 수정(지출 행 → 장소 순서로 잠금)과 서로 기다리는 교착 상태도 생기지 않는다.
+	 * 지출 행은 잠그지 않는다.
 	 */
 	@Override
 	@Transactional

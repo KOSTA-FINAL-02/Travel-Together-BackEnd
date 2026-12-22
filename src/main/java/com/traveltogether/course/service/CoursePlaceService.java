@@ -6,7 +6,7 @@ import com.traveltogether.course.entity.CoursePlace;
 public interface CoursePlaceService {
 
 	/**
-	 * 여행에 속한 코스 장소 조회 - expense 도메인의 지출 등록·수정에서 호출
+	 * 여행에 속한 코스 장소 조회 - expense 도메인의 지출 등록에서 호출
 	 */
 	CoursePlace getCoursePlace(Long tripId, Long coursePlaceId);
 }

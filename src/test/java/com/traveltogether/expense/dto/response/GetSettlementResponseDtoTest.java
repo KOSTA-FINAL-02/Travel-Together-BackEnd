@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,7 @@ class GetSettlementResponseDtoTest {
 	}
 
 	private Settlement settled(Settlement settlement) {
-		settlement.settle();
+		settlement.settle(LocalDateTime.now());
 		return settlement;
 	}
 

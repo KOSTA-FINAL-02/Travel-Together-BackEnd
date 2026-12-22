@@ -1,8 +1,11 @@
 package com.traveltogether.expense.controller;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
@@ -53,5 +57,28 @@ class SettlementControllerTest {
 			.andExpect(jsonPath("$.data[0].member_id").value(2))
 			.andExpect(jsonPath("$.data[0].direction").value("RECEIVE"))
 			.andExpect(jsonPath("$.data[0].amount").value(5000));
+	}
+
+	/** 토큰의 회원과 경로의 상대로 완료 여부를 서비스에 넘긴다 */
+	@Test
+	void updateSettlementTest() throws Exception {
+		mockMvc.perform(patch("/api/v1/trips/10/settlements/2")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"completed\":false}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(20000));
+
+		verify(settlementService).updateSettlement(1L, 10L, 2L, false);
+	}
+
+	/** completed가 없으면 400이고 서비스를 부르지 않는다 */
+	@Test
+	void updateSettlementInvalidTest() throws Exception {
+		mockMvc.perform(patch("/api/v1/trips/10/settlements/2")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
+			.andExpect(status().isBadRequest());
+
+		verifyNoInteractions(settlementService);
 	}
 }
