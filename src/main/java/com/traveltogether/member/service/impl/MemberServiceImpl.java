@@ -15,6 +15,7 @@ import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
@@ -123,6 +124,17 @@ public class MemberServiceImpl implements MemberService {
 	/** 액세스 토큰을 발급해 로그인 응답을 만든다 */
 	private LoginMemberResponseDto createLoginResponse(Member member) {
 		return LoginMemberResponseDto.of(member, jwtProvider.createAccessToken(member.getId(), member.getEmail()));
+	}
+
+	/**
+	 * 내 정보 조회
+	 *
+	 * @param memberId
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public GetMemberResponseDto getMyInfo(Long memberId) {
+		return GetMemberResponseDto.from(getMember(memberId));
 	}
 
 	/**
