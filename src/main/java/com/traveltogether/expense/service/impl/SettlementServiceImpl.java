@@ -3,12 +3,14 @@ package com.traveltogether.expense.service.impl;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
+import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
@@ -59,10 +61,16 @@ public class SettlementServiceImpl implements SettlementService {
 			tripMemberService.getActiveTripMember(tripId, targetMemberId);
 		}
 		// 정산을 읽기 전에 잠가야 그 사이에 지출이 삭제되지 않는다
-		expenseRepository.findAllByTripIdAndMemberIdInForUpdate(tripId, List.of(memberId, targetMemberId));
+		Set<Long> lockedExpenseIds = expenseRepository
+			.findAllByTripIdAndMemberIdInForUpdate(tripId, List.of(memberId, targetMemberId))
+			.stream()
+			.map(Expense::getId)
+			.collect(Collectors.toSet());
 
 		List<Settlement> withTarget = settlementRepository.findAllByTripIdAndMemberId(tripId, memberId).stream()
 			.filter(settlement -> getCounterpart(memberId, settlement).getId().equals(targetMemberId))
+			// 잠근 뒤에 등록된 지출은 삭제와 순서를 맞출 수 없어 이번 처리에서 뺀다
+			.filter(settlement -> lockedExpenseIds.contains(settlement.getExpense().getId()))
 			.toList();
 		if (withTarget.isEmpty()) {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
