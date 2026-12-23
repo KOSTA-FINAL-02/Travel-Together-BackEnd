@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.traveltogether.global.exception.CustomException;
@@ -59,8 +60,9 @@ class VoteServiceImplTest {
 	private final VoteChoiceRepository voteChoiceRepository = mock(VoteChoiceRepository.class);
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
 	private final PlaceService placeService = mock(PlaceService.class);
+	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final VoteService voteService = new VoteServiceImpl(voteRepository, voteOptionRepository,
-		voteChoiceRepository, tripMemberService, placeService);
+		voteChoiceRepository, tripMemberService, placeService, eventPublisher);
 
 	private TripMember creator;
 	private TripMember other;

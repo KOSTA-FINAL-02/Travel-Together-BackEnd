@@ -5,6 +5,7 @@ import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
+import com.traveltogether.trip.dto.request.UpdateChatNotificationRequestDto;
 import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
@@ -158,5 +159,18 @@ public class TripMemberServiceImpl implements TripMemberService {
     @Transactional(readOnly = true)
     public List<TripMember> getActiveTripMembers(Long tripId) {
         return tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId);
+    }
+
+    /**
+     * 이 여행방의 내 채팅 알림 켜기·끄기
+     *
+     * @param memberId
+     * @param tripId
+     * @param requestDto
+     */
+    @Override
+    @Transactional
+    public void updateChatNotification(Long memberId, Long tripId, UpdateChatNotificationRequestDto requestDto) {
+        getActiveTripMember(tripId, memberId).updateChatNotification(requestDto.enabled());
     }
 }

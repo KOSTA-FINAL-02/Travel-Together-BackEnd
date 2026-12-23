@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +35,7 @@ import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
@@ -46,6 +48,7 @@ class MemberControllerTest {
 	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 	private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
+	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private MemberService memberService;
 	private MockMvc mockMvc;
 
@@ -53,7 +56,7 @@ class MemberControllerTest {
 	@BeforeEach
 	void setUp() {
 		memberService = new MemberServiceImpl(memberRepository, passwordEncoder, jwtProvider,
-			mock(KakaoClient.class), refreshTokenRepository);
+			mock(KakaoClient.class), refreshTokenRepository, eventPublisher);
 		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
@@ -225,6 +228,7 @@ class MemberControllerTest {
 		InOrder inOrder = inOrder(refreshTokenRepository);
 		inOrder.verify(refreshTokenRepository).deleteAll(1L);
 		inOrder.verify(refreshTokenRepository).create(1L);
+		verify(eventPublisher).publishEvent(new MemberPasswordChangedEvent(1L));
 	}
 
 	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */

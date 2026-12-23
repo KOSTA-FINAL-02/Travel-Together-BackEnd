@@ -15,6 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
 import com.traveltogether.chat.entity.Message;
+import com.traveltogether.chat.event.MessageCreatedEvent;
 import com.traveltogether.chat.repository.MessageRepository;
 import com.traveltogether.chat.service.ChatService;
 import com.traveltogether.global.exception.CustomException;
@@ -42,10 +43,6 @@ public class ChatServiceImpl implements ChatService {
 	private final MemberService memberService;
 	private final ApplicationEventPublisher eventPublisher;
 	private final SimpMessageSendingOperations messagingTemplate;
-
-	/** 저장한 메시지를 커밋 뒤에 보내려고 발행하는 이벤트 */
-	public record MessageCreatedEvent(Long tripId, GetMessageResponseDto message) {
-	}
 
 	@Override
 	@Transactional

@@ -6,6 +6,7 @@ import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
+import com.traveltogether.trip.dto.request.UpdateChatNotificationRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
 import com.traveltogether.trip.dto.response.GetInviteTripResponseDto;
@@ -137,6 +138,16 @@ public class TripController {
     @GetMapping("/{trip_id}/members")
     public ResponseEntity<BaseResponseDto<List<GetTripMemberResponseDto>>> getTripMembers(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
         return BaseResponseDto.ok(tripMemberService.getTripMembers(member.memberId(), tripId));
+    }
+
+    /**
+     * 이 여행방의 내 채팅 알림 켜기·끄기
+     */
+    @PatchMapping("/{trip_id}/chat-notification")
+    public ResponseEntity<BaseResponseDto<Void>> updateChatNotification(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
+        UpdateChatNotificationRequestDto requestDto){
+        tripMemberService.updateChatNotification(member.memberId(), tripId, requestDto);
+        return BaseResponseDto.ok(null);
     }
 
     /**

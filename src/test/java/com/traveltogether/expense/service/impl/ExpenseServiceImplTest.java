@@ -17,6 +17,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.traveltogether.course.service.CoursePlaceService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
@@ -42,8 +44,9 @@ class ExpenseServiceImplTest {
 	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
 	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
 	private final CoursePlaceService coursePlaceService = mock(CoursePlaceService.class);
+	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final ExpenseService expenseService = new ExpenseServiceImpl(tripMemberService, expenseRepository,
-		settlementRepository, coursePlaceService);
+		settlementRepository, coursePlaceService, eventPublisher);
 
 	/** 멤버의 예산이 입력한 값으로 바뀐다. 처음 생성된 멤버의 예산은 0이다 */
 	@Test
