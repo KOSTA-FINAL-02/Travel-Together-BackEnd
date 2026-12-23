@@ -39,6 +39,7 @@ import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
+import com.traveltogether.member.service.MemberWithdrawalService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
 /** 회원 API 테스트. DB 대신 mock 레포지토리를 쓴다 */
@@ -57,7 +58,7 @@ class MemberControllerTest {
 	void setUp() {
 		memberService = new MemberServiceImpl(memberRepository, passwordEncoder, jwtProvider,
 			mock(KakaoClient.class), refreshTokenRepository, eventPublisher);
-		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
+		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService, mock(MemberWithdrawalService.class)))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 	}

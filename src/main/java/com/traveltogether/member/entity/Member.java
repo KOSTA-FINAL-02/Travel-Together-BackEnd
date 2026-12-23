@@ -80,6 +80,22 @@ public class Member extends BaseEntity {
 		this.password = password;
 	}
 
+	/** 탈퇴. 로그인과 개인정보에 쓰는 값을 지운다. 남긴 기록이 참조하므로 행은 지우지 않는다 */
+	public void withdraw() {
+		this.email = null;
+		this.password = null;
+		this.kakaoId = null;
+		this.nickname = "탈퇴한 회원";
+		this.memberName = null;
+		this.bankCode = null;
+		this.accountNum = null;
+	}
+
+	/** 가입한 회원은 이메일이나 카카오 회원번호 중 하나가 있다. 둘 다 없으면 탈퇴한 회원이다 */
+	public boolean isWithdrawn() {
+		return email == null && kakaoId == null;
+	}
+
 	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)
 	private List<Review> reviews = new ArrayList<>();
 }

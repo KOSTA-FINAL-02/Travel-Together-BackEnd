@@ -38,6 +38,7 @@ import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
+import com.traveltogether.member.service.MemberWithdrawalService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
 /** 카카오 로그인 API 테스트. DB와 카카오 호출은 mock을 쓴다 */
@@ -56,7 +57,7 @@ class KakaoLoginTest {
 
 	@BeforeEach
 	void setUp() {
-		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
+		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService, mock(MemberWithdrawalService.class)))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 		when(kakaoClient.fetchKakaoId("token")).thenReturn(KAKAO_ID);

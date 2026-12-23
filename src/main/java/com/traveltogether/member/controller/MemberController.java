@@ -7,6 +7,7 @@ import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,11 +25,12 @@ import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.service.MemberService;
+import com.traveltogether.member.service.MemberWithdrawalService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 회원 API: 회원가입, 로그인, 카카오 로그인, 토큰 재발급, 로그아웃 */
+/** 회원 API: 회원가입, 로그인, 카카오 로그인, 토큰 재발급, 로그아웃, 탈퇴 */
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -36,6 +38,9 @@ public class MemberController {
 
 	/** 회원가입·로그인 처리를 맡는 서비스 */
 	private final MemberService memberService;
+
+	/** 회원 탈퇴를 맡는 서비스 */
+	private final MemberWithdrawalService memberWithdrawalService;
 
 	/** 회원가입 후 생성된 회원 id를 반환한다 */
 	@PostMapping("/sign-up")
@@ -71,6 +76,13 @@ public class MemberController {
 	public ResponseEntity<BaseResponseDto<ReissueTokenResponseDto>> updatePassword(@AuthenticationPrincipal
 		CustomMemberDetails member, @Valid @RequestBody UpdateMemberPasswordRequestDto requestDto){
 		return BaseResponseDto.ok(memberService.updatePassword(member.memberId(), requestDto));
+	}
+
+	/** 회원 탈퇴 */
+	@DeleteMapping("/me")
+	public ResponseEntity<BaseResponseDto<Void>> deleteMember(@AuthenticationPrincipal CustomMemberDetails member) {
+		memberWithdrawalService.deleteMember(member.memberId());
+		return BaseResponseDto.ok(null);
 	}
 
 	/** 로그인 후 액세스 토큰과 리프레시 토큰을 반환한다 */

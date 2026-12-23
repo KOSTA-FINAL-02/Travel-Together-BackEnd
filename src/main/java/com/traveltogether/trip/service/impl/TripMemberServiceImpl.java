@@ -14,7 +14,9 @@ import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -85,6 +87,35 @@ public class TripMemberServiceImpl implements TripMemberService {
         tripMember.leave();
         eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
 
+    }
+
+    /**
+     * 참여 중인 모든 여행에서 나가기 (회원 탈퇴)
+     *
+     * @param memberId
+     */
+    @Override
+    @Transactional
+    public void deleteAllTripMembers(Long memberId) {
+        for (TripMember tripMember : tripMemberRepository.findByMemberIdAndLeftAtIsNull(memberId)) {
+            Trip trip = tripMember.getTrip();
+            Long tripId = trip.getId();
+
+            if (tripMember.getRole() == TripRole.HOST) {
+                Optional<TripMember> newHost = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId).stream()
+                    .filter(other -> !other.getId().equals(tripMember.getId()))
+                    .min(Comparator.comparing(TripMember::getId));
+                if (newHost.isEmpty()) {
+                    tripRepository.delete(trip);
+                    eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
+                    continue;
+                }
+                tripMember.handOverHost(newHost.get());
+            }
+
+            tripMember.leave();
+            eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
+        }
     }
 
     /**

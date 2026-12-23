@@ -157,7 +157,7 @@ public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 		}
 		CustomMemberDetails details = jwtProvider.parseAccessToken(header.substring(BEARER_PREFIX.length()));
 		Member member = memberService.getMember(details.memberId());
-		if (!Objects.equals(member.getEmail(), details.email())) {
+		if (member.isWithdrawn() || !Objects.equals(member.getEmail(), details.email())) {
 			throw new CustomException(ErrorCode.UNAUTHORIZED);
 		}
 		return UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities());

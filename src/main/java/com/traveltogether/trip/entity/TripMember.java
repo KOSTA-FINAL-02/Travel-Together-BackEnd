@@ -87,6 +87,12 @@ public class TripMember extends BaseEntity {
     }
 
 
+    // 방장 넘기기 (기존 방장이 탈퇴할 때)
+    public void handOverHost(TripMember newHost) {
+        this.role = TripRole.GUEST;
+        newHost.role = TripRole.HOST;
+    }
+
     // 예산 수정
     public void updateBudget(int budget) {
         this.budget = budget;
