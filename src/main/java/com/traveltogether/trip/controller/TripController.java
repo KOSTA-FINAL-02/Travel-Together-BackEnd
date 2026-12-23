@@ -8,6 +8,7 @@ import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
+import com.traveltogether.trip.dto.response.GetInviteTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
@@ -78,6 +79,14 @@ public class TripController {
     UpdateTripRequestDto requestDto){
 
         return BaseResponseDto.ok(tripService.updateTrip(member.memberId(), tripId, requestDto));
+    }
+
+    /**
+     * 초대 코드로 여행 미리보기
+     */
+    @GetMapping("/invitations/{invitation_code}")
+    public ResponseEntity<BaseResponseDto<GetInviteTripResponseDto>> getInviteTrip(@PathVariable("invitation_code") String invitationCode){
+        return BaseResponseDto.ok(tripService.getInviteTrip(invitationCode));
     }
 
     /**
