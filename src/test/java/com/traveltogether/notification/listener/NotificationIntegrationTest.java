@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
 
@@ -35,6 +37,8 @@ import com.traveltogether.expense.service.SettlementService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginMemberRequestDto;
+import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.notification.client.ExpoPushClient;
@@ -89,7 +93,7 @@ class NotificationIntegrationTest {
 	private ChatService chatService;
 	@Autowired
 	private NotificationService notificationService;
-	@Autowired
+	@MockitoSpyBean
 	private PushTokenService pushTokenService;
 	@Autowired
 	private TransactionTemplate transactionTemplate;
@@ -256,6 +260,20 @@ class NotificationIntegrationTest {
 		memberService.updatePassword(guest, new UpdateMemberPasswordRequestDto(PASSWORD, "password2!"));
 
 		assertThat(pushTokenService.getTokens(List.of(guest, other))).containsOnlyKeys(other);
+	}
+
+	/** 푸시 토큰을 지우지 못해 비밀번호 변경이 실패하면 다른 기기의 로그인도 풀리지 않는다 */
+	@Test
+	void updatePasswordPushTokenFailureTest() {
+		String email = jdbcTemplate.queryForObject("SELECT email FROM member WHERE member_id = ?", String.class, guest);
+		String refreshToken = memberService.login(new LoginMemberRequestDto(email, PASSWORD)).refreshToken();
+		doThrow(new IllegalStateException("down")).when(pushTokenService).deletePushTokens(guest);
+
+		assertThatThrownBy(() -> memberService.updatePassword(guest,
+			new UpdateMemberPasswordRequestDto(PASSWORD, "password2!"))).isInstanceOf(IllegalStateException.class);
+
+		assertThat(memberService.reissueToken(new ReissueTokenRequestDto(refreshToken)).refreshToken()).isNotBlank();
+		assertThat(memberService.login(new LoginMemberRequestDto(email, PASSWORD)).refreshToken()).isNotBlank();
 	}
 
 	/** 같은 기기에서 다른 회원이 로그인하면 토큰 주인이 바뀌고, 이전 주인은 그 토큰을 지울 수 없다 */
