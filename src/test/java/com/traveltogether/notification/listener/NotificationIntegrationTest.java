@@ -168,7 +168,7 @@ class NotificationIntegrationTest {
 		settlementService.updateSettlement(host, tripId, guest, true);
 
 		assertThat(notifications(guest)).extracting(GetNotificationResponseDto::content)
-			.containsExactly("방장님이 정산을 완료했습니다 (10,000원)", "방장님이 지출을 등록했습니다: 저녁 (보낼 돈 10,000원)");
+			.containsExactly("방장님이 받을 정산을 완료했습니다 (10,000원)", "방장님이 지출을 등록했습니다: 저녁 (보낼 돈 10,000원)");
 		assertThat(notifications(host)).isEmpty();
 	}
 

@@ -45,7 +45,7 @@ class GetSettlementResponseDtoTest {
 				tuple(12000L, 12000L, "지출", LocalDate.of(2026, 12, 1), 12000, SettlementDirection.SEND, null));
 	}
 
-	/** 미완료 행이 있으면 완료 행은 합산에서 빼되 items에는 남긴다. 받을 돈이면 계좌는 내려주지 않는다 */
+	/** 미완료 행이 있으면 완료 행은 합산에서 빼되 items에는 남긴다. 받을 돈이어도 보내지 않은 항목이 있으면 계좌를 내려준다 */
 	@Test
 	void receiveIncompleteOnlyTest() {
 		GetSettlementResponseDto result = GetSettlementResponseDto.of(1L, other,
@@ -54,10 +54,23 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.direction()).isEqualTo(SettlementDirection.RECEIVE);
 		assertThat(result.amount()).isEqualTo(2000L);
 		assertThat(result.completed()).isFalse();
+		assertThat(result.memberName()).isEqualTo("김상대");
+		assertThat(result.bankCode()).isEqualTo("090");
+		assertThat(result.accountNum()).isEqualTo("123-456");
+		assertThat(result.items()).hasSize(3);
+	}
+
+	/** 미완료 내역이 받기뿐이면, 완료한 보내기가 있어도 계좌는 내려주지 않는다 */
+	@Test
+	void receiveOnlyIncompleteTest() {
+		GetSettlementResponseDto result = GetSettlementResponseDto.of(1L, other,
+			List.of(settled(send(8000)), receive(3000)));
+
+		assertThat(result.direction()).isEqualTo(SettlementDirection.RECEIVE);
+		assertThat(result.completed()).isFalse();
 		assertThat(result.memberName()).isNull();
 		assertThat(result.bankCode()).isNull();
 		assertThat(result.accountNum()).isNull();
-		assertThat(result.items()).hasSize(3);
 	}
 
 	/** 모두 완료면 전체 행을 합산하고, 보낼 돈이었어도 계좌는 내려주지 않는다 */
@@ -74,7 +87,7 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.accountNum()).isNull();
 	}
 
-	/** 미완료 행끼리 상쇄되면 0원이지만 완료는 아니다 */
+	/** 미완료 행끼리 상쇄되면 0원이지만 완료는 아니다. 보내지 않은 항목이 있으므로 계좌는 내려준다 */
 	@Test
 	void zeroNetAmountTest() {
 		GetSettlementResponseDto result = GetSettlementResponseDto.of(1L, other,
@@ -83,8 +96,9 @@ class GetSettlementResponseDtoTest {
 		assertThat(result.direction()).isEqualTo(SettlementDirection.NONE);
 		assertThat(result.amount()).isZero();
 		assertThat(result.completed()).isFalse();
-		assertThat(result.bankCode()).isNull();
-		assertThat(result.accountNum()).isNull();
+		assertThat(result.memberName()).isEqualTo("김상대");
+		assertThat(result.bankCode()).isEqualTo("090");
+		assertThat(result.accountNum()).isEqualTo("123-456");
 	}
 
 	/** 합계가 int 범위를 넘어도 그대로 내려준다 */

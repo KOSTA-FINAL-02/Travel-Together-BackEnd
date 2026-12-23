@@ -80,29 +80,51 @@ public class SettlementServiceImpl implements SettlementService {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
 		}
 
-		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
-		List<Settlement> targets = withTarget.stream()
-			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+		// 나간 상대는 다시 참여할 수 없어 자기가 받을 행을 확인할 수 없다. 그때는 남은 사람이 양방향을 모두 닫는다
+		boolean targetLeft = completed && tripMemberService.getActiveTripMembers(tripId).stream()
+			.noneMatch(member -> member.getMember().getId().equals(targetMemberId));
+		// 돈은 방향별로 따로 보내므로, 상대가 있으면 받은 사람이 자기가 받을 행만 바꾼다
+		List<Settlement> scope = targetLeft ? withTarget : withTarget.stream()
+			.filter(settlement -> isReceive(memberId, settlement))
 			.toList();
-		// 순액 = 받을 합계 - 보낼 합계. 대상이 없으면 0이라 그대로 성공한다
-		long net = targets.stream()
-			.mapToLong(settlement -> settlement.getExpense().getMember().getId().equals(memberId)
-				? settlement.getAmount() : -settlement.getAmount())
-			.sum();
-		if (net < 0) {
+		if (scope.isEmpty()) {
 			throw new CustomException(ErrorCode.FORBIDDEN);
 		}
+		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
+		List<Settlement> targets = scope.stream()
+			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+			.toList();
 		if (completed) {
 			LocalDateTime now = LocalDateTime.now();
 			targets.forEach(settlement -> settlement.settle(now));
 			// 이미 모두 완료된 요청을 다시 보낸 경우에는 바뀐 것이 없으므로 알리지 않는다
-			if (!targets.isEmpty()) {
+			// 나간 상대에게는 알림을 보내지 않는다
+			if (!targetLeft && !targets.isEmpty()) {
 				eventPublisher.publishEvent(new SettlementCompletedEvent(tripId, memberId,
-					tripMember.getMember().getNickname(), targetMemberId, net));
+					tripMember.getMember().getNickname(), targetMemberId,
+					targets.stream().mapToLong(Settlement::getAmount).sum()));
 			}
 		} else {
-			targets.forEach(Settlement::cancelSettle);
+			// 예전 상계 완료는 양방향 행에 같은 완료일을 남겼다. 한쪽만 풀면 총액이 미지급으로 보이므로 함께 푼다
+			Set<LocalDateTime> endedAts = targets.stream().map(Settlement::getEndedAt).collect(Collectors.toSet());
+			List<Settlement> batch = withTarget.stream()
+				.filter(settlement -> endedAts.contains(settlement.getEndedAt()))
+				.toList();
+			// 함께 푼 행의 순액이 마이너스면 상계에서 돈을 보낸 쪽이라 되돌릴 수 없다
+			long net = batch.stream()
+				.mapToLong(settlement -> isReceive(memberId, settlement)
+					? settlement.getAmount() : -settlement.getAmount())
+				.sum();
+			if (net < 0) {
+				throw new CustomException(ErrorCode.FORBIDDEN);
+			}
+			batch.forEach(Settlement::cancelSettle);
 		}
+	}
+
+	/** 결제자가 나면 내가 받을 행이다 */
+	private boolean isReceive(Long memberId, Settlement settlement) {
+		return settlement.getExpense().getMember().getId().equals(memberId);
 	}
 
 	/** 내가 결제자면 상대는 보내는 사람이고, 아니면 결제자다 */
