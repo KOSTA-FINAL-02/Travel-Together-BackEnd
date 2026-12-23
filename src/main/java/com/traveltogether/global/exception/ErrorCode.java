@@ -51,6 +51,7 @@ public enum ErrorCode {
 
 
 	// 405 Method Not Allowed
+	NOTIFICATION_NOT_FOUND(40413, HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(40500, HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
 
 	// 409 Conflict

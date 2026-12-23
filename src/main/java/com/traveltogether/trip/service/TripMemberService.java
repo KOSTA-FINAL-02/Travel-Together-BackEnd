@@ -1,6 +1,7 @@
 package com.traveltogether.trip.service;
 
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
+import com.traveltogether.trip.dto.request.UpdateChatNotificationRequestDto;
 import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.entity.TripMember;
 import java.util.List;
@@ -36,5 +37,10 @@ public interface TripMemberService {
      * 여행의 현재 멤버 목록조회
      */
     List<TripMember> getActiveTripMembers(Long tripId);
+
+    /**
+     * 이 여행방의 내 채팅 알림 켜기·끄기
+     */
+    void updateChatNotification(Long memberId, Long tripId, UpdateChatNotificationRequestDto requestDto);
 
 }
