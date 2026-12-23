@@ -38,7 +38,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 				CustomMemberDetails details = jwtProvider.parseAccessToken(header.substring(BEARER_PREFIX.length()));
 				// 토큰이 유효해도 DB에 없는 회원이거나 이메일이 달라졌으면 인증하지 않는다.
 				Member member = memberService.getMember(details.memberId());
-				if (Objects.equals(member.getEmail(), details.email())) {
+				// 카카오 회원은 이메일이 없어, 탈퇴 전 토큰은 탈퇴 여부로 막는다.
+				if (!member.isWithdrawn() && Objects.equals(member.getEmail(), details.email())) {
 					SecurityContext context = SecurityContextHolder.createEmptyContext();
 					context.setAuthentication(
 						UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities()));

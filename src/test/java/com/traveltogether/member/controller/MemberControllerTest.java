@@ -39,6 +39,7 @@ import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
+import com.traveltogether.member.service.MemberWithdrawalService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
 /** 회원 API 테스트. DB 대신 mock 레포지토리를 쓴다 */
@@ -57,7 +58,7 @@ class MemberControllerTest {
 	void setUp() {
 		memberService = new MemberServiceImpl(memberRepository, passwordEncoder, jwtProvider,
 			mock(KakaoClient.class), refreshTokenRepository, eventPublisher);
-		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
+		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService, mock(MemberWithdrawalService.class)))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 	}
@@ -229,6 +230,38 @@ class MemberControllerTest {
 		inOrder.verify(refreshTokenRepository).deleteAll(1L);
 		inOrder.verify(refreshTokenRepository).create(1L);
 		verify(eventPublisher).publishEvent(new MemberPasswordChangedEvent(1L));
+	}
+
+	/** 계좌를 삭제하면 이름·은행·계좌번호만 지운다 */
+	@Test
+	void deleteAccountTest() {
+		Member member = saveMember();
+		member.update(null, "홍길동", "004", "1234567890");
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+
+		memberService.deleteAccount(1L);
+
+		assertThat(member.getMemberName()).isNull();
+		assertThat(member.getBankCode()).isNull();
+		assertThat(member.getAccountNum()).isNull();
+		assertThat(member.getNickname()).isEqualTo("여행자");
+		assertThat(member.getEmail()).isEqualTo("a@test.com");
+	}
+
+	/** 탈퇴와 겹친 로그인이 남긴 리프레시 토큰으로는 재발급하지 않고, 토큰은 버린다 */
+	@Test
+	void reissueWithdrawnMemberTest() throws Exception {
+		Member member = saveMember();
+		member.withdraw();
+		when(refreshTokenRepository.consume("left")).thenReturn(Optional.of(1L));
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+
+		send("/api/v1/members/reissue", "{\"refresh_token\":\"left\"}")
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40103));
+
+		verify(refreshTokenRepository).consume("left");
+		verify(refreshTokenRepository, never()).create(any());
 	}
 
 	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */

@@ -14,7 +14,9 @@ import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -38,11 +40,15 @@ public class TripMemberServiceImpl implements TripMemberService {
     @Override
     @Transactional
     public Long createTripMember(Long memberId, JoinTripRequestDto requestDto) {
+        // 탈퇴와 겹치면 안 되므로 회원 행을 먼저 잠근다
+        if (!memberService.lockMember(memberId)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
 
         Member member = memberService.getMember(memberId);
 
         // 초대 코드 확인
-        Trip trip = tripRepository.findTripByInvitationCode(requestDto.invitationCode()).orElseThrow(() -> new CustomException(
+        Trip trip = tripRepository.findByInvitationCodeForUpdate(requestDto.invitationCode()).orElseThrow(() -> new CustomException(
             ErrorCode.INVALID_INVITATION_CODE));
 
         // 이미 참여중인지 확인
@@ -73,6 +79,9 @@ public class TripMemberServiceImpl implements TripMemberService {
     @Override
     @Transactional
     public void deleteTripMember(Long memberId, Long tripId) {
+        // 방장을 넘겨받는 중이면 끝난 뒤의 역할을 읽도록 먼저 잠근다
+        memberService.lockMember(memberId);
+
         // 여행 멤버 여부 확인
         TripMember tripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, memberId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_MEMBER_NOT_FOUND));
 
@@ -85,6 +94,45 @@ public class TripMemberServiceImpl implements TripMemberService {
         tripMember.leave();
         eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
 
+    }
+
+    /**
+     * 참여 중인 모든 여행에서 나가기 (회원 탈퇴)
+     *
+     * @param memberId
+     */
+    @Override
+    @Transactional
+    public void deleteAllTripMembers(Long memberId) {
+        for (TripMember tripMember : tripMemberRepository.findByMemberIdAndLeftAtIsNull(memberId)) {
+            Trip trip = tripMember.getTrip();
+            Long tripId = trip.getId();
+
+            if (tripMember.getRole() == TripRole.HOST) {
+                // 남은 멤버가 없다고 확인한 뒤 지우기까지, 다른 회원이 참여하지 못하게 한다
+                tripRepository.lockById(tripId);
+
+                // 넘겨받을 사람이 동시에 나가거나 탈퇴할 수 있어, 잠근 뒤 아직 참여 중인지 다시 확인한다
+                Optional<TripMember> newHost = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId).stream()
+                    .filter(other -> !other.getId().equals(tripMember.getId()))
+                    .sorted(Comparator.comparing(TripMember::getId))
+                    .filter(other -> {
+                        Long otherId = other.getMember().getId();
+                        return memberService.lockMember(otherId)
+                            && tripMemberRepository.existsByTripIdAndMemberIdAndLeftAtIsNull(tripId, otherId);
+                    })
+                    .findFirst();
+                if (newHost.isEmpty()) {
+                    tripRepository.delete(trip);
+                    eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
+                    continue;
+                }
+                tripMember.handOverHost(newHost.get());
+            }
+
+            tripMember.leave();
+            eventPublisher.publishEvent(new TripMemberLeftEvent(tripId, memberId));
+        }
     }
 
     /**
@@ -104,6 +152,9 @@ public class TripMemberServiceImpl implements TripMemberService {
         if(tripMember.getRole() != TripRole.HOST){
             throw new CustomException(ErrorCode.GUEST_CANNOT_KICK);
         }
+
+        // 강퇴할 멤버가 방장을 넘겨받는 중이면 끝난 뒤의 역할을 읽는다 (tripMemberId는 회원 id다)
+        memberService.lockMember(tripMemberId);
 
         // 강퇴 멤버 여행 멤버 여부 확인
         TripMember kickTripMember = tripMemberRepository.findByTripIdAndMemberIdAndLeftAtIsNull(tripId, tripMemberId).orElseThrow(() -> new CustomException(ErrorCode.TRIP_MEMBER_NOT_FOUND));
