@@ -80,25 +80,25 @@ public class SettlementServiceImpl implements SettlementService {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
 		}
 
-		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
-		List<Settlement> targets = withTarget.stream()
-			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+		// 돈은 방향별로 따로 보내므로, 받은 사람이 자기가 받을 행만 바꾼다. 내가 보낼 행은 상대가 확인한다
+		List<Settlement> received = withTarget.stream()
+			.filter(settlement -> settlement.getExpense().getMember().getId().equals(memberId))
 			.toList();
-		// 순액 = 받을 합계 - 보낼 합계. 대상이 없으면 0이라 그대로 성공한다
-		long net = targets.stream()
-			.mapToLong(settlement -> settlement.getExpense().getMember().getId().equals(memberId)
-				? settlement.getAmount() : -settlement.getAmount())
-			.sum();
-		if (net < 0) {
+		if (received.isEmpty()) {
 			throw new CustomException(ErrorCode.FORBIDDEN);
 		}
+		// 완료면 미완료 행, 되돌리기면 완료 행만 바꾼다
+		List<Settlement> targets = received.stream()
+			.filter(settlement -> (settlement.getEndedAt() == null) == completed)
+			.toList();
 		if (completed) {
 			LocalDateTime now = LocalDateTime.now();
 			targets.forEach(settlement -> settlement.settle(now));
 			// 이미 모두 완료된 요청을 다시 보낸 경우에는 바뀐 것이 없으므로 알리지 않는다
 			if (!targets.isEmpty()) {
 				eventPublisher.publishEvent(new SettlementCompletedEvent(tripId, memberId,
-					tripMember.getMember().getNickname(), targetMemberId, net));
+					tripMember.getMember().getNickname(), targetMemberId,
+					targets.stream().mapToLong(Settlement::getAmount).sum()));
 			}
 		} else {
 			targets.forEach(Settlement::cancelSettle);

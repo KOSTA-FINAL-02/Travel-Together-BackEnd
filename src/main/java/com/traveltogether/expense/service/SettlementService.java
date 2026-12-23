@@ -16,7 +16,7 @@ public interface SettlementService {
 
 	/**
 	 * 상대와의 정산 완료 처리(completed=true) 또는 되돌리기(false)
-	 * 대상 행의 순액(받을 합계 - 보낼 합계)이 0 미만이면, 즉 보낼 쪽이면 FORBIDDEN이다.
+	 * 내가 받을(결제한) 행만 바꾸고, 내가 보낼 행은 그대로 둔다. 받을 행이 하나도 없으면 FORBIDDEN이다.
 	 * 상대와의 정산이 없으면 SETTLEMENT_NOT_FOUND이고, 이미 요청한 상태면 아무것도 바꾸지 않고 성공한다.
 	 * 되돌리기는 상대도 여행의 현재 멤버여야 한다
 	 */

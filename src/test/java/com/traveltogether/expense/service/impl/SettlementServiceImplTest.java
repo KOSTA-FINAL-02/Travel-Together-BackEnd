@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
 import com.traveltogether.expense.service.SettlementService;
@@ -84,7 +86,7 @@ class SettlementServiceImplTest {
 		verifyNoInteractions(settlementRepository);
 	}
 
-	/** 받을 쪽이 완료하면 상대와의 미완료 행만 완료되고, 지출 잠금이 정산 조회보다 먼저다 */
+	/** 완료하면 내가 받을 미완료 행만 완료되고 보낼 행은 남는다. 지출 잠금이 정산 조회보다 먼저다 */
 	@Test
 	void completeSettlementTest() {
 		Member me = member(1L);
@@ -97,11 +99,13 @@ class SettlementServiceImplTest {
 		settlementService.updateSettlement(1L, 10L, 2L, true);
 
 		assertThat(receive.getEndedAt()).isNotNull();
-		assertThat(send.getEndedAt()).isEqualTo(receive.getEndedAt());
+		assertThat(send.getEndedAt()).isNull();
 		assertThat(other.getEndedAt()).isNull();
 		InOrder order = inOrder(expenseRepository, settlementRepository);
 		order.verify(expenseRepository).findAllByTripIdAndMemberIdInForUpdate(10L, List.of(1L, 2L));
 		order.verify(settlementRepository).findAllByTripIdAndMemberId(10L, 1L);
+		// 알림 금액은 순액(2,000)이 아니라 받았다고 확인한 금액이다
+		verify(eventPublisher).publishEvent(new SettlementCompletedEvent(10L, 1L, "회원1", 2L, 5000));
 	}
 
 	/** 보낼 쪽은 완료할 수도 되돌릴 수도 없다 */
@@ -118,16 +122,33 @@ class SettlementServiceImplTest {
 		assertThat(send.getEndedAt()).isNotNull();
 	}
 
-	/** 순액은 바꿀 행만으로 계산한다. 이미 완료된 받을 돈은 빼고 보면 내가 보낼 쪽이라 거부한다 */
+	/** 받을 행이 이미 완료됐으면 남은 보낼 행을 건드리지 않고, 알림 없이 성공한다 */
 	@Test
-	void completeSettlementSelectedRowsNetTest() {
+	void completeSettlementAlreadyReceivedTest() {
 		Settlement receive = settlement(member(1L), member(2L), 5000);
 		receive.settle(LocalDateTime.now());
 		Settlement send = settlement(member(2L), member(1L), 3000);
 		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
 
-		assertErrorCode(true, ErrorCode.FORBIDDEN);
+		settlementService.updateSettlement(1L, 10L, 2L, true);
+
 		assertThat(send.getEndedAt()).isNull();
+		verifyNoInteractions(eventPublisher);
+	}
+
+	/** 되돌리기는 내가 받을 행만 풀고, 상대가 확인한 보낼 행은 그대로 둔다 */
+	@Test
+	void cancelSettlementReceivedOnlyTest() {
+		Settlement receive = settlement(member(1L), member(2L), 5000);
+		Settlement send = settlement(member(2L), member(1L), 3000);
+		receive.settle(LocalDateTime.now());
+		send.settle(LocalDateTime.now());
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
+
+		settlementService.updateSettlement(1L, 10L, 2L, false);
+
+		assertThat(receive.getEndedAt()).isNull();
+		assertThat(send.getEndedAt()).isNotNull();
 	}
 
 	/** 되돌리면 완료일이 비고, 이미 요청한 상태면 그대로 성공한다 */
