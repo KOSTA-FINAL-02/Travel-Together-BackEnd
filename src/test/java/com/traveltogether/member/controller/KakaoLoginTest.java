@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -50,7 +51,7 @@ class KakaoLoginTest {
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
 	private final MemberService memberService =
 		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient,
-			refreshTokenRepository);
+			refreshTokenRepository, mock(ApplicationEventPublisher.class));
 	private MockMvc mockMvc;
 
 	@BeforeEach

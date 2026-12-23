@@ -5,6 +5,7 @@ import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import java.util.Locale;
 import java.util.Objects;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.global.security.JwtProvider;
@@ -48,6 +50,7 @@ public class MemberServiceImpl implements MemberService {
 	private final JwtProvider jwtProvider;
 	private final KakaoClient kakaoClient;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
@@ -216,6 +219,7 @@ public class MemberServiceImpl implements MemberService {
 		}
 
 		member.updatePassword(passwordEncoder.encode(requestDto.newPassword()));
+		eventPublisher.publishEvent(new MemberPasswordChangedEvent(memberId));
 		// 다른 기기는 다시 로그인하게 하고, 지금 기기에는 새 토큰을 준다. Redis가 실패하면 비밀번호 변경도 되돌아간다
 		refreshTokenRepository.deleteAll(memberId);
 		return createTokens(member);

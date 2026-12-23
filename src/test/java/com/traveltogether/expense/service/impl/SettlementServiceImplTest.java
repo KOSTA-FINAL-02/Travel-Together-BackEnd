@@ -16,6 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
@@ -27,6 +28,7 @@ import com.traveltogether.expense.service.SettlementService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
 
 /** 정산 목록 조회, 완료·되돌리기 테스트. 나는 회원 1이고, TripMemberService와 Repository는 mock으로 대체한다 */
@@ -35,8 +37,9 @@ class SettlementServiceImplTest {
 	private final TripMemberService tripMemberService = mock(TripMemberService.class);
 	private final SettlementRepository settlementRepository = mock(SettlementRepository.class);
 	private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
+	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final SettlementService settlementService = new SettlementServiceImpl(tripMemberService,
-		settlementRepository, expenseRepository);
+		settlementRepository, expenseRepository, eventPublisher);
 	/** 잠금 조회가 돌려주는 지출. 기본은 만든 지출 전부다 */
 	private final List<Expense> lockedExpenses = new ArrayList<>();
 	private long lastExpenseId;
@@ -44,6 +47,7 @@ class SettlementServiceImplTest {
 	@BeforeEach
 	void stubLock() {
 		when(expenseRepository.findAllByTripIdAndMemberIdInForUpdate(10L, List.of(1L, 2L))).thenReturn(lockedExpenses);
+		when(tripMemberService.getActiveTripMember(10L, 1L)).thenReturn(TripMember.createGuest(null, member(1L)));
 	}
 
 	/** 받을 행과 보낼 행을 상대별로 묶고, 정산 행에 처음 나온 순서로 돌려준다. 멤버 목록은 보지 않는다 */

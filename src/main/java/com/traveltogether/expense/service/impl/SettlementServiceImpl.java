@@ -6,18 +6,21 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
 import com.traveltogether.expense.service.SettlementService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
 
 import lombok.RequiredArgsConstructor;
@@ -32,6 +35,7 @@ public class SettlementServiceImpl implements SettlementService {
 	private final SettlementRepository settlementRepository;
 	/** 정산 처리 중 지출이 삭제되지 않게 지출 행을 잠글 때 쓴다 */
 	private final ExpenseRepository expenseRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -51,7 +55,7 @@ public class SettlementServiceImpl implements SettlementService {
 	@Override
 	@Transactional
 	public void updateSettlement(Long memberId, Long tripId, Long targetMemberId, boolean completed) {
-		tripMemberService.getActiveTripMember(tripId, memberId);
+		TripMember tripMember = tripMemberService.getActiveTripMember(tripId, memberId);
 		// 자기 자신과는 정산이 없다. 본인 지출 행을 잠그기 전에 거절한다
 		if (memberId.equals(targetMemberId)) {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
@@ -91,6 +95,11 @@ public class SettlementServiceImpl implements SettlementService {
 		if (completed) {
 			LocalDateTime now = LocalDateTime.now();
 			targets.forEach(settlement -> settlement.settle(now));
+			// 이미 모두 완료된 요청을 다시 보낸 경우에는 바뀐 것이 없으므로 알리지 않는다
+			if (!targets.isEmpty()) {
+				eventPublisher.publishEvent(new SettlementCompletedEvent(tripId, memberId,
+					tripMember.getMember().getNickname(), targetMemberId, net));
+			}
 		} else {
 			targets.forEach(Settlement::cancelSettle);
 		}

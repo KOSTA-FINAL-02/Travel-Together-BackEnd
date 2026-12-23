@@ -16,6 +16,7 @@ import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
 import com.traveltogether.expense.service.ExpenseService;
@@ -25,6 +26,7 @@ import com.traveltogether.member.entity.Member;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.service.TripMemberService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final SettlementRepository settlementRepository;
 	/** 코스 장소가 이 여행의 것인지 확인하는 course 도메인 서비스 */
 	private final CoursePlaceService coursePlaceService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 지출 등록 및 정산 내역 저장
@@ -75,7 +78,12 @@ public class ExpenseServiceImpl implements ExpenseService {
 			.build());
 
 		// 결제자는 자기 자신에게 보낼 필요가 없고, 0원은 정산할 게 없다
-		saveSettlements(expense, memberId, activeMembers, shares);
+		List<Settlement> settlements = saveSettlements(expense, memberId, activeMembers, shares);
+		if (!settlements.isEmpty()) {
+			eventPublisher.publishEvent(new ExpenseCreatedEvent(tripId, expense.getId(), memberId,
+				payer.getMember().getNickname(), expense.getTitle(), settlements.stream()
+				.collect(Collectors.toMap(settlement -> settlement.getMember().getId(), Settlement::getAmount))));
+		}
 		return expense.getId();
 	}
 
@@ -112,8 +120,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 		}
 	}
 
-	/** 결제자 본인 몫과 0원을 제외한 정산 내역을 저장한다 */
-	private void saveSettlements(Expense expense, Long payerId, Map<Long, Member> activeMembers,
+	/** 결제자 본인 몫과 0원을 제외한 정산 내역을 저장하고 돌려준다 */
+	private List<Settlement> saveSettlements(Expense expense, Long payerId, Map<Long, Member> activeMembers,
 		Map<Long, Integer> shares) {
 		List<Settlement> settlements = new ArrayList<>();
 		shares.forEach((splitMemberId, share) -> {
@@ -129,6 +137,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 		if (!settlements.isEmpty()) {
 			settlementRepository.saveAll(settlements);
 		}
+		return settlements;
 	}
 
 	/** 여행에서 나가지 않은 현재 멤버(회원 id -> 회원). trip 도메인의 Service로 조회한다 */
