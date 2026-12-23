@@ -184,6 +184,25 @@ class SettlementServiceImplTest {
 		assertThat(send.getEndedAt()).isNotNull();
 	}
 
+	/** 내가 차액을 보낸 상계 묶음은 두고, 따로 완료한 받을 행만 되돌린다 */
+	@Test
+	void cancelSettlementByEndedAtTest() {
+		Settlement receive = settlement(member(1L), member(2L), 1000);
+		Settlement send = settlement(member(2L), member(1L), 3000);
+		Settlement later = settlement(member(1L), member(2L), 5000);
+		LocalDateTime endedAt = LocalDateTime.of(2026, 12, 2, 10, 0);
+		receive.settle(endedAt);
+		send.settle(endedAt);
+		later.settle(endedAt.plusDays(1));
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send, later));
+
+		settlementService.updateSettlement(1L, 10L, 2L, false);
+
+		assertThat(receive.getEndedAt()).isNotNull();
+		assertThat(send.getEndedAt()).isNotNull();
+		assertThat(later.getEndedAt()).isNull();
+	}
+
 	/** 상대가 나갔으면 보낼 행만 있어도 남은 사람이 닫을 수 있고, 알림은 보내지 않는다 */
 	@Test
 	void completeSettlementLeftTargetSendTest() {

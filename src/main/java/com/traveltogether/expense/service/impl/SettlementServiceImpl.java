@@ -107,18 +107,23 @@ public class SettlementServiceImpl implements SettlementService {
 		} else {
 			// 예전 상계 완료는 양방향 행에 같은 완료일을 남겼다. 한쪽만 풀면 총액이 미지급으로 보이므로 함께 푼다
 			Set<LocalDateTime> endedAts = targets.stream().map(Settlement::getEndedAt).collect(Collectors.toSet());
-			List<Settlement> batch = withTarget.stream()
+			// 같은 시각에 닫힌 행끼리 묶어 순액을 따진다. 순액이 마이너스인 묶음은 상계에서 돈을 보낸 쪽이라 풀지 않는다
+			// endedAts로 먼저 거른다. groupingBy는 키가 null이면 예외가 난다
+			List<Settlement> reopened = withTarget.stream()
 				.filter(settlement -> endedAts.contains(settlement.getEndedAt()))
+				.collect(Collectors.groupingBy(Settlement::getEndedAt))
+				.values().stream()
+				.filter(group -> group.stream()
+					.mapToLong(settlement -> isReceive(memberId, settlement)
+						? settlement.getAmount() : -settlement.getAmount())
+					.sum() >= 0)
+				.flatMap(List::stream)
 				.toList();
-			// 함께 푼 행의 순액이 마이너스면 상계에서 돈을 보낸 쪽이라 되돌릴 수 없다
-			long net = batch.stream()
-				.mapToLong(settlement -> isReceive(memberId, settlement)
-					? settlement.getAmount() : -settlement.getAmount())
-				.sum();
-			if (net < 0) {
+			// 되돌릴 완료 행은 있는데 풀 수 있는 묶음이 없을 때만 거절한다. 완료 행이 없으면 그대로 성공한다
+			if (!targets.isEmpty() && reopened.isEmpty()) {
 				throw new CustomException(ErrorCode.FORBIDDEN);
 			}
-			batch.forEach(Settlement::cancelSettle);
+			reopened.forEach(Settlement::cancelSettle);
 		}
 	}
 
