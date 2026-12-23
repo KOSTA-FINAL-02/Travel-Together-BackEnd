@@ -331,3 +331,83 @@ VALUES
     -- 85 홍천/횡성/원주
     (85, '5172000000'), (85, '5173000000'), (85, '5113000000')
 ON CONFLICT (legal_dong_code) DO NOTHING;
+
+-- ============================================================
+-- Review chip seed data (review_chip)
+-- ============================================================
+
+-- The app shows chips in review_chip_id order, so new databases get the order written here.
+-- category_id is looked up by code (categories are seeded in schema.sql); an unknown code stops the startup.
+-- An existing chip keeps its ID and only its label is updated. A row removed here is not deleted from the database.
+INSERT INTO review_chip (category_id, code, label)
+SELECT (SELECT c.category_id FROM category c WHERE c.code = v.category_code), v.code, v.label
+FROM (VALUES
+    -- FOOD
+    ('FOOD', 'TASTY', '음식이 맛있어요'),
+    ('FOOD', 'BIG_PORTION', '양이 많아요'),
+    ('FOOD', 'GOOD_VALUE', '가성비가 좋아요'),
+    ('FOOD', 'GOOD_MOOD', '분위기가 좋아요'),
+    ('FOOD', 'KIND_STAFF', '친절해요'),
+    ('FOOD', 'CLEAN', '매장이 깨끗해요'),
+    ('FOOD', 'SHORT_WAIT', '웨이팅이 짧아요'),
+    ('FOOD', 'REVISIT', '다시 오고 싶어요'),
+    -- LODGING
+    ('LODGING', 'CLEAN', '객실이 깨끗해요'),
+    ('LODGING', 'COMFY_BED', '침구가 편해요'),
+    ('LODGING', 'GOOD_VIEW', '뷰가 좋아요'),
+    ('LODGING', 'QUIET', '조용해요'),
+    ('LODGING', 'KIND_STAFF', '친절해요'),
+    ('LODGING', 'GOOD_BREAKFAST', '조식이 맛있어요'),
+    ('LODGING', 'GOOD_VALUE', '가성비가 좋아요'),
+    ('LODGING', 'REVISIT', '다시 오고 싶어요'),
+    -- FESTIVAL
+    ('FESTIVAL', 'MANY_SIGHTS', '볼거리가 많아요'),
+    ('FESTIVAL', 'FOOD_VARIETY', '먹거리가 다양해요'),
+    ('FESTIVAL', 'FUN_EXPERIENCE', '체험이 재밌어요'),
+    ('FESTIVAL', 'GOOD_SHOW', '공연이 좋아요'),
+    ('FESTIVAL', 'NIGHT_VIEW', '야경이 예뻐요'),
+    ('FESTIVAL', 'KID_FRIENDLY', '아이와 즐기기 좋아요'),
+    ('FESTIVAL', 'WELL_ORGANIZED', '운영이 잘 돼 있어요'),
+    ('FESTIVAL', 'REVISIT', '다시 오고 싶어요'),
+    ('FESTIVAL', 'GROUP_FRIENDLY', '여럿이 가기 좋아요'),
+    -- TOUR
+    ('TOUR', 'SCENIC', '경치가 좋아요'),
+    ('TOUR', 'GOOD_WALK', '산책하기 좋아요'),
+    ('TOUR', 'MANY_SIGHTS', '볼거리가 많아요'),
+    ('TOUR', 'UNCROWDED', '한적해요'),
+    ('TOUR', 'INFORMATIVE', '해설·설명이 알차요'),
+    ('TOUR', 'KID_FRIENDLY', '아이와 가기 좋아요'),
+    ('TOUR', 'EASY_PARKING', '주차가 편해요'),
+    ('TOUR', 'REVISIT', '다시 오고 싶어요'),
+    ('TOUR', 'PHOTO_SPOT', '사진이 잘 나와요'),
+    ('TOUR', 'GROUP_FRIENDLY', '여럿이 가기 좋아요'),
+    -- LEISURE
+    ('LEISURE', 'FUN', '정말 재밌어요'),
+    ('LEISURE', 'BEGINNER_FRIENDLY', '초보도 하기 좋아요'),
+    ('LEISURE', 'SAFE', '안전 관리가 잘 돼요'),
+    ('LEISURE', 'GOOD_EQUIPMENT', '장비 상태가 좋아요'),
+    ('LEISURE', 'KIND_INSTRUCTOR', '강사님이 친절해요'),
+    ('LEISURE', 'CLEAN', '시설이 깨끗해요'),
+    ('LEISURE', 'GOOD_VALUE', '가성비가 좋아요'),
+    ('LEISURE', 'REVISIT', '다시 오고 싶어요'),
+    ('LEISURE', 'GROUP_FRIENDLY', '여럿이 가기 좋아요'),
+    -- SHOP
+    ('SHOP', 'MANY_ITEMS', '구경거리가 많아요'),
+    ('SHOP', 'GOOD_SOUVENIR', '기념품·특산품 사기 좋아요'),
+    ('SHOP', 'GOOD_VALUE', '가격이 합리적이에요'),
+    ('SHOP', 'FOOD_VARIETY', '먹거리가 많아요'),
+    ('SHOP', 'EASY_BROWSE', '둘러보기 편해요'),
+    ('SHOP', 'KIND_STAFF', '친절해요'),
+    ('SHOP', 'CLEAN', '깨끗해요'),
+    ('SHOP', 'REVISIT', '다시 오고 싶어요'),
+    -- CAFE
+    ('CAFE', 'GOOD_COFFEE', '커피가 맛있어요'),
+    ('CAFE', 'GOOD_DESSERT', '디저트가 맛있어요'),
+    ('CAFE', 'GOOD_VIEW', '뷰가 좋아요'),
+    ('CAFE', 'GOOD_MOOD', '인테리어가 예뻐요'),
+    ('CAFE', 'COMFY_SEAT', '좌석이 편해요'),
+    ('CAFE', 'SPACIOUS', '매장이 넓어요'),
+    ('CAFE', 'GOOD_TO_TALK', '대화하기 좋아요'),
+    ('CAFE', 'REVISIT', '다시 오고 싶어요')
+) AS v (category_code, code, label)
+ON CONFLICT (category_id, code) DO UPDATE SET label = EXCLUDED.label;
