@@ -236,6 +236,14 @@ class SettlementServiceImplTest {
 		assertErrorCode(true, ErrorCode.SETTLEMENT_NOT_FOUND);
 	}
 
+	/** 여행 멤버가 아닌 사람과 정산도 없으면, 되돌리기도 완료와 똑같이 SETTLEMENT_NOT_FOUND다 */
+	@Test
+	void cancelSettlementNotFoundTest() {
+		when(tripMemberService.getActiveTripMember(10L, 2L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertErrorCode(false, ErrorCode.SETTLEMENT_NOT_FOUND);
+	}
+
 	/** 자기 자신을 대상으로 하면 지출 행을 잠그지 않고 SETTLEMENT_NOT_FOUND다 */
 	@Test
 	void updateSettlementSelfTest() {

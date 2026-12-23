@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,9 +19,11 @@ import jakarta.validation.constraints.Size;
  * 지출 등록 요청. 결제자는 요청 본문이 아니라 토큰의 회원이다.
  * 금액은 소수가 조용히 잘리지 않도록 BigDecimal로 받아 검증한다(예산 요청과 같은 방식)
  *
+ * @param title 지출명. 코스 장소를 연결해도 프론트가 장소명을 채워 보낸다. 정산 내역과 알림에 이 이름을 쓴다
  * @param splitWithUserId 멤버별 부담액 목록. 1/N이든 결제자가 고친 값이든 프론트가 이 목록으로 보내며, 서버는 자동 분배하지 않는다
  */
 public record CreateExpenseRequestDto(
+	@NotBlank(message = "지출명을 입력해 주세요.")
 	@Size(max = 100, message = "지출명은 100자 이하여야 합니다.")
 	@JsonProperty("title") String title,
 

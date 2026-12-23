@@ -37,7 +37,7 @@ public class Expense extends BaseEntity {
 	@JoinColumn(name = "trip_id", nullable = false)
 	private Trip trip;
 
-	// ponytail: CoursePlace 엔티티가 develop에 병합되면 @ManyToOne(LAZY)으로 바꾼다
+	// 연결한 코스 장소. 장소 정보를 함께 읽을 일이 없어 다른 도메인 엔티티 대신 id만 둔다
 	@Column(name = "course_place_id")
 	private Long coursePlaceId;
 
@@ -46,7 +46,7 @@ public class Expense extends BaseEntity {
 	@JoinColumn(name = "member_id", nullable = false)
 	private Member member;
 
-	// 코스 장소 없이 기록할 때만 쓴다
+	// 지출명. 코스 장소를 연결하면 장소명이 들어온다. 필수로 바꾸기 전에 등록된 지출은 null일 수 있다
 	@Column(name = "title", length = 100)
 	private String title;
 

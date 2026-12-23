@@ -222,6 +222,17 @@ class ExpenseServiceImplTest {
 		verify(expenseRepository, never()).save(any());
 	}
 
+	/** 합계가 맞아도 음수 분담액이 있으면 거절하고 아무것도 저장하지 않는다 */
+	@Test
+	void createExpenseNegativeAmountTest() {
+		givenActiveMembers(1L, 2L);
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000, split(1L, 4000), split(2L, -1000))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SPLIT_AMOUNT));
+		verify(expenseRepository, never()).save(any());
+	}
+
 	/** 여행 멤버가 아닌 사람이나 중복된 사람을 분담자로 넣으면 거절한다 */
 	@Test
 	void createExpenseInvalidMemberTest() {

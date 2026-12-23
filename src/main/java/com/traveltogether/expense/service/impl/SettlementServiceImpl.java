@@ -60,10 +60,6 @@ public class SettlementServiceImpl implements SettlementService {
 		if (memberId.equals(targetMemberId)) {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
 		}
-		// 나간 상대와의 완료를 되돌리면 다시 완료할 수 없는 상황이 생길 수 있어, 되돌리기는 상대도 확인한다
-		if (!completed) {
-			tripMemberService.getActiveTripMember(tripId, targetMemberId);
-		}
 		// 정산을 읽기 전에 잠가야 그 사이에 지출이 삭제되지 않는다
 		Set<Long> lockedExpenseIds = expenseRepository
 			.findAllByTripIdAndMemberIdInForUpdate(tripId, List.of(memberId, targetMemberId))
@@ -78,6 +74,10 @@ public class SettlementServiceImpl implements SettlementService {
 			.toList();
 		if (withTarget.isEmpty()) {
 			throw new CustomException(ErrorCode.SETTLEMENT_NOT_FOUND);
+		}
+		// 나간 상대와의 완료를 되돌리면 다시 완료할 수 없는 상황이 생길 수 있어, 되돌리기는 상대도 확인한다
+		if (!completed) {
+			tripMemberService.getActiveTripMember(tripId, targetMemberId);
 		}
 
 		// 나간 상대는 다시 참여할 수 없어 자기가 받을 행을 확인할 수 없다. 그때는 남은 사람이 양방향을 모두 닫는다
