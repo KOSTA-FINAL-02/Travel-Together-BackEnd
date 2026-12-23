@@ -248,6 +248,22 @@ class MemberControllerTest {
 		assertThat(member.getEmail()).isEqualTo("a@test.com");
 	}
 
+	/** 탈퇴와 겹친 로그인이 남긴 리프레시 토큰으로는 재발급하지 않고, 토큰은 버린다 */
+	@Test
+	void reissueWithdrawnMemberTest() throws Exception {
+		Member member = saveMember();
+		member.withdraw();
+		when(refreshTokenRepository.consume("left")).thenReturn(Optional.of(1L));
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+
+		send("/api/v1/members/reissue", "{\"refresh_token\":\"left\"}")
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40103));
+
+		verify(refreshTokenRepository).consume("left");
+		verify(refreshTokenRepository, never()).create(any());
+	}
+
 	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */
 	private Member saveMember() {
 		Member member = Member.builder()

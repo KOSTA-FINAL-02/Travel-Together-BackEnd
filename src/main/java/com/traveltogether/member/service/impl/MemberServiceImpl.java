@@ -156,6 +156,8 @@ public class MemberServiceImpl implements MemberService {
 			.ifPresent(memberRepository::findPasswordByIdForUpdate);
 		Member member = refreshTokenRepository.consume(request.refreshToken())
 			.flatMap(memberRepository::findById)
+			// 탈퇴와 겹친 로그인이 토큰을 남길 수 있다
+			.filter(found -> !found.isWithdrawn())
 			.orElseThrow(() -> new CustomException(ErrorCode.INVALID_REFRESH_TOKEN));
 		return createTokens(member);
 	}
