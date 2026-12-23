@@ -6,14 +6,29 @@ services:
   nginx:
     image: nginx:alpine
     restart: always
+    # Reload every 6 hours so that a renewed certificate is used
+    command: /bin/sh -c 'while :; do sleep 6h; nginx -s reload; done & exec nginx -g "daemon off;"'
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./nginx:/etc/nginx/conf.d:ro
+      - certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
     depends_on:
       - app
     networks:
       - mynet
+
+  # Checks the certificate every 12 hours and renews it when it is close to expiry.
+  # The first certificate is issued by hand (deploy guide).
+  certbot:
+    image: certbot/certbot
+    restart: always
+    entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $$!; done'
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
 
   app:
     image: ${DOCKERHUB_USERNAME}/travel-together-backend:latest
@@ -46,6 +61,11 @@ services:
       - mynet
 
 volumes:
+  # Made by the first certificate command on the server. External, so "down -v" does not delete it.
+  certs:
+    name: travel-together-certs
+    external: true
+  certbot-www:
   redis-data:
     name: travel-together-redis
 
