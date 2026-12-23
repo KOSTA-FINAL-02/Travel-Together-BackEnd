@@ -86,7 +86,7 @@ public class NotificationServiceImpl implements NotificationService {
 	@Override
 	@Transactional
 	public void createSettlementNotification(SettlementCompletedEvent event) {
-		String content = "%s님이 정산을 완료했습니다 (%,d원)".formatted(event.nickname(), event.amount());
+		String content = "%s님이 받을 정산을 완료했습니다 (%,d원)".formatted(event.nickname(), event.amount());
 		List<TripMember> receivers = getReceivers(event.tripId(), event.memberId()).stream()
 			.filter(receiver -> receiver.getMember().getId().equals(event.targetMemberId()))
 			.toList();

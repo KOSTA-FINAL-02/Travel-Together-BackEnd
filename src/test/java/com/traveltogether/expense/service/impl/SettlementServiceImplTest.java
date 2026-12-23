@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +51,7 @@ class SettlementServiceImplTest {
 	void stubLock() {
 		when(expenseRepository.findAllByTripIdAndMemberIdInForUpdate(10L, List.of(1L, 2L))).thenReturn(lockedExpenses);
 		when(tripMemberService.getActiveTripMember(10L, 1L)).thenReturn(TripMember.createGuest(null, member(1L)));
+		activeMembers(1L, 2L);
 	}
 
 	/** 받을 행과 보낼 행을 상대별로 묶고, 정산 행에 처음 나온 순서로 돌려준다. 멤버 목록은 보지 않는다 */
@@ -141,14 +143,58 @@ class SettlementServiceImplTest {
 	void cancelSettlementReceivedOnlyTest() {
 		Settlement receive = settlement(member(1L), member(2L), 5000);
 		Settlement send = settlement(member(2L), member(1L), 3000);
-		receive.settle(LocalDateTime.now());
-		send.settle(LocalDateTime.now());
+		receive.settle(LocalDateTime.of(2026, 12, 2, 10, 0));
+		send.settle(LocalDateTime.of(2026, 12, 3, 10, 0));
 		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
 
 		settlementService.updateSettlement(1L, 10L, 2L, false);
 
 		assertThat(receive.getEndedAt()).isNull();
 		assertThat(send.getEndedAt()).isNotNull();
+	}
+
+	/** 예전 상계로 같은 시각에 닫힌 양방향 행은, 순액을 받은 사람이 되돌리면 함께 풀린다 */
+	@Test
+	void cancelNettedSettlementTest() {
+		Settlement receive = settlement(member(1L), member(2L), 3000);
+		Settlement send = settlement(member(2L), member(1L), 1000);
+		LocalDateTime endedAt = LocalDateTime.of(2026, 12, 2, 10, 0);
+		receive.settle(endedAt);
+		send.settle(endedAt);
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
+
+		settlementService.updateSettlement(1L, 10L, 2L, false);
+
+		assertThat(receive.getEndedAt()).isNull();
+		assertThat(send.getEndedAt()).isNull();
+	}
+
+	/** 상계에서 순액을 보낸 사람은 받을 행이 있어도 되돌릴 수 없다 */
+	@Test
+	void cancelNettedSettlementSenderForbiddenTest() {
+		Settlement receive = settlement(member(1L), member(2L), 1000);
+		Settlement send = settlement(member(2L), member(1L), 3000);
+		LocalDateTime endedAt = LocalDateTime.of(2026, 12, 2, 10, 0);
+		receive.settle(endedAt);
+		send.settle(endedAt);
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
+
+		assertErrorCode(false, ErrorCode.FORBIDDEN);
+		assertThat(receive.getEndedAt()).isNotNull();
+		assertThat(send.getEndedAt()).isNotNull();
+	}
+
+	/** 상대가 나갔으면 보낼 행만 있어도 남은 사람이 닫을 수 있고, 알림은 보내지 않는다 */
+	@Test
+	void completeSettlementLeftTargetSendTest() {
+		activeMembers(1L);
+		Settlement send = settlement(member(2L), member(1L), 3000);
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(send));
+
+		settlementService.updateSettlement(1L, 10L, 2L, true);
+
+		assertThat(send.getEndedAt()).isNotNull();
+		verifyNoInteractions(eventPublisher);
 	}
 
 	/** 되돌리면 완료일이 비고, 이미 요청한 상태면 그대로 성공한다 */
@@ -183,14 +229,17 @@ class SettlementServiceImplTest {
 	/** 나간 상대와는 완료는 되지만 되돌릴 수 없다 */
 	@Test
 	void updateSettlementLeftTargetTest() {
+		activeMembers(1L);
 		Settlement receive = settlement(member(1L), member(2L), 5000);
-		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive));
+		Settlement send = settlement(member(2L), member(1L), 3000);
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive, send));
 		when(tripMemberService.getActiveTripMember(10L, 2L)).thenThrow(new CustomException(ErrorCode.FORBIDDEN));
 
 		settlementService.updateSettlement(1L, 10L, 2L, true);
 
 		assertErrorCode(false, ErrorCode.FORBIDDEN);
 		assertThat(receive.getEndedAt()).isNotNull();
+		assertThat(send.getEndedAt()).isNotNull();
 	}
 
 	/** 회원 1이 여행 10에서 회원 2와의 정산을 바꾸려 할 때 나는 에러 코드를 확인한다 */
@@ -211,6 +260,12 @@ class SettlementServiceImplTest {
 
 		assertThat(locked.getEndedAt()).isNotNull();
 		assertThat(addedLater.getEndedAt()).isNull();
+	}
+
+	/** 여행의 현재 멤버를 정한다 */
+	private void activeMembers(Long... ids) {
+		List<TripMember> members = Arrays.stream(ids).map(id -> TripMember.createGuest(null, member(id))).toList();
+		when(tripMemberService.getActiveTripMembers(10L)).thenReturn(members);
 	}
 
 	private Settlement settlement(Member payer, Member sender, int amount) {

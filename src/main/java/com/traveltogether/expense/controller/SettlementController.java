@@ -41,7 +41,7 @@ public class SettlementController {
 
 	/**
 	 * 상대(member_id)와의 정산 완료 또는 되돌리기
-	 * 요청자 id는 토큰에서 꺼낸다. 내가 받을 행만 바꾸며 받을 행이 없으면 FORBIDDEN이고, 상대와의 정산이 없으면 SETTLEMENT_NOT_FOUND다
+	 * 요청자 id는 토큰에서 꺼낸다. 내가 받을 행만 바꾸며 받을 행이 없으면 FORBIDDEN이고(상대가 나갔으면 양방향 완료), 상대와의 정산이 없으면 SETTLEMENT_NOT_FOUND다
 	 */
 	@PatchMapping("/settlements/{member_id}")
 	public ResponseEntity<BaseResponseDto<Void>> updateSettlement(@AuthenticationPrincipal CustomMemberDetails member,
