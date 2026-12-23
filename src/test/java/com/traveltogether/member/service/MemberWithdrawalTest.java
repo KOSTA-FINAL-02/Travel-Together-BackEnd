@@ -249,6 +249,41 @@ class MemberWithdrawalTest {
 		}
 	}
 
+	/** 혼자인 방장의 탈퇴 중에 누가 참여하면, 탈퇴는 기다렸다가 여행을 지우지 않고 방장을 넘긴다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void deleteOnlyHostWhileJoiningTest() throws Exception {
+		tripMemberService.deleteTripMember(guest, tripId);
+		Long joiner = signUp("withdraw-" + UUID.randomUUID() + "@test.com", "참여자");
+		String code = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		try {
+			overlap(() -> tripMemberService.createTripMember(joiner, new JoinTripRequestDto(code)),
+				() -> memberWithdrawalService.deleteMember(host));
+
+			assertThat(tripMemberService.getActiveTripMember(tripId, joiner).getRole()).isEqualTo(TripRole.HOST);
+		} finally {
+			cleanUp(joiner);
+		}
+	}
+
+	/** 혼자인 여행이 지워지는 중에 참여하면, 기다렸다가 없는 초대 코드로 거절한다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void joinWhileDeletingTripTest() throws Exception {
+		tripMemberService.deleteTripMember(guest, tripId);
+		Long joiner = signUp("withdraw-" + UUID.randomUUID() + "@test.com", "참여자");
+		String code = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		try {
+			Throwable error = overlap(() -> memberWithdrawalService.deleteMember(host),
+				() -> tripMemberService.createTripMember(joiner, new JoinTripRequestDto(code)));
+
+			assertThat(error).isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INVITATION_CODE));
+		} finally {
+			cleanUp(joiner);
+		}
+	}
+
 	/**
 	 * first를 커밋 직전에 멈춰 둔 채 second를 시작하고, 잠시 뒤 first를 커밋한다.
 	 * second가 던진 예외를 돌려준다(성공하면 null)

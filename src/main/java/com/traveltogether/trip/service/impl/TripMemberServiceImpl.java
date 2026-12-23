@@ -48,7 +48,7 @@ public class TripMemberServiceImpl implements TripMemberService {
         Member member = memberService.getMember(memberId);
 
         // 초대 코드 확인
-        Trip trip = tripRepository.findTripByInvitationCode(requestDto.invitationCode()).orElseThrow(() -> new CustomException(
+        Trip trip = tripRepository.findByInvitationCodeForUpdate(requestDto.invitationCode()).orElseThrow(() -> new CustomException(
             ErrorCode.INVALID_INVITATION_CODE));
 
         // 이미 참여중인지 확인
@@ -109,6 +109,9 @@ public class TripMemberServiceImpl implements TripMemberService {
             Long tripId = trip.getId();
 
             if (tripMember.getRole() == TripRole.HOST) {
+                // 남은 멤버가 없다고 확인한 뒤 지우기까지, 다른 회원이 참여하지 못하게 한다
+                tripRepository.lockById(tripId);
+
                 // 넘겨받을 사람이 동시에 나가거나 탈퇴할 수 있어, 잠근 뒤 아직 참여 중인지 다시 확인한다
                 Optional<TripMember> newHost = tripMemberRepository.findByTripIdAndLeftAtIsNull(tripId).stream()
                     .filter(other -> !other.getId().equals(tripMember.getId()))

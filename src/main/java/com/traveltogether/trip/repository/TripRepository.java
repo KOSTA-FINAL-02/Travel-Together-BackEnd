@@ -27,4 +27,15 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     Optional<Trip> findTripByInvitationCode(String invitationCode);
 
+    /**
+     * 참여용: 초대 코드의 여행을 찾고 트랜잭션이 끝날 때까지 잠근다.
+     * 혼자 남은 방장의 탈퇴(여행 삭제)와 겹치면 기다렸다가, 삭제됐으면 빈 값을 돌려준다
+     */
+    @Query(value = "select * from trip where invitation_code = :invitationCode for no key update", nativeQuery = true)
+    Optional<Trip> findByInvitationCodeForUpdate(@Param("invitationCode") String invitationCode);
+
+    /** 탈퇴용: 남은 멤버를 조회하기 전에 여행 행을 잠가, 그 사이에 참여가 확정되지 않게 한다 */
+    @Query(value = "select trip_id from trip where trip_id = :tripId for no key update", nativeQuery = true)
+    Long lockById(@Param("tripId") Long tripId);
+
 }
