@@ -9,9 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -27,16 +35,19 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
 import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.expense.service.SettlementService;
 import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.global.security.JwtProvider;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
+import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
@@ -65,6 +76,8 @@ class MemberWithdrawalTest {
 	private WebApplicationContext context;
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private TransactionTemplate transactionTemplate;
 	@PersistenceContext
 	private EntityManager entityManager;
 	private MockMvc mockMvc;
@@ -158,6 +171,139 @@ class MemberWithdrawalTest {
 			jdbcTemplate.update("DELETE FROM trip WHERE trip_id IN (?, ?)", tripId, soloTripId);
 			jdbcTemplate.update("DELETE FROM member WHERE member_id IN (?, ?)", host, guest);
 		}
+	}
+
+	/** 참여가 확정되기 전에 시작한 탈퇴는 참여를 기다렸다가 그 여행에서도 나간다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void deleteMemberWhileJoiningTest() throws Exception {
+		Long joiner = signUp("withdraw-" + UUID.randomUUID() + "@test.com", "참여자");
+		String code = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		try {
+			overlap(() -> tripMemberService.createTripMember(joiner, new JoinTripRequestDto(code)),
+				() -> memberWithdrawalService.deleteMember(joiner));
+
+			assertThat(activeTripCount(joiner)).isZero();
+		} finally {
+			cleanUp(joiner);
+		}
+	}
+
+	/** 탈퇴 중에 들어온 참여·여행 만들기·프로필 수정은 탈퇴를 기다렸다가 거절한다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void writeWhileWithdrawingTest() throws Exception {
+		Long joiner = signUp("withdraw-" + UUID.randomUUID() + "@test.com", "참여자");
+		String code = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		try {
+			List<Runnable> writes = List.of(
+				() -> tripMemberService.createTripMember(joiner, new JoinTripRequestDto(code)),
+				() -> tripService.createTrip(new CreateTripRequestDto("늦은 여행", 1), joiner),
+				() -> memberService.updateMember(joiner,
+					new UpdateMemberRequestDto(null, "홍길동", "004", "1234567890")));
+			for (Runnable write : writes) {
+				jdbcTemplate.update("UPDATE member SET kakao_id = NULL, email = ? WHERE member_id = ?",
+					"withdraw-" + UUID.randomUUID() + "@test.com", joiner);
+
+				Throwable error = overlap(() -> memberWithdrawalService.deleteMember(joiner), write);
+
+				assertThat(error).isInstanceOfSatisfying(CustomException.class,
+					e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+				assertThat(activeTripCount(joiner)).isZero();
+				assertThat(memberService.getMember(joiner).getAccountNum()).isNull();
+			}
+		} finally {
+			cleanUp(joiner);
+		}
+	}
+
+	/** 방장을 넘겨받을 사람이 동시에 나가면, 탈퇴는 기다렸다가 남은 사람에게 넘긴다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void deleteHostWhileCandidateLeavesTest() throws Exception {
+		Long third = signUp("withdraw-" + UUID.randomUUID() + "@test.com", "셋째");
+		String code = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		tripMemberService.createTripMember(third, new JoinTripRequestDto(code));
+		try {
+			overlap(() -> tripMemberService.deleteTripMember(guest, tripId),
+				() -> memberWithdrawalService.deleteMember(host));
+
+			assertThat(tripMemberService.getActiveTripMember(tripId, third).getRole()).isEqualTo(TripRole.HOST);
+		} finally {
+			cleanUp(third);
+		}
+	}
+
+	/** 방장을 넘겨받는 중에 나가려 하면, 기다렸다가 방장은 나갈 수 없다고 거절한다 */
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void leaveWhileBecomingHostTest() throws Exception {
+		try {
+			Throwable error = overlap(() -> memberWithdrawalService.deleteMember(host),
+				() -> tripMemberService.deleteTripMember(guest, tripId));
+
+			assertThat(error).isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.HOST_CANNOT_LEAVE));
+		} finally {
+			cleanUp();
+		}
+	}
+
+	/**
+	 * first를 커밋 직전에 멈춰 둔 채 second를 시작하고, 잠시 뒤 first를 커밋한다.
+	 * second가 던진 예외를 돌려준다(성공하면 null)
+	 */
+	private Throwable overlap(Runnable first, Runnable second) throws Exception {
+		CountDownLatch firstDone = new CountDownLatch(1);
+		CountDownLatch commit = new CountDownLatch(1);
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			Future<?> firstResult = executor.submit(() -> transactionTemplate.executeWithoutResult(status -> {
+				first.run();
+				firstDone.countDown();
+				await(commit);
+			}));
+			assertThat(firstDone.await(10, TimeUnit.SECONDS)).isTrue();
+			Future<?> secondResult = executor.submit(second);
+			try {
+				secondResult.get(1, TimeUnit.SECONDS);
+			} catch (TimeoutException | ExecutionException e) {
+				// 기다리는 중이면 정상이고, 예외는 아래에서 다시 받는다
+			} finally {
+				commit.countDown();
+			}
+			firstResult.get(10, TimeUnit.SECONDS);
+			try {
+				secondResult.get(10, TimeUnit.SECONDS);
+				return null;
+			} catch (ExecutionException e) {
+				return e.getCause();
+			}
+		}
+	}
+
+	private void await(CountDownLatch latch) {
+		try {
+			latch.await(10, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private int activeTripCount(Long memberId) {
+		return jdbcTemplate.queryForObject(
+			"SELECT count(*) FROM trip_member WHERE member_id = ? AND left_at IS NULL", Integer.class, memberId);
+	}
+
+	/** 되돌려지지 않는 테스트에서 만든 데이터를 지운다 */
+	private void cleanUp(Long... extraMemberIds) {
+		List<Long> ids = new ArrayList<>(List.of(extraMemberIds));
+		ids.add(host);
+		ids.add(guest);
+		for (Long id : ids) {
+			jdbcTemplate.update("DELETE FROM trip WHERE trip_id IN "
+				+ "(SELECT trip_id FROM trip_member WHERE member_id = ?)", id);
+		}
+		ids.forEach(id -> jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", id));
 	}
 
 	/** 정산이 남아 있어도 탈퇴할 수 있고, 남은 멤버의 정산 내역은 그대로 조회된다 */

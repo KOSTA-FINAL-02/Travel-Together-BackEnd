@@ -55,6 +55,10 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional
     public Long createTrip(CreateTripRequestDto request, Long memberId) {
+        // 탈퇴와 겹치면 안 되므로 회원 행을 먼저 잠근다
+        if (!memberService.lockMember(memberId)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
         Member member = memberService.getMember(memberId);
 
         // 지역 확인

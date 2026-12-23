@@ -60,6 +60,12 @@ public interface MemberService {
 	ReissueTokenResponseDto updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto);
 
 	/**
+	 * 회원 행을 트랜잭션이 끝날 때까지 잠그고 탈퇴하지 않았는지 확인한다. 없거나 탈퇴했으면 false.
+	 * 탈퇴와 겹치면 안 되는 쓰기(여행 참여·나가기 등)는 다른 조회보다 먼저 부른다
+	 */
+	boolean lockMember(Long memberId);
+
+	/**
 	 * 회원 유효성 검사
 	 */
 	Member getMember(Long id);

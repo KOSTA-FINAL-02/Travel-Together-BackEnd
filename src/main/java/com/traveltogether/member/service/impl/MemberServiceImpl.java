@@ -9,6 +9,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.global.exception.CustomException;
@@ -191,7 +192,10 @@ public class MemberServiceImpl implements MemberService {
 	@Override
 	@Transactional
 	public Long updateMember(Long memberId, UpdateMemberRequestDto requestDto) {
-		// 회원 유효한지
+		// 탈퇴와 겹치면 지운 계좌가 다시 저장되므로 회원 행을 먼저 잠근다
+		if (!lockMember(memberId)) {
+			throw new CustomException(ErrorCode.UNAUTHORIZED);
+		}
 		Member member = getMember(memberId);
 
 		member.update(requestDto.nickname(), requestDto.memberName(), requestDto.bankCode(), requestDto.accountNum());
@@ -248,4 +252,11 @@ public class MemberServiceImpl implements MemberService {
 		return memberRepository.findById(id).orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 	}
 
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public boolean lockMember(Long memberId) {
+		memberRepository.findPasswordByIdForUpdate(memberId);
+		// 없는 회원은 예외 대신 false를 돌려, 호출하는 쪽의 기존 에러 코드를 유지한다
+		return memberRepository.findById(memberId).filter(member -> !member.isWithdrawn()).isPresent();
+	}
 }
