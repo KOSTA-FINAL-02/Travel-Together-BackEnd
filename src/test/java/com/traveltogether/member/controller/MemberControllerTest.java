@@ -232,6 +232,22 @@ class MemberControllerTest {
 		verify(eventPublisher).publishEvent(new MemberPasswordChangedEvent(1L));
 	}
 
+	/** 계좌를 삭제하면 이름·은행·계좌번호만 지운다 */
+	@Test
+	void deleteAccountTest() {
+		Member member = saveMember();
+		member.update(null, "홍길동", "004", "1234567890");
+		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+
+		memberService.deleteAccount(1L);
+
+		assertThat(member.getMemberName()).isNull();
+		assertThat(member.getBankCode()).isNull();
+		assertThat(member.getAccountNum()).isNull();
+		assertThat(member.getNickname()).isEqualTo("여행자");
+		assertThat(member.getEmail()).isEqualTo("a@test.com");
+	}
+
 	/** 가입된 회원 한 명을 mock 레포지토리에 준비한다 */
 	private Member saveMember() {
 		Member member = Member.builder()

@@ -86,6 +86,11 @@ public class Member extends BaseEntity {
 		this.password = null;
 		this.kakaoId = null;
 		this.nickname = "탈퇴한 회원";
+		deleteAccount();
+	}
+
+	/** 정산 계좌 삭제. 이름·은행·계좌번호는 함께 지운다 */
+	public void deleteAccount() {
 		this.memberName = null;
 		this.bankCode = null;
 		this.accountNum = null;

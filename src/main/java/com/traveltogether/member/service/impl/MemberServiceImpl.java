@@ -199,6 +199,17 @@ public class MemberServiceImpl implements MemberService {
 	}
 
 	/**
+	 * 정산 계좌 삭제
+	 *
+	 * @param memberId
+	 */
+	@Override
+	@Transactional
+	public void deleteAccount(Long memberId) {
+		getMember(memberId).deleteAccount();
+	}
+
+	/**
 	 * 비밀번호 변경
 	 *
 	 * @param memberId

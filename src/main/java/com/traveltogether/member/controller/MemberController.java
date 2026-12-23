@@ -78,6 +78,13 @@ public class MemberController {
 		return BaseResponseDto.ok(memberService.updatePassword(member.memberId(), requestDto));
 	}
 
+	/** 정산 계좌 삭제 */
+	@DeleteMapping("/me/account")
+	public ResponseEntity<BaseResponseDto<Void>> deleteAccount(@AuthenticationPrincipal CustomMemberDetails member) {
+		memberService.deleteAccount(member.memberId());
+		return BaseResponseDto.ok(null);
+	}
+
 	/** 회원 탈퇴 */
 	@DeleteMapping("/me")
 	public ResponseEntity<BaseResponseDto<Void>> deleteMember(@AuthenticationPrincipal CustomMemberDetails member) {
