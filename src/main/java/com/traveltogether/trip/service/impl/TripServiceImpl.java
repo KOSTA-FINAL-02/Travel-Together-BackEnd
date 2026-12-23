@@ -9,6 +9,7 @@ import com.traveltogether.place.entity.Region;
 import com.traveltogether.place.service.RegionService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetInviteTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
@@ -54,6 +55,10 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional
     public Long createTrip(CreateTripRequestDto request, Long memberId) {
+        // 탈퇴와 겹치면 안 되므로 회원 행을 먼저 잠근다
+        if (!memberService.lockMember(memberId)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
         Member member = memberService.getMember(memberId);
 
         // 지역 확인
@@ -122,6 +127,19 @@ public class TripServiceImpl implements TripService {
         boolean isHost = requester.getRole() == TripRole.HOST;
 
         return GetTripDetailResponseDto.from(trip, members, isHost);
+    }
+
+    /**
+     * 초대 코드로 여행 미리보기
+     *
+     * @param invitationCode
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public GetInviteTripResponseDto getInviteTrip(String invitationCode) {
+        Trip trip = tripRepository.findTripByInvitationCode(invitationCode).orElseThrow(() -> new CustomException(
+            ErrorCode.INVALID_INVITATION_CODE));
+        return GetInviteTripResponseDto.from(trip);
     }
 
     /**

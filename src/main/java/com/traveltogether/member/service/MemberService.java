@@ -50,9 +50,20 @@ public interface MemberService {
 	Long updateMember(Long memberId, UpdateMemberRequestDto requestDto);
 
 	/**
+	 * 정산 계좌 삭제. 등록한 계좌가 없어도 성공이다
+	 */
+	void deleteAccount(Long memberId);
+
+	/**
 	 * 비밀번호 변경. 모든 기기의 리프레시 토큰을 무효로 만들고, 지금 기기가 쓸 두 토큰을 새로 발급한다
 	 */
 	ReissueTokenResponseDto updatePassword(Long memberId, UpdateMemberPasswordRequestDto requestDto);
+
+	/**
+	 * 회원 행을 트랜잭션이 끝날 때까지 잠그고 탈퇴하지 않았는지 확인한다. 없거나 탈퇴했으면 false.
+	 * 탈퇴와 겹치면 안 되는 쓰기(여행 참여·나가기 등)는 다른 조회보다 먼저 부른다
+	 */
+	boolean lockMember(Long memberId);
 
 	/**
 	 * 회원 유효성 검사

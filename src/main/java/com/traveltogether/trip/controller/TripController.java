@@ -6,8 +6,10 @@ import com.traveltogether.global.security.CustomMemberDetails;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateAvailableDatesRequestDto;
+import com.traveltogether.trip.dto.request.UpdateChatNotificationRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
 import com.traveltogether.trip.dto.response.GetAvailableDatesResponseDto;
+import com.traveltogether.trip.dto.response.GetInviteTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
@@ -81,6 +83,14 @@ public class TripController {
     }
 
     /**
+     * 초대 코드로 여행 미리보기
+     */
+    @GetMapping("/invitations/{invitation_code}")
+    public ResponseEntity<BaseResponseDto<GetInviteTripResponseDto>> getInviteTrip(@PathVariable("invitation_code") String invitationCode){
+        return BaseResponseDto.ok(tripService.getInviteTrip(invitationCode));
+    }
+
+    /**
      * 여행 참여
      */
     @PostMapping("/join")
@@ -128,6 +138,16 @@ public class TripController {
     @GetMapping("/{trip_id}/members")
     public ResponseEntity<BaseResponseDto<List<GetTripMemberResponseDto>>> getTripMembers(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId){
         return BaseResponseDto.ok(tripMemberService.getTripMembers(member.memberId(), tripId));
+    }
+
+    /**
+     * 이 여행방의 내 채팅 알림 켜기·끄기
+     */
+    @PatchMapping("/{trip_id}/chat-notification")
+    public ResponseEntity<BaseResponseDto<Void>> updateChatNotification(@AuthenticationPrincipal CustomMemberDetails member, @PathVariable("trip_id") Long tripId, @Valid @RequestBody
+        UpdateChatNotificationRequestDto requestDto){
+        tripMemberService.updateChatNotification(member.memberId(), tripId, requestDto);
+        return BaseResponseDto.ok(null);
     }
 
     /**

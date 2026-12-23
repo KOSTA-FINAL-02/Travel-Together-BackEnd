@@ -5,9 +5,11 @@ import com.traveltogether.member.dto.request.UpdateMemberRequestDto;
 import java.util.Locale;
 import java.util.Objects;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.global.exception.CustomException;
@@ -22,6 +24,7 @@ import com.traveltogether.member.dto.response.GetMemberResponseDto;
 import com.traveltogether.member.dto.response.LoginMemberResponseDto;
 import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.global.security.JwtProvider;
@@ -48,6 +51,7 @@ public class MemberServiceImpl implements MemberService {
 	private final JwtProvider jwtProvider;
 	private final KakaoClient kakaoClient;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// ponytail: 이메일 소유 확인 없이 바로 가입시킨다. 남의 이메일로 먼저 가입하면 실제 주인은 가입할 수 없다.
 	// 메일 인증(email_verified 컬럼, 인증 토큰, SMTP)은 ERD 수정과 팀 합의 후 추가한다. README의 "알려진 한계" 참고.
@@ -152,6 +156,8 @@ public class MemberServiceImpl implements MemberService {
 			.ifPresent(memberRepository::findPasswordByIdForUpdate);
 		Member member = refreshTokenRepository.consume(request.refreshToken())
 			.flatMap(memberRepository::findById)
+			// 탈퇴와 겹친 로그인이 토큰을 남길 수 있다
+			.filter(found -> !found.isWithdrawn())
 			.orElseThrow(() -> new CustomException(ErrorCode.INVALID_REFRESH_TOKEN));
 		return createTokens(member);
 	}
@@ -188,11 +194,25 @@ public class MemberServiceImpl implements MemberService {
 	@Override
 	@Transactional
 	public Long updateMember(Long memberId, UpdateMemberRequestDto requestDto) {
-		// 회원 유효한지
+		// 탈퇴와 겹치면 지운 계좌가 다시 저장되므로 회원 행을 먼저 잠근다
+		if (!lockMember(memberId)) {
+			throw new CustomException(ErrorCode.UNAUTHORIZED);
+		}
 		Member member = getMember(memberId);
 
 		member.update(requestDto.nickname(), requestDto.memberName(), requestDto.bankCode(), requestDto.accountNum());
 		return member.getId();
+	}
+
+	/**
+	 * 정산 계좌 삭제
+	 *
+	 * @param memberId
+	 */
+	@Override
+	@Transactional
+	public void deleteAccount(Long memberId) {
+		getMember(memberId).deleteAccount();
 	}
 
 	/**
@@ -216,6 +236,7 @@ public class MemberServiceImpl implements MemberService {
 		}
 
 		member.updatePassword(passwordEncoder.encode(requestDto.newPassword()));
+		eventPublisher.publishEvent(new MemberPasswordChangedEvent(memberId));
 		// 다른 기기는 다시 로그인하게 하고, 지금 기기에는 새 토큰을 준다. Redis가 실패하면 비밀번호 변경도 되돌아간다
 		refreshTokenRepository.deleteAll(memberId);
 		return createTokens(member);
@@ -233,4 +254,11 @@ public class MemberServiceImpl implements MemberService {
 		return memberRepository.findById(id).orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 	}
 
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public boolean lockMember(Long memberId) {
+		memberRepository.findPasswordByIdForUpdate(memberId);
+		// 없는 회원은 예외 대신 false를 돌려, 호출하는 쪽의 기존 에러 코드를 유지한다
+		return memberRepository.findById(memberId).filter(member -> !member.isWithdrawn()).isPresent();
+	}
 }

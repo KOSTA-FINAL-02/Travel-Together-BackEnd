@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,7 @@ import com.traveltogether.vote.entity.Vote;
 import com.traveltogether.vote.entity.VoteChoice;
 import com.traveltogether.vote.entity.VoteOption;
 import com.traveltogether.vote.enums.VoteType;
+import com.traveltogether.vote.event.VoteCreatedEvent;
 import com.traveltogether.vote.repository.VoteChoiceRepository;
 import com.traveltogether.vote.repository.VoteChoiceRepository.VoteOptionChoiceCount;
 import com.traveltogether.vote.repository.VoteChoiceRepository.VoteParticipantCount;
@@ -56,6 +58,7 @@ public class VoteServiceImpl implements VoteService {
 	private final VoteChoiceRepository voteChoiceRepository;
 	private final TripMemberService tripMemberService;
 	private final PlaceService placeService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 투표 생성
@@ -89,7 +92,10 @@ public class VoteServiceImpl implements VoteService {
 
 		addOptions(vote, voteType, requestDto.options());
 
-		return voteRepository.save(vote).getId();
+		Long voteId = voteRepository.save(vote).getId();
+		eventPublisher.publishEvent(new VoteCreatedEvent(tripId, voteId, memberId,
+			tripMember.getMember().getNickname(), vote.getTitle()));
+		return voteId;
 	}
 
 	/**

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -37,6 +38,7 @@ import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberService;
+import com.traveltogether.member.service.MemberWithdrawalService;
 import com.traveltogether.member.service.impl.MemberServiceImpl;
 
 /** 카카오 로그인 API 테스트. DB와 카카오 호출은 mock을 쓴다 */
@@ -50,12 +52,12 @@ class KakaoLoginTest {
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
 	private final MemberService memberService =
 		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient,
-			refreshTokenRepository);
+			refreshTokenRepository, mock(ApplicationEventPublisher.class));
 	private MockMvc mockMvc;
 
 	@BeforeEach
 	void setUp() {
-		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService))
+		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService, mock(MemberWithdrawalService.class)))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 		when(kakaoClient.fetchKakaoId("token")).thenReturn(KAKAO_ID);

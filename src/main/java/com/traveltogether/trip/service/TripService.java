@@ -2,6 +2,7 @@ package com.traveltogether.trip.service;
 
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
 import com.traveltogether.trip.dto.request.UpdateTripRequestDto;
+import com.traveltogether.trip.dto.response.GetInviteTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
 import com.traveltogether.trip.dto.response.GetTripResponseDto;
 import com.traveltogether.trip.dto.response.GetTripsDetailResponseDto;
@@ -23,6 +24,11 @@ public interface TripService {
      * 여행 단건 조회
      */
     GetTripDetailResponseDto getTripDetail(Long memberId, Long tripId);
+
+    /**
+     * 초대 코드로 여행 미리보기
+     */
+    GetInviteTripResponseDto getInviteTrip(String invitationCode);
 
     /**
      * 여행 정보 수정 - (방장만)

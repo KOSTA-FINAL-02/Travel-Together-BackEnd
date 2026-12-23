@@ -57,6 +57,9 @@ public class TripMember extends BaseEntity {
     @Column(name = "budget", nullable = false)
     private int budget;
 
+    // 이 여행방의 채팅 푸시를 받을지
+    @Column(name = "chat_notification_enabled", nullable = false)
+    private boolean chatNotificationEnabled = true;
 
     @OneToMany(mappedBy = "tripMember", cascade = CascadeType.REMOVE)
     private List<AvailableDate> availableDates = new ArrayList<>();
@@ -84,9 +87,20 @@ public class TripMember extends BaseEntity {
     }
 
 
+    // 방장 넘기기 (기존 방장이 탈퇴할 때)
+    public void handOverHost(TripMember newHost) {
+        this.role = TripRole.GUEST;
+        newHost.role = TripRole.HOST;
+    }
+
     // 예산 수정
     public void updateBudget(int budget) {
         this.budget = budget;
+    }
+
+    // 채팅 알림 켜기·끄기
+    public void updateChatNotification(boolean enabled) {
+        this.chatNotificationEnabled = enabled;
     }
 
 }
