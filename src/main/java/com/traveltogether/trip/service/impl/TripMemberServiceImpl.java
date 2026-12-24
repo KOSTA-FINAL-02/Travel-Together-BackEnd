@@ -10,6 +10,7 @@ import com.traveltogether.trip.dto.response.GetTripMemberResponseDto;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
 import com.traveltogether.trip.enums.TripRole;
+import com.traveltogether.trip.event.TripMemberJoinedEvent;
 import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.repository.TripMemberRepository;
 import com.traveltogether.trip.repository.TripRepository;
@@ -65,6 +66,7 @@ public class TripMemberServiceImpl implements TripMemberService {
         // 저장
         TripMember tripMember = TripMember.createGuest(trip, member);
         tripMemberRepository.save(tripMember);
+        eventPublisher.publishEvent(new TripMemberJoinedEvent(trip.getId(), memberId));
 
 
         return trip.getId();

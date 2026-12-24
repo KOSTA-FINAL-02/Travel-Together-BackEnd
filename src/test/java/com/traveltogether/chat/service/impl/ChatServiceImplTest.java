@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
@@ -29,6 +30,7 @@ import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.entity.Trip;
 import com.traveltogether.trip.entity.TripMember;
+import com.traveltogether.trip.event.TripMemberJoinedEvent;
 import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
@@ -112,9 +114,31 @@ class ChatServiceImplTest {
 		verifyNoInteractions(messageRepository);
 	}
 
+	/** 참여하면 "OO님이 참여했습니다." SYSTEM 메시지를 보낸 회원 없이 저장하고, 바로 보내지 않고 전송용 이벤트만 발행한다 */
+	@Test
+	void createJoinMessageTest() {
+		ReflectionTestUtils.setField(trip, "id", 1L);
+		when(tripService.findTrip(1L)).thenReturn(trip);
+		when(memberService.getMember(2L)).thenReturn(member);
+		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		chatService.createJoinMessage(new TripMemberJoinedEvent(1L, 2L));
+
+		ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
+		verify(messageRepository).save(saved.capture());
+		assertThat(saved.getValue().getMessageType()).isEqualTo(MessageType.SYSTEM);
+		assertThat(saved.getValue().getMember()).isNull();
+		ArgumentCaptor<MessageCreatedEvent> event = ArgumentCaptor.forClass(MessageCreatedEvent.class);
+		verify(eventPublisher).publishEvent(event.capture());
+		assertThat(event.getValue().tripId()).isEqualTo(1L);
+		assertThat(event.getValue().message().content()).isEqualTo("지민님이 참여했습니다.");
+		verifyNoInteractions(messagingTemplate);
+	}
+
 	/** 나가기·강퇴되면 "OO님이 나갔습니다." SYSTEM 메시지를 보낸 회원 없이 저장하고, 바로 보내지 않고 전송용 이벤트만 발행한다 */
 	@Test
 	void createLeaveMessageTest() {
+		ReflectionTestUtils.setField(trip, "id", 1L);
 		when(tripService.findTrip(1L)).thenReturn(trip);
 		when(memberService.getMember(2L)).thenReturn(member);
 		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
