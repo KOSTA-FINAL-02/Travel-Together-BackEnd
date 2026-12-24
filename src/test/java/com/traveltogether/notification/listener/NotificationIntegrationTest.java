@@ -181,7 +181,8 @@ class NotificationIntegrationTest {
 
 		List<ExpoMessage> pushes = sentPushes();
 		assertThat(pushes).extracting(ExpoMessage::to).containsExactly(token(guest));
-		assertThat(pushes.getFirst().body()).isEqualTo("방장: " + "가".repeat(100) + "…");
+		assertThat(pushes.getFirst().title()).isEqualTo("방장");
+		assertThat(pushes.getFirst().body()).isEqualTo("알림 테스트\n" + "가".repeat(100) + "…");
 		assertThat(notifications(guest)).isEmpty();
 	}
 
