@@ -70,6 +70,15 @@ class StompAuthChannelInterceptorTest {
 		verify(tripMemberService).getActiveTripMember(1L, 2L);
 	}
 
+	/** 북마크방 주소도 그 여행의 현재 멤버면 구독할 수 있다 */
+	@Test
+	void subscribeBookmarksTest() {
+		Message<byte[]> message = subscribe("/topic/trips/1/bookmarks");
+
+		assertThat(interceptor.preSend(message, channel)).isSameAs(message);
+		verify(tripMemberService).getActiveTripMember(1L, 2L);
+	}
+
 	/** 개인 큐(공통 알림, 채팅 에러)는 여행 멤버 확인 없이 구독할 수 있다 */
 	@Test
 	void subscribeUserQueueTest() {
