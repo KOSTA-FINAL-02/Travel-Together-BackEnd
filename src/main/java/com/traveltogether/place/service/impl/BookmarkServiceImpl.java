@@ -6,6 +6,7 @@ import com.traveltogether.place.dto.request.CreateBookmarkRequestDto;
 import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
 import com.traveltogether.place.entity.Bookmark;
 import com.traveltogether.place.entity.Place;
+import com.traveltogether.place.event.BookmarkChangedEvent;
 import com.traveltogether.place.repository.BookmarkRepository;
 import com.traveltogether.place.service.BookmarkService;
 import com.traveltogether.place.service.PlaceService;
@@ -16,6 +17,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ public class BookmarkServiceImpl implements BookmarkService {
     private final BookmarkRepository bookmarkRepository;
     private final TripMemberService tripMemberService;
     private final PlaceService placeService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 북마크 추가
@@ -54,6 +57,7 @@ public class BookmarkServiceImpl implements BookmarkService {
         // 동시 요청으로 UNIQUE 제약에 걸리면 중복 북마크 처리
         try {
             Bookmark bookmark = bookmarkRepository.save(Bookmark.create(trip, place));
+            eventPublisher.publishEvent(new BookmarkChangedEvent(tripId));
             return bookmark.getId();
         } catch (DataIntegrityViolationException e) {
             throw new CustomException(ErrorCode.ALREADY_BOOKMARKED_PLACE);
@@ -96,6 +100,7 @@ public class BookmarkServiceImpl implements BookmarkService {
         Bookmark bookmark = bookmarkRepository.findByTripIdAndPlaceId(tripId, placeId)
             .orElseThrow(() -> new CustomException(ErrorCode.BOOKMARK_NOT_FOUND));
         bookmarkRepository.delete(bookmark);
+        eventPublisher.publishEvent(new BookmarkChangedEvent(tripId));
     }
 
     /**
@@ -108,8 +113,13 @@ public class BookmarkServiceImpl implements BookmarkService {
     @Override
     @Transactional
     public void createBookmarksIfAbsent(Long tripId, Collection<Long> placeIds) {
+        int createdCount = 0;
         for (Long placeId : new LinkedHashSet<>(placeIds)) {
-            bookmarkRepository.insertIfAbsent(tripId, placeId);
+            createdCount += bookmarkRepository.insertIfAbsent(tripId, placeId);
+        }
+        // 모두 이미 있던 장소면 바뀐 것이 없어 알리지 않는다
+        if (createdCount > 0) {
+            eventPublisher.publishEvent(new BookmarkChangedEvent(tripId));
         }
     }
 }
