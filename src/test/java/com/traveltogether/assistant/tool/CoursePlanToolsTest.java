@@ -130,10 +130,29 @@ class CoursePlanToolsTest {
 		CoursePlanTools.ProposeResult rejected = tools().proposeCourse(mixed, null, true, context);
 
 		assertThat(rejected.shown()).isFalse();
-		assertThat(rejected.message()).contains("12", "북마크한 장소가 아닙니다");
+		assertThat(rejected.message()).contains("12", "북마크 일정에 넣을 수 없습니다");
 		assertThat(plan.get()).isNull();
 		assertThat(tools().proposeCourse(mixed, null, null, context).shown()).isTrue();
 		assertThat(tools().restoreCoursePlan(7L, 3L, mixed)).isNotNull();
+	}
+
+	/** 북마크한 숙소는 코스에 담아 확정한 곳만 받는다. 담지 않은 숙소는 후보라 거절한다 */
+	@Test
+	void proposeOnlyBookmarksLodgingTest() {
+		givenTrip();
+		GetCoursePlaceResponseDto lodging = coursePlace(13L, CourseSection.DINNER, "LODGING", 0);
+		when(placeService.getCategoryId(CategoryCode.LODGING)).thenReturn(1L);
+		when(bookmarkService.getBookmarks(7L, 3L)).thenReturn(List.of(bookmark(13L, 1L, 1L)));
+		List<CoursePlanTools.DayPlan> days = List.of(new CoursePlanTools.DayPlan(1,
+			List.of(new CoursePlanTools.PlanPlace(13L, CourseSection.DINNER, "숙소"))));
+
+		CoursePlanTools.ProposeResult rejected = tools().proposeCourse(days, null, true, context);
+		assertThat(rejected.shown()).isFalse();
+		assertThat(rejected.message()).contains("13", "북마크 일정에 넣을 수 없습니다");
+		assertThat(plan.get()).isNull();
+
+		givenCourses(course(1, lodging));
+		assertThat(tools().proposeCourse(days, null, true, context).shown()).isTrue();
 	}
 
 	/** 북마크만으로 짤 때 빈 일차는 넣을 수 있는 북마크를 다 쓴 뒤에만 받는다. 숙소와 다른 지역 북마크는 남아도 된다 */
@@ -176,7 +195,7 @@ class CoursePlanToolsTest {
 			new CoursePlanTools.RoutePlace(11L, CourseSection.LUNCH)))), context);
 
 		assertThat(result.shown()).isTrue();
-		assertThat(result.message()).contains("약 5.3km에서 약 2.6km", "새 일정으로 교체");
+		assertThat(result.message()).contains("약 5.3km에서 약 2.6km", "새 일정으로 교체", "동선 정리를 다시 요청");
 		List<CoursePlanResponseDto.Place> places = plan.get().days().getFirst().places();
 		assertThat(places).extracting(CoursePlanResponseDto.Place::placeId).containsExactly(11L, 13L, 14L, 12L);
 		assertThat(places).extracting(CoursePlanResponseDto.Place::section).containsExactly(CourseSection.MORNING,

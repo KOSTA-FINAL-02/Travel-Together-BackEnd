@@ -1,6 +1,7 @@
 package com.traveltogether.assistant.tool;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -49,7 +50,7 @@ public class CoursePlanTools {
 	public ProposeResult proposeCourse(
 		@ToolParam(description = "일차별 일정. 여행의 모든 일차를 한 번에 담는다") List<DayPlan> days,
 		@ToolParam(description = "사용자가 특정 일차만 짜 달라고 했을 때만 true", required = false) Boolean onlyRequestedDays,
-		@ToolParam(description = "사용자가 북마크한 곳으로 짜 달라고 했을 때만 true. 북마크하지 않은 장소가 있으면 거절한다", required = false) Boolean onlyBookmarks,
+		@ToolParam(description = "사용자가 북마크한 곳으로 짜 달라고 했으면 true, 아니면 false. true면 getBookmarks의 places에 없는 장소를 거절한다") Boolean onlyBookmarks,
 		ToolContext context) {
 
 		return propose(days, Boolean.TRUE.equals(onlyRequestedDays), Boolean.TRUE.equals(onlyBookmarks), false,
@@ -84,9 +85,8 @@ public class CoursePlanTools {
 
 		List<GetBookmarksResponseDto> bookmarks = onlyBookmarks ? bookmarkService.getBookmarks(memberId, tripId)
 			: List.of();
-		Set<Long> bookmarkedPlaces = bookmarks.stream()
-			.map(GetBookmarksResponseDto::placeId)
-			.collect(Collectors.toSet());
+		Set<Long> usableBookmarks = onlyBookmarks ? getUsableBookmarks(bookmarks, courses.values(), regionId)
+			: Set.of();
 
 		List<CoursePlanResponseDto.Day> result = new ArrayList<>();
 		Set<Integer> seenDays = new HashSet<>();
@@ -103,9 +103,9 @@ public class CoursePlanTools {
 
 			List<CoursePlanResponseDto.Place> resolved = new ArrayList<>();
 			for (PlanPlace planPlace : places) {
-				if (onlyBookmarks && !bookmarkedPlaces.contains(planPlace.placeId())) {
-					return ProposeResult.rejected(
-						"장소 " + planPlace.placeId() + "는 북마크한 장소가 아닙니다. getBookmarks의 places에 있는 장소만 사용하세요.");
+				if (onlyBookmarks && !usableBookmarks.contains(planPlace.placeId())) {
+					return ProposeResult.rejected("장소 " + planPlace.placeId()
+						+ "는 북마크 일정에 넣을 수 없습니다. getBookmarks의 places에 있는 장소만 사용하세요.");
 				}
 				Place place = findPlace(planPlace.placeId());
 				if (place == null || place.getRegion() == null
@@ -219,7 +219,8 @@ public class CoursePlanTools {
 		AssistantToolContext.coursePlan(context).set(plan);
 		// 앱의 카드는 장소와 구간만 코스와 비교해서, 순서만 바뀌면 등록 버튼을 보여 주지 않는다
 		String guide = hasNewSection
-			? "카드의 등록 버튼을 누르고 \"새 일정으로 교체\"를 고르면 적용되고, 메모와 지출은 그대로 남는다고 안내하세요."
+			? "카드의 등록 버튼을 누르고 \"새 일정으로 교체\"를 고르면 적용되고, 메모와 지출은 그대로 남는다고 안내하세요. "
+				+ "카드를 받은 뒤 그 일차에 추가한 장소는 교체하면 지워지니, 코스가 바뀌었으면 동선 정리를 다시 요청하라고도 알리세요."
 			: "순서만 바뀌어 카드에 등록 버튼이 없습니다. \"코스에 있는 일정 보기\"를 눌러 코스 화면에서 카드 순서대로 옮기라고 안내하세요.";
 		return new RouteResult(true, "일정 카드를 보여줬습니다. " + String.join(" ", notices) + " " + guide, routes);
 	}
@@ -294,7 +295,8 @@ public class CoursePlanTools {
 				continue;
 			}
 			order[slot] = index;
-			int next = slot == 0 ? 0 : meters + getMeters(stops.get(order[slot - 1]).place(), stops.get(index).place());
+			int next = slot == 0 ? 0
+				: meters + getMeters(stops.get(order[slot - 1]).place(), stops.get(index).place());
 			bestMeters = searchRoute(stops, order, slot + 1, next, best, bestMeters);
 		}
 		return bestMeters;
@@ -340,6 +342,23 @@ public class CoursePlanTools {
 
 	private String formatMeters(int meters) {
 		return meters < 1000 ? "약 " + meters + "m" : String.format("약 %.1fkm", meters / 1000.0);
+	}
+
+	/** 일정에 넣을 수 있는 북마크. getBookmarks의 places와 같이 여행 지역 밖의 장소와 코스에 담지 않은 숙소는 뺀다 */
+	private Set<Long> getUsableBookmarks(List<GetBookmarksResponseDto> bookmarks,
+		Collection<GetCourseResponseDto> courses, Long regionId) {
+
+		Long lodgingId = placeService.getCategoryId(CategoryCode.LODGING);
+		Set<Long> coursePlaces = courses.stream()
+			.flatMap(course -> course.places().stream())
+			.map(coursePlace -> coursePlace.place().placeId())
+			.collect(Collectors.toSet());
+		return bookmarks.stream()
+			.filter(bookmark -> regionId.equals(bookmark.regionId()))
+			.filter(bookmark -> !Objects.equals(bookmark.categoryId(), lodgingId)
+				|| coursePlaces.contains(bookmark.placeId()))
+			.map(GetBookmarksResponseDto::placeId)
+			.collect(Collectors.toSet());
 	}
 
 	/** 일정에 넣을 수 있는데 넣지 않은 북마크 수. 여행 지역 밖의 장소와 숙소는 세지 않는다 */
