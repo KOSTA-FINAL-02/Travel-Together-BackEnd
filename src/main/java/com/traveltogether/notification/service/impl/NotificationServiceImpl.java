@@ -18,6 +18,7 @@ import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.entity.Notification;
 import com.traveltogether.notification.enums.NotificationType;
@@ -65,6 +66,13 @@ public class NotificationServiceImpl implements NotificationService {
 
 	@Override
 	@Transactional
+	public void readNotifications(Long memberId, ReadNotificationsRequestDto requestDto) {
+		notificationRepository.readByTripIdAndType(memberId, requestDto.tripId(), requestDto.notificationType(),
+			LocalDateTime.now());
+	}
+
+	@Override
+	@Transactional
 	public void createVoteNotifications(VoteCreatedEvent event) {
 		String content = "%s님이 투표를 만들었습니다: %s".formatted(event.nickname(), event.title());
 		create(getReceivers(event.tripId(), event.memberId()), NotificationType.VOTE_CREATED, event.voteId(),
@@ -106,10 +114,11 @@ public class NotificationServiceImpl implements NotificationService {
 		if (message.messageType() != MessageType.TEXT) {
 			return List.of();
 		}
-		String body = message.nickname() + ": " + preview(message.content());
+		String preview = preview(message.content());
 		return getReceivers(event.tripId(), message.memberId()).stream()
 			.filter(TripMember::isChatNotificationEnabled)
-			.map(receiver -> new PushMessage(receiver.getMember().getId(), receiver.getTrip().getTripName(), body,
+			.map(receiver -> new PushMessage(receiver.getMember().getId(), message.nickname(),
+				receiver.getTrip().getTripName() + "\n" + preview,
 				createData(NotificationType.CHAT_MESSAGE, event.tripId(), null, null)))
 			.toList();
 	}

@@ -46,6 +46,7 @@ import com.traveltogether.notification.client.ExpoPushClient.ExpoMessage;
 import com.traveltogether.notification.client.ExpoPushClient.ExpoResult;
 import com.traveltogether.notification.dto.request.CreatePushTokenRequestDto;
 import com.traveltogether.notification.dto.request.DeletePushTokenRequestDto;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.enums.NotificationType;
 import com.traveltogether.notification.service.NotificationService;
@@ -181,7 +182,8 @@ class NotificationIntegrationTest {
 
 		List<ExpoMessage> pushes = sentPushes();
 		assertThat(pushes).extracting(ExpoMessage::to).containsExactly(token(guest));
-		assertThat(pushes.getFirst().body()).isEqualTo("방장: " + "가".repeat(100) + "…");
+		assertThat(pushes.getFirst().title()).isEqualTo("방장");
+		assertThat(pushes.getFirst().body()).isEqualTo("알림 테스트\n" + "가".repeat(100) + "…");
 		assertThat(notifications(guest)).isEmpty();
 	}
 
@@ -230,6 +232,29 @@ class NotificationIntegrationTest {
 		assertThatThrownBy(() -> notificationService.readNotification(other, latestId))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_NOT_FOUND));
+	}
+
+	/** 그 여행의 같은 종류 알림만 모두 읽음이 된다. 이미 읽은 알림은 처음 읽은 시각이 남는다 */
+	@Test
+	void readNotificationsTest() {
+		createVote();
+		createVote();
+		createExpense();
+		Long firstVoteId = notifications(guest).getLast().notificationId();
+		notificationService.readNotification(guest, firstVoteId);
+		LocalDateTime firstReadAt = notifications(guest).getLast().readAt();
+
+		notificationService.readNotifications(guest,
+			new ReadNotificationsRequestDto(-1L, NotificationType.VOTE_CREATED));
+		assertThat(notifications(guest)).filteredOn(notification -> notification.readAt() == null).hasSize(2);
+
+		notificationService.readNotifications(guest,
+			new ReadNotificationsRequestDto(tripId, NotificationType.VOTE_CREATED));
+
+		assertThat(notifications(guest)).filteredOn(notification -> notification.readAt() == null)
+			.extracting(GetNotificationResponseDto::notificationType).containsExactly(NotificationType.EXPENSE_CREATED);
+		assertThat(notifications(guest).getLast().readAt()).isEqualTo(firstReadAt);
+		assertThat(notifications(other)).hasSize(2).allMatch(notification -> notification.readAt() == null);
 	}
 
 	/** 여행을 나가면 그 회원의 그 여행 알림만 지운다 */
