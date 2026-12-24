@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.traveltogether.expense.dto.response.GetSettlementResponseDto;
 import com.traveltogether.expense.enums.SettlementDirection;
 import com.traveltogether.expense.service.SettlementService;
+import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.global.security.CustomMemberDetails;
 
 /** 정산 API 테스트. 서비스는 mock이고, 로그인한 회원은 1번이다 */
@@ -32,6 +33,7 @@ class SettlementControllerTest {
 	private final SettlementService settlementService = mock(SettlementService.class);
 	private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new SettlementController(settlementService))
 		.setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+		.setControllerAdvice(new GlobalExceptionHandler())
 		.build();
 
 	@BeforeEach
@@ -80,7 +82,8 @@ class SettlementControllerTest {
 		mockMvc.perform(patch("/api/v1/trips/10/settlements/2")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{}"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
 
 		verifyNoInteractions(settlementService);
 	}

@@ -28,6 +28,7 @@ import com.traveltogether.trip.service.TripMemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 지출 등록·삭제·목록 조회, 예산 입력·수정·조회, 내 지출 요약 조회 구현. 다른 도메인(trip, course)의 데이터는 Service를 거치고 Repository는 직접 쓰지 않는다 */
@@ -47,8 +48,9 @@ public class ExpenseServiceImpl implements ExpenseService {
 	 * 지출을 저장하고, 결제자를 뺀 분담자마다 Settlement(보낼 금액)를 저장한다
 	 *
 	 * @param memberId 결제자(토큰의 회원)
-	 * @param tripId
-	 * @param requestDto
+	 * @param tripId 지출을 등록할 여행 id
+	 * @param requestDto 지출 정보와 멤버별 부담액
+	 * @return 등록된 지출 id
 	 */
 	@Override
 	@Transactional
@@ -64,6 +66,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 		// 3. 현재 멤버 기준으로 분담자를 검증하고, 4. 금액(0 이상, 합계 = 총액)을 검증한다
 		Map<Long, Member> activeMembers = getActiveMembers(tripId);
+		// 코스 장소 잠금을 기다리는 사이 결제자가 나가거나 강퇴됐을 수 있어 다시 확인한다
+		if (!activeMembers.containsKey(memberId)) {
+			throw new CustomException(ErrorCode.FORBIDDEN);
+		}
 		List<SplitRequestDto> splits = requestDto.splitWithUserId();
 		validateSplitMembers(splits, activeMembers.keySet());
 		Map<Long, Integer> shares = useGivenShares(total, splits);
@@ -72,7 +78,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 			.trip(payer.getTrip())
 			.member(payer.getMember())
 			.coursePlaceId(requestDto.coursePlaceId())
-			.title(requestDto.title())
+			.title(requestDto.title().trim())
 			.amount(total)
 			.date(requestDto.date())
 			.build());
@@ -97,6 +103,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 	public void deleteExpense(Long memberId, Long tripId, Long expenseId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
+		// 잠금을 기다리는 사이 여행에서 나가거나 강퇴됐을 수 있어 다시 확인한다
+		tripMemberService.getActiveTripMember(tripId, memberId);
 		validatePayer(expense, memberId);
 		// 이미 주고받은 돈의 기록이 사라지지 않도록 지우기 전에 확인한다
 		if (settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(expenseId)) {
@@ -165,13 +173,13 @@ public class ExpenseServiceImpl implements ExpenseService {
 		}
 	}
 
-	/** 요청한 금액을 그대로 쓴다. 모두 보내야 하고 합계가 지출 금액과 같아야 한다 */
+	/** 요청한 금액을 그대로 쓴다. 모두 0 이상으로 보내야 하고 합계가 지출 금액과 같아야 한다 */
 	private Map<Long, Integer> useGivenShares(int total, List<SplitRequestDto> splits) {
 		Map<Long, Integer> shares = new LinkedHashMap<>();
 		// 최대 21억짜리 금액 여러 개를 더해도 넘치지 않도록 long으로 합산한다
 		long sum = 0L;
 		for (SplitRequestDto split : splits) {
-			if (split.amount() == null) {
+			if (split.amount() == null || split.amount().signum() < 0) {
 				throw new CustomException(ErrorCode.INVALID_SPLIT_AMOUNT);
 			}
 			int share = split.amount().intValueExact();
@@ -186,10 +194,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 	/**
 	 * 여행 지출 내역 목록 조회
-	 * date가 null이면 여행 전체, 있으면 그날 지출만 조회한다. 정산은 한 번에 조회해 지출별로 묶는다
+	 * date가 null이면 여행 전체, 있으면 그날 지출만 조회한다. 정산은 한 번에 조회해 지출별로 묶는다.
+	 * 지출과 정산을 따로 조회하므로, 그 사이의 변경이 섞이지 않게 REPEATABLE_READ로 같은 시점을 읽는다
 	 */
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public List<GetExpenseResponseDto> getExpenses(Long memberId, Long tripId, LocalDate date) {
 		// 여행의 현재 멤버만 조회할 수 있다. 아니면 FORBIDDEN
 		tripMemberService.getActiveTripMember(tripId, memberId);
@@ -213,13 +222,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 			.toList();
 	}
 
-	/**
-	 * 여행 본인 예산 입력·수정
-	 *
-	 * @param memberId
-	 * @param tripId
-	 * @param budget
-	 */
+	/** 여행 본인 예산 입력·수정 */
 	@Override
 	@Transactional
 	public int updateBudget(Long memberId, Long tripId, int budget) {
@@ -230,12 +233,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 		return tripMember.getBudget();
 	}
 
-	/**
-	 * 여행 본인 예산 조회
-	 *
-	 * @param memberId
-	 * @param tripId
-	 */
+	/** 여행 본인 예산 조회 */
 	@Override
 	@Transactional(readOnly = true)
 	public int getBudget(Long memberId, Long tripId) {
@@ -254,14 +252,15 @@ public class ExpenseServiceImpl implements ExpenseService {
 	 *
 	 * 결제자 본인 몫은 정산 행으로 저장하지 않으므로 위 식에서 따로 처리하지 않는다.
 	 * 정산 완료(endedAt) 여부는 따지지 않는다. 정산을 했든 안 했든 소비한 금액은 같기 때문이다.
-	 * 사용 비율 계산과 예산 0 처리, 100% 초과 처리는 DTO의 of()가 맡는다
+	 * 사용 비율 계산과 예산 0 처리, 100% 초과 처리는 DTO의 of()가 맡는다.
+	 * 합계 쿼리 사이에 지출이 바뀌면 값이 어긋나거나 음수가 될 수 있어 REPEATABLE_READ로 같은 시점을 읽는다
 	 *
 	 * @param memberId 요약을 조회하는 회원(토큰의 회원)
 	 * @param tripId 요약을 조회할 여행 id
 	 * @return 내가 쓴 돈, 나의 총 예산, 사용 비율(%)
 	 */
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public GetExpenseSummaryResponseDto getExpenseSummary(Long memberId, Long tripId) {
 		// 여행 검증과 예산 조회를 한 번에 한다. 현재 멤버가 아니면 여기서 FORBIDDEN 예외가 난다.
 		// 다른 도메인의 Repository를 쓰지 않고 TripMemberService를 거치는 규칙에 따라 여행 존재 확인도 이 호출로 대신한다
