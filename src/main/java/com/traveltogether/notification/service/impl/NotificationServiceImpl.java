@@ -106,10 +106,11 @@ public class NotificationServiceImpl implements NotificationService {
 		if (message.messageType() != MessageType.TEXT) {
 			return List.of();
 		}
-		String body = message.nickname() + ": " + preview(message.content());
+		String preview = preview(message.content());
 		return getReceivers(event.tripId(), message.memberId()).stream()
 			.filter(TripMember::isChatNotificationEnabled)
-			.map(receiver -> new PushMessage(receiver.getMember().getId(), receiver.getTrip().getTripName(), body,
+			.map(receiver -> new PushMessage(receiver.getMember().getId(), message.nickname(),
+				receiver.getTrip().getTripName() + "\n" + preview,
 				createData(NotificationType.CHAT_MESSAGE, event.tripId(), null, null)))
 			.toList();
 	}
