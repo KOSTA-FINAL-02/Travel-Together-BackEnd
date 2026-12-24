@@ -137,8 +137,8 @@ class ChatWebSocketTest {
 
 		JsonNode response = get("/api/v1/trips/" + tripId + "/messages", hostToken);
 		assertThat(response.get("code").asInt()).isEqualTo(20000);
-		assertThat(response.get("data")).hasSize(1);
-		assertThat(response.get("data").get(0).get("content").asString()).isEqualTo("안녕하세요");
+		assertThat(response.get("data")).extracting(node -> node.get("content").asString())
+			.containsExactly("게스트님이 참여했습니다.", "안녕하세요");
 	}
 
 	/** 빈 메시지는 보낸 사람의 채팅 에러 큐로만 INVALID_INPUT이 가고, 공통 알림 큐와 여행방에는 전달되지 않는다 */
@@ -225,6 +225,25 @@ class ChatWebSocketTest {
 		assertThat(hostReceived.poll(1, TimeUnit.SECONDS)).isNull();
 	}
 
+	/** 다른 회원이 참여하면 채팅방을 보고 있던 방장에게 SYSTEM 메시지가 가고, 이전 메시지 조회에도 나온다 */
+	@Test
+	void joinMessageTest() throws Exception {
+		StompSession host = connect(hostToken, new ErrorFrames());
+		BlockingQueue<JsonNode> hostReceived = subscribe(host, topic());
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+
+		String invitationCode = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		tripMemberService.createTripMember(memberIds.get(2), new JoinTripRequestDto(invitationCode));
+
+		JsonNode joinMessage = hostReceived.poll(5, TimeUnit.SECONDS);
+		assertThat(joinMessage).isNotNull();
+		assertThat(joinMessage.get("message_type").asString()).isEqualTo("SYSTEM");
+		assertThat(joinMessage.get("content").asString()).isEqualTo("외부인님이 참여했습니다.");
+		assertThat(joinMessage.get("member_id").isNull()).isTrue();
+		JsonNode messages = get("/api/v1/trips/" + tripId + "/messages", outsiderToken).get("data");
+		assertThat(messages.get(messages.size() - 1).get("content").asString()).isEqualTo("외부인님이 참여했습니다.");
+	}
+
 	/** 구독 중에 강퇴되면 방장에게 SYSTEM 메시지가, 본인에게 40304가 가고, 그 뒤 여행방 메시지는 방장에게만 간다 */
 	@Test
 	void deleteSubscriptionsTest() throws Exception {
@@ -294,7 +313,8 @@ class ChatWebSocketTest {
 		long beforeId = latest.get(0).get("message_id").asLong();
 		JsonNode older = get("/api/v1/trips/" + tripId + "/messages?size=2&before_id=" + beforeId, guestToken)
 			.get("data");
-		assertThat(older).extracting(node -> node.get("content").asString()).containsExactly("하나");
+		assertThat(older).extracting(node -> node.get("content").asString())
+			.containsExactly("게스트님이 참여했습니다.", "하나");
 
 		JsonNode forbidden = get("/api/v1/trips/" + tripId + "/messages", outsiderToken);
 		assertThat(forbidden.get("code").asInt()).isEqualTo(40300);
