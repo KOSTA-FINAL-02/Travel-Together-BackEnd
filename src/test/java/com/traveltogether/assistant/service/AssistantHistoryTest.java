@@ -24,6 +24,7 @@ import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
 import com.traveltogether.assistant.service.impl.AssistantServiceImpl;
 import com.traveltogether.assistant.tool.CoursePlanTools;
 import com.traveltogether.assistant.tool.PlaceTools;
+import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.trip.service.TripService;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -91,6 +92,38 @@ class AssistantHistoryTest {
 				assertThat(place.reviewChips()).containsExactly("맛있어요");
 			});
 		assertThat(messages.getLast().recommendedPlaces()).isNull();
+	}
+
+	/** 동선을 정리한 답에는 도구 결과의 일정으로 카드를 다시 붙이고, 카드를 띄우지 않은 답에는 붙이지 않는다 */
+	@Test
+	void getRouteTest() {
+		SessionService sessionService = mock(SessionService.class);
+		CoursePlanTools coursePlanTools = mock(CoursePlanTools.class);
+		CoursePlanResponseDto plan = new CoursePlanResponseDto(List.of());
+		List<CoursePlanTools.DayPlan> days = List.of(new CoursePlanTools.DayPlan(2,
+			List.of(new CoursePlanTools.PlanPlace(11L, CourseSection.MORNING, null))));
+		when(coursePlanTools.restoreRoute(7L, 3L, days)).thenReturn(plan);
+		when(sessionService.findById("3:7")).thenReturn(mock(Session.class));
+		List<SessionEvent> events = List.of(event(new UserMessage("동선 정리해줘")),
+			event(routeResponse(new CoursePlanTools.RouteResult(true, "보여줬습니다", days))),
+			event(new AssistantMessage("정리했어요.")), event(new UserMessage("한 번 더")),
+			event(routeResponse(new CoursePlanTools.RouteResult(false, "이미 짧습니다", List.of()))),
+			event(new AssistantMessage("이미 짧아요.")));
+		when(sessionService.getEvents("3:7")).thenReturn(events);
+
+		List<GetAssistantMessageResponseDto> messages = new AssistantServiceImpl(mock(ChatClient.class),
+			mock(TripService.class), sessionService, coursePlanTools, JsonMapper.builder().build())
+			.getAssistantMessages(7L, 3L);
+
+		assertThat(messages.get(1).coursePlan()).isSameAs(plan);
+		assertThat(messages.getLast().coursePlan()).isNull();
+	}
+
+	private ToolResponseMessage routeResponse(CoursePlanTools.RouteResult result) {
+		return ToolResponseMessage.builder()
+			.responses(List.of(new ToolResponseMessage.ToolResponse("c1", "proposeRoute",
+				JsonMapper.builder().build().writeValueAsString(result))))
+			.build();
 	}
 
 	private SessionEvent event(Message message) {

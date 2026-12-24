@@ -140,7 +140,7 @@ public class PlaceTools {
 	}
 
 	/** 두 좌표(x 경도, y 위도)의 직선거리. 여행 지역 안의 짧은 거리라 평면으로 근사한다 */
-	private int distanceMeters(BigDecimal x1, BigDecimal y1, BigDecimal x2, BigDecimal y2) {
+	static int distanceMeters(BigDecimal x1, BigDecimal y1, BigDecimal x2, BigDecimal y2) {
 		double metersPerDegree = 111_320;
 		double latitude = Math.toRadians((y1.doubleValue() + y2.doubleValue()) / 2);
 		double width = (x1.doubleValue() - x2.doubleValue()) * Math.cos(latitude) * metersPerDegree;

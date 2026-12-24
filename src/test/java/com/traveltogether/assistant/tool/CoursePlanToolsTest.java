@@ -4,14 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
 
 import com.traveltogether.assistant.dto.response.CoursePlanResponseDto;
+import com.traveltogether.course.dto.response.GetCoursePlaceInfoResponseDto;
+import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.course.service.CourseService;
@@ -157,6 +161,132 @@ class CoursePlanToolsTest {
 		assertThat(tools().proposeCourse(firstDayOnly, null, true, context).shown()).isTrue();
 	}
 
+	/** 식당은 제자리에 두고 나머지를 오전과 오후에 걸쳐 짧은 순서로 놓는다. 저장해 둔 일정으로 같은 카드를 다시 만든다 */
+	@Test
+	void proposeRouteTest() {
+		givenTrip();
+		givenCourses(course(1, coursePlace(11L, CourseSection.DINNER, "TOUR", 0),
+			coursePlace(12L, CourseSection.DINNER, "TOUR", 3), coursePlace(13L, CourseSection.DINNER, "FOOD", 1),
+			coursePlace(14L, CourseSection.DINNER, "TOUR", 2)));
+
+		CoursePlanTools.RouteResult result = tools().proposeRoute(List.of(new CoursePlanTools.RouteDay(1, List.of(
+			new CoursePlanTools.RoutePlace(12L, CourseSection.MORNING),
+			new CoursePlanTools.RoutePlace(13L, CourseSection.LUNCH),
+			new CoursePlanTools.RoutePlace(14L, CourseSection.LUNCH),
+			new CoursePlanTools.RoutePlace(11L, CourseSection.LUNCH)))), context);
+
+		assertThat(result.shown()).isTrue();
+		assertThat(result.message()).contains("약 5.3km에서 약 2.6km", "새 일정으로 교체");
+		List<CoursePlanResponseDto.Place> places = plan.get().days().getFirst().places();
+		assertThat(places).extracting(CoursePlanResponseDto.Place::placeId).containsExactly(11L, 13L, 14L, 12L);
+		assertThat(places).extracting(CoursePlanResponseDto.Place::section).containsExactly(CourseSection.MORNING,
+			CourseSection.LUNCH, CourseSection.LUNCH, CourseSection.LUNCH);
+		assertThat(places.getFirst().reason()).isNull();
+		assertThat(places.get(1).reason()).contains("약 883m");
+		assertThat(tools().restoreRoute(7L, 3L, result.days())).isEqualTo(plan.get());
+	}
+
+	/** 저녁 장소는 저녁에 남기고 숙소는 마지막에 둔다. 구간이 그대로면 등록 버튼이 없다고 알려 준다 */
+	@Test
+	void proposeRouteSameSectionTest() {
+		givenTrip();
+		givenCourses(course(1, coursePlace(11L, CourseSection.MORNING, "TOUR", 1),
+			coursePlace(12L, CourseSection.MORNING, "TOUR", 0), coursePlace(13L, CourseSection.DINNER, "TOUR", 3),
+			coursePlace(14L, CourseSection.DINNER, "TOUR", 2), coursePlace(15L, CourseSection.DINNER, "LODGING", 0)));
+
+		CoursePlanTools.RouteResult result = tools().proposeRoute(List.of(new CoursePlanTools.RouteDay(1, List.of(
+			new CoursePlanTools.RoutePlace(11L, CourseSection.MORNING),
+			new CoursePlanTools.RoutePlace(12L, CourseSection.MORNING),
+			new CoursePlanTools.RoutePlace(15L, CourseSection.DINNER),
+			new CoursePlanTools.RoutePlace(13L, CourseSection.DINNER),
+			new CoursePlanTools.RoutePlace(14L, CourseSection.DINNER)))), context);
+
+		assertThat(result.shown()).isTrue();
+		assertThat(result.message()).contains("등록 버튼이 없습니다").doesNotContain("새 일정으로 교체");
+		assertThat(plan.get().days().getFirst().places()).extracting(CoursePlanResponseDto.Place::placeId)
+			.startsWith(12L, 11L).endsWith(15L);
+	}
+
+	/** 장소가 빠지거나 더해지거나 구간이 없으면 거절한다. 교체할 때 빠진 장소가 지워지기 때문이다 */
+	@Test
+	void proposeRouteRejectTest() {
+		givenTrip();
+		givenCourses(course(1, coursePlace(11L, CourseSection.DINNER, "TOUR", 0),
+			coursePlace(12L, CourseSection.DINNER, "TOUR", 1)));
+		CoursePlanTools.RoutePlace first = new CoursePlanTools.RoutePlace(11L, CourseSection.MORNING);
+		CoursePlanTools.RoutePlace second = new CoursePlanTools.RoutePlace(12L, CourseSection.LUNCH);
+
+		for (List<CoursePlanTools.RoutePlace> wrong : List.of(List.of(first), List.of(first, first),
+			List.of(first, second, new CoursePlanTools.RoutePlace(99L, CourseSection.DINNER)),
+			List.of(first, new CoursePlanTools.RoutePlace(12L, null)))) {
+			CoursePlanTools.RouteResult result = tools().proposeRoute(
+				List.of(new CoursePlanTools.RouteDay(1, wrong)), context);
+			assertThat(result.shown()).isFalse();
+			assertThat(result.message()).contains("빠짐없이");
+		}
+		assertThat(tools().proposeRoute(List.of(new CoursePlanTools.RouteDay(9, List.of(first))), context).shown())
+			.isFalse();
+		assertThat(plan.get()).isNull();
+	}
+
+	/** 등록할 수 없는 일차와 이미 짧은 일차는 빼고 이유를 알려 준다. 10곳인 일차도 가장 짧은 순서를 찾는다 */
+	@Test
+	void proposeRouteSkipDayTest() {
+		givenTrip();
+		long[] shuffled = {25L, 21L, 29L, 23L, 20L, 27L, 22L, 28L, 24L, 26L};
+		givenCourses(
+			course(1, LongStream.range(40, 51).mapToObj(id -> coursePlace(id, CourseSection.DINNER, "TOUR", id))
+				.toArray(GetCoursePlaceResponseDto[]::new)),
+			course(2, coursePlace(31L, CourseSection.DINNER, "TOUR", 0)),
+			course(3, coursePlace(11L, CourseSection.DINNER, "TOUR", 0),
+				coursePlace(12L, CourseSection.DINNER, "TOUR", 1)),
+			course(4, LongStream.of(shuffled).mapToObj(id -> coursePlace(id, CourseSection.DINNER, "TOUR", id))
+				.toArray(GetCoursePlaceResponseDto[]::new)));
+		givenPlace(31L, 2L);
+
+		CoursePlanTools.RouteResult result = tools().proposeRoute(List.of(
+			new CoursePlanTools.RouteDay(1, List.of()), new CoursePlanTools.RouteDay(2, List.of()),
+			new CoursePlanTools.RouteDay(3, List.of(new CoursePlanTools.RoutePlace(11L, CourseSection.MORNING),
+				new CoursePlanTools.RoutePlace(12L, CourseSection.LUNCH))),
+			new CoursePlanTools.RouteDay(4, LongStream.of(shuffled)
+				.mapToObj(id -> new CoursePlanTools.RoutePlace(id, CourseSection.LUNCH)).toList())), context);
+
+		assertThat(result.shown()).isTrue();
+		assertThat(result.message()).contains("1일차는 장소가 10곳이 넘어", "2일차는 여행 지역 밖", "3일차는 지금 순서보다",
+			"4일차는 직선거리");
+		assertThat(plan.get().days()).singleElement().satisfies(day -> {
+			assertThat(day.day()).isEqualTo(4);
+			assertThat(day.places()).extracting(CoursePlanResponseDto.Place::placeId)
+				.isIn(LongStream.range(20, 30).boxed().toList(),
+					LongStream.range(20, 30).map(id -> 49 - id).boxed().toList());
+		});
+	}
+
+	/** 정리할 일차가 하나도 없으면 카드를 띄우지 않고, 카드를 받은 뒤 장소가 바뀌었으면 다시 만들지 않는다 */
+	@Test
+	void restoreRouteChangedTest() {
+		givenTrip();
+		GetCoursePlaceResponseDto first = coursePlace(11L, CourseSection.DINNER, "TOUR", 0);
+		GetCoursePlaceResponseDto second = coursePlace(12L, CourseSection.DINNER, "TOUR", 1);
+		givenCourses(course(1, first, second));
+
+		CoursePlanTools.RouteResult result = tools().proposeRoute(List.of(new CoursePlanTools.RouteDay(1, List.of(
+			new CoursePlanTools.RoutePlace(11L, CourseSection.MORNING),
+			new CoursePlanTools.RoutePlace(12L, CourseSection.LUNCH)))), context);
+		assertThat(result.shown()).isFalse();
+		assertThat(result.message()).contains("다시 부르지 말고");
+		assertThat(plan.get()).isNull();
+
+		List<CoursePlanTools.DayPlan> saved = List.of(new CoursePlanTools.DayPlan(1, List.of(
+			new CoursePlanTools.PlanPlace(12L, CourseSection.MORNING, null),
+			new CoursePlanTools.PlanPlace(11L, CourseSection.LUNCH, null))));
+		assertThat(tools().restoreRoute(7L, 3L, saved)).isNotNull();
+		givenCourses(course(1, first, second, coursePlace(13L, CourseSection.DINNER, "TOUR", 2)));
+		assertThat(tools().restoreRoute(7L, 3L, saved)).isNull();
+		givenCourses();
+		assertThat(tools().restoreRoute(7L, 3L, saved)).isNull();
+	}
+
 	private CoursePlanTools tools() {
 		return new CoursePlanTools(tripService, courseService, placeService, bookmarkService);
 	}
@@ -164,6 +294,22 @@ class CoursePlanToolsTest {
 	private GetBookmarksResponseDto bookmark(Long placeId, Long categoryId, Long regionId) {
 		return new GetBookmarksResponseDto(placeId, placeId, categoryId, regionId, null, "장소" + placeId, null, null, "주소",
 			null, null, null, null, null);
+	}
+
+	private void givenCourses(GetCourseResponseDto... courses) {
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(courses));
+	}
+
+	private GetCourseResponseDto course(int day, GetCoursePlaceResponseDto... places) {
+		return new GetCourseResponseDto(100L + day, day, null, 0L, List.of(places));
+	}
+
+	/** 한 줄로 늘어선 장소. distance가 1 차이 나면 약 883m 떨어져 있다 */
+	private GetCoursePlaceResponseDto coursePlace(Long placeId, CourseSection section, String category, long distance) {
+		givenPlace(placeId, 1L);
+		return new GetCoursePlaceResponseDto(placeId, section, 1, null, new GetCoursePlaceInfoResponseDto(placeId,
+			"장소" + placeId, category, null, new BigDecimal("127").add(BigDecimal.valueOf(distance, 2)),
+			new BigDecimal("37.5"), null));
 	}
 
 	private void givenTrip() {
