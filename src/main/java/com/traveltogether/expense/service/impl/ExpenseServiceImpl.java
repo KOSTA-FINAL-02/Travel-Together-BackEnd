@@ -66,6 +66,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 		// 3. 현재 멤버 기준으로 분담자를 검증하고, 4. 금액(0 이상, 합계 = 총액)을 검증한다
 		Map<Long, Member> activeMembers = getActiveMembers(tripId);
+		// 코스 장소 잠금을 기다리는 사이 결제자가 나가거나 강퇴됐을 수 있어 다시 확인한다
+		if (!activeMembers.containsKey(memberId)) {
+			throw new CustomException(ErrorCode.FORBIDDEN);
+		}
 		List<SplitRequestDto> splits = requestDto.splitWithUserId();
 		validateSplitMembers(splits, activeMembers.keySet());
 		Map<Long, Integer> shares = useGivenShares(total, splits);
@@ -74,7 +78,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 			.trip(payer.getTrip())
 			.member(payer.getMember())
 			.coursePlaceId(requestDto.coursePlaceId())
-			.title(requestDto.title())
+			.title(requestDto.title().trim())
 			.amount(total)
 			.date(requestDto.date())
 			.build());
@@ -99,6 +103,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 	public void deleteExpense(Long memberId, Long tripId, Long expenseId) {
 		tripMemberService.getActiveTripMember(tripId, memberId);
 		Expense expense = getExpenseInTripForUpdate(tripId, expenseId);
+		// 잠금을 기다리는 사이 여행에서 나가거나 강퇴됐을 수 있어 다시 확인한다
+		tripMemberService.getActiveTripMember(tripId, memberId);
 		validatePayer(expense, memberId);
 		// 이미 주고받은 돈의 기록이 사라지지 않도록 지우기 전에 확인한다
 		if (settlementRepository.existsByExpenseIdAndEndedAtIsNotNull(expenseId)) {

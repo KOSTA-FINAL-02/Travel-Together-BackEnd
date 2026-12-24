@@ -7,11 +7,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.entity.Expense;
 import com.traveltogether.expense.entity.Settlement;
+import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.repository.ExpenseRepository;
 import com.traveltogether.expense.repository.SettlementRepository;
 import com.traveltogether.member.entity.Member;
@@ -195,6 +198,43 @@ class ExpenseServiceImplTest {
 		assertThat(settlements).extracting(Settlement::getAmount).containsExactly(333, 333);
 	}
 
+	/** 이벤트에는 보낼 돈이 생긴 사람만 담는다. 결제자 본인과 0원은 빠지고, 지출명은 앞뒤 공백을 뗀다 */
+	@Test
+	void createExpenseEventTest() {
+		givenActiveMembers(1L, 2L, 3L);
+
+		expenseService.createExpense(1L, 1L, new CreateExpenseRequestDto("  라면  ", BigDecimal.valueOf(1000),
+			LocalDate.of(2026, 12, 14), null, List.of(split(1L, 400), split(2L, 600), split(3L, 0))));
+
+		// 저장이 mock이라 지출 id는 null이다
+		verify(eventPublisher).publishEvent(
+			new ExpenseCreatedEvent(1L, null, 1L, "닉네임1", "라면", Map.of(2L, 600)));
+	}
+
+	/** 결제자 본인만 분담해 정산이 없으면 이벤트를 발행하지 않는다 */
+	@Test
+	void createExpenseNoSettlementEventTest() {
+		givenActiveMembers(1L, 2L);
+
+		expenseService.createExpense(1L, 1L, request(3000, split(1L, 3000)));
+
+		verifyNoInteractions(eventPublisher);
+	}
+
+	/** 코스 장소 잠금을 기다리는 사이 결제자가 여행에서 나갔으면 거절하고 저장하지 않는다 */
+	@Test
+	void createExpensePayerLeftTest() {
+		givenActiveMembers(1L, 2L);
+		List<TripMember> remaining = List.of(TripMember.createGuest(null, member(2L)));
+		when(tripMemberService.getActiveTripMembers(1L)).thenReturn(remaining);
+
+		assertThatThrownBy(() -> expenseService.createExpense(1L, 1L, request(3000, split(2L, 3000))))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(expenseRepository, never()).save(any());
+		verifyNoInteractions(eventPublisher);
+	}
+
 	/** 분배 목록이 비어 있으면 거절한다. 서버가 자동 분배하지 않는다 */
 	@Test
 	void createExpenseEmptySplitTest() {
@@ -325,6 +365,20 @@ class ExpenseServiceImplTest {
 
 		verify(settlementRepository).deleteByExpenseId(10L);
 		verify(expenseRepository).delete(expense);
+	}
+
+	/** 지출 잠금을 기다리는 사이 여행에서 나갔으면 삭제하지 않는다 */
+	@Test
+	void deleteExpensePayerLeftTest() {
+		givenExpense(1L, 1L);
+		when(tripMemberService.getActiveTripMember(1L, 1L)).thenReturn(TripMember.createGuest(null, null))
+			.thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertThatThrownBy(() -> expenseService.deleteExpense(1L, 1L, 10L))
+			.isInstanceOfSatisfying(CustomException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		verify(settlementRepository, never()).deleteByExpenseId(any());
+		verify(expenseRepository, never()).delete(any());
 	}
 
 	/** 결제자가 아니면 지출을 삭제할 수 없다 */

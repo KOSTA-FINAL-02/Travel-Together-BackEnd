@@ -45,8 +45,10 @@ class CreateExpenseRequestDtoTest {
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":0,\"date\":\"2026-12-14\"," + split + "}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":1.5,\"date\":\"2026-12-14\"," + split + "}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\"}")).isFalse();
-		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\",\"split_with_user_id\":[]}")).isFalse();
-		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\",\"split_with_user_id\":[null]}")).isFalse();
+		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\","
+			+ "\"split_with_user_id\":[]}")).isFalse();
+		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\","
+			+ "\"split_with_user_id\":[null]}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\","
 			+ "\"split_with_user_id\":[{\"amount\":3000}]}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\","

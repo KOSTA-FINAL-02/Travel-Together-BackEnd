@@ -230,6 +230,19 @@ class SettlementServiceImplTest {
 		assertThat(receive.getEndedAt()).isNull();
 	}
 
+	/** 지출 잠금을 기다리는 사이 내가 여행에서 나갔으면 완료하지 않는다 */
+	@Test
+	void completeSettlementRequesterLeftTest() {
+		Settlement receive = settlement(member(1L), member(2L), 5000);
+		when(settlementRepository.findAllByTripIdAndMemberId(10L, 1L)).thenReturn(List.of(receive));
+		when(tripMemberService.getActiveTripMember(10L, 1L)).thenReturn(TripMember.createGuest(null, member(1L)))
+			.thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+		assertErrorCode(true, ErrorCode.FORBIDDEN);
+		assertThat(receive.getEndedAt()).isNull();
+		verifyNoInteractions(eventPublisher);
+	}
+
 	/** 상대와의 정산이 없으면 SETTLEMENT_NOT_FOUND다 */
 	@Test
 	void updateSettlementNotFoundTest() {

@@ -66,6 +66,8 @@ public class SettlementServiceImpl implements SettlementService {
 			.stream()
 			.map(Expense::getId)
 			.collect(Collectors.toSet());
+		// 잠금을 기다리는 사이 여행에서 나가거나 강퇴됐을 수 있어 다시 확인한다
+		tripMemberService.getActiveTripMember(tripId, memberId);
 
 		List<Settlement> withTarget = settlementRepository.findAllByTripIdAndMemberId(tripId, memberId).stream()
 			.filter(settlement -> getCounterpart(memberId, settlement).getId().equals(targetMemberId))

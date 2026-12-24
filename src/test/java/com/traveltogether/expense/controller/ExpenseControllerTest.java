@@ -26,8 +26,11 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto;
+import com.traveltogether.expense.dto.response.GetExpenseResponseDto.SplitResponseDto;
 import com.traveltogether.expense.dto.response.GetExpenseSummaryResponseDto;
 import com.traveltogether.expense.service.ExpenseService;
+import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.global.security.CustomMemberDetails;
 
 /** 지출·예산 API 테스트. 서비스는 mock이고, 로그인한 회원은 1번이다 */
@@ -36,6 +39,7 @@ class ExpenseControllerTest {
 	private final ExpenseService expenseService = mock(ExpenseService.class);
 	private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ExpenseController(expenseService))
 		.setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+		.setControllerAdvice(new GlobalExceptionHandler())
 		.build();
 
 	@BeforeEach
@@ -67,21 +71,34 @@ class ExpenseControllerTest {
 	@Test
 	void invalidRequestTest() throws Exception {
 		mockMvc.perform(post("/api/v1/trips/10/expenses").contentType(MediaType.APPLICATION_JSON).content("{}"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
 		mockMvc.perform(patch("/api/v1/trips/10/budget")
 				.contentType(MediaType.APPLICATION_JSON).content("{\"budget\":-1}"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.message").value("예산은 0 이상이어야 합니다."));
 
 		verifyNoInteractions(expenseService);
 	}
 
-	/** date는 yyyy-MM-dd로 받고, 생략하면 null을 넘긴다 */
+	/** date는 yyyy-MM-dd로 받고, 생략하면 null을 넘긴다. 목록은 snake_case로 내려준다 */
 	@Test
 	void getExpensesTest() throws Exception {
+		LocalDate date = LocalDate.of(2026, 12, 14);
+		when(expenseService.getExpenses(1L, 10L, date)).thenReturn(List.of(new GetExpenseResponseDto(
+			7L, 1L, "나", "라면", 3000, date, 5L, List.of(new SplitResponseDto(2L, "상대", 1500, null)))));
+
 		mockMvc.perform(get("/api/v1/trips/10/expenses").param("date", "2026-12-14"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.code").value(20000));
-		verify(expenseService).getExpenses(1L, 10L, LocalDate.of(2026, 12, 14));
+			.andExpect(jsonPath("$.code").value(20000))
+			.andExpect(jsonPath("$.data[0].expense_id").value(7))
+			.andExpect(jsonPath("$.data[0].payer_id").value(1))
+			.andExpect(jsonPath("$.data[0].payer_nickname").value("나"))
+			.andExpect(jsonPath("$.data[0].date").value("2026-12-14"))
+			.andExpect(jsonPath("$.data[0].course_place_id").value(5))
+			.andExpect(jsonPath("$.data[0].splits[0].member_id").value(2))
+			.andExpect(jsonPath("$.data[0].splits[0].amount").value(1500));
 
 		mockMvc.perform(get("/api/v1/trips/10/expenses")).andExpect(status().isOk());
 		verify(expenseService).getExpenses(1L, 10L, null);
@@ -91,7 +108,8 @@ class ExpenseControllerTest {
 	@Test
 	void getExpensesInvalidDateTest() throws Exception {
 		mockMvc.perform(get("/api/v1/trips/10/expenses").param("date", "20261214"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
 
 		verifyNoInteractions(expenseService);
 	}
@@ -99,7 +117,8 @@ class ExpenseControllerTest {
 	/** 요약은 snake_case로 내려준다 */
 	@Test
 	void getExpenseSummaryTest() throws Exception {
-		when(expenseService.getExpenseSummary(1L, 10L)).thenReturn(new GetExpenseSummaryResponseDto(15000L, 100000, 15L));
+		when(expenseService.getExpenseSummary(1L, 10L))
+			.thenReturn(new GetExpenseSummaryResponseDto(15000L, 100000, 15L));
 
 		mockMvc.perform(get("/api/v1/trips/10/expenses/summary"))
 			.andExpect(status().isOk())
