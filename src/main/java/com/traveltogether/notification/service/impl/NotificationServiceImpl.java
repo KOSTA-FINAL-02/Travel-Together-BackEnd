@@ -18,6 +18,7 @@ import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.entity.Notification;
 import com.traveltogether.notification.enums.NotificationType;
@@ -61,6 +62,13 @@ public class NotificationServiceImpl implements NotificationService {
 		notificationRepository.findByIdAndMemberId(notificationId, memberId)
 			.orElseThrow(() -> new CustomException(ErrorCode.NOTIFICATION_NOT_FOUND))
 			.read(LocalDateTime.now());
+	}
+
+	@Override
+	@Transactional
+	public void readNotifications(Long memberId, ReadNotificationsRequestDto requestDto) {
+		notificationRepository.readByTripIdAndType(memberId, requestDto.tripId(), requestDto.notificationType(),
+			LocalDateTime.now());
 	}
 
 	@Override
