@@ -51,6 +51,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -60,14 +62,19 @@ jobs:
           cache: gradle
 
       # The place table is empty here, so the test that needs a place is skipped
+      # Shorter than the job limit, so that a stuck test fails this step and the report is still uploaded
       - name: Run all tests
+        timeout-minutes: 10
         run: ./gradlew test
 
-      # Open index.html in the downloaded zip to see which test failed and why
+      # Open reports/tests/test/index.html in the downloaded zip to see which test failed and why.
+      # If the tests were stopped by the time limit, there may be only test-results (one XML per finished class).
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-report
-          path: build/reports/tests/test
+          path: |
+            build/reports/tests/test
+            build/test-results/test/*.xml
           retention-days: 7
