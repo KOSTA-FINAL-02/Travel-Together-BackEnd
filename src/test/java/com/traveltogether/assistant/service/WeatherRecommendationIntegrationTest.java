@@ -1,6 +1,7 @@
 package com.traveltogether.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -312,8 +313,10 @@ class WeatherRecommendationIntegrationTest {
 		verify(expoPushClient, after(NO_PUSH_WAIT_MS).never()).send(anyList());
 	}
 
-	/** 이름이 맞는 관광지 하나를 코스에 담고, 여행 지역을 그 장소의 지역으로 바꾼다 */
+	/** 이름이 맞는 관광지 하나를 코스에 담고, 여행 지역을 그 장소의 지역으로 바꾼다. 장소 데이터가 없으면(GitHub Actions) 테스트를 건너뛴다 */
 	private void addPlace(String namePattern) {
+		assumeTrue(jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM place)", Boolean.class),
+			"장소 데이터가 없으면 건너뛴다");
 		Map<String, Object> place = jdbcTemplate.queryForMap("""
 			SELECT p.place_id, p.region_id FROM place p JOIN category c ON c.category_id = p.category_id
 			WHERE c.code = 'TOUR' AND p.source = 'TOUR' AND p.region_id IS NOT NULL AND p.place_name LIKE ?
