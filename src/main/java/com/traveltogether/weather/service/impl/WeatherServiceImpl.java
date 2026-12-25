@@ -26,7 +26,7 @@ public class WeatherServiceImpl implements WeatherService {
 	/** 낮으로 보는 예보 시각 (09시부터 20시까지) */
 	private static final String DAY_START = "0900";
 	private static final String DAY_END = "2000";
-	/** 나쁜 날씨가 낮에 이 시간 이상 이어져야 야외 활동이 어렵다고 본다 */
+	/** 나쁜 날씨가 낮에 합계 이 시간 이상이면 야외 활동이 어렵다고 본다. 이어지지 않아도 된다 */
 	private static final int MIN_HAZARD_HOURS = 3;
 	private static final int MIN_RAIN_PROBABILITY = 60;
 

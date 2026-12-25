@@ -26,6 +26,12 @@ class WeatherServiceTest {
 			.isEqualTo(OutdoorHazard.RAIN);
 	}
 
+	/** 비가 끊겨서 와도 낮에 온 시간을 합쳐 3시간 이상이면 어려운 날이다 */
+	@Test
+	void intermittentRainTest() {
+		assertThat(hazard(slots("0900", "1200", "1800", slot("60", "3.0mm", "적설없음")))).isEqualTo(OutdoorHazard.RAIN);
+	}
+
 	/** 약한 비, 낮은 강수확률, 짧은 비, 밤에 오는 비는 괜찮다 */
 	@Test
 	void lightRainTest() {
