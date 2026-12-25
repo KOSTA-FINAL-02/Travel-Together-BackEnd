@@ -30,7 +30,7 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      # Tests are run on each developer's PC before the pull request
+      # Tests are run on each pull request to develop (test.yml)
       - name: Build the jar
         run: ./gradlew bootJar
 
