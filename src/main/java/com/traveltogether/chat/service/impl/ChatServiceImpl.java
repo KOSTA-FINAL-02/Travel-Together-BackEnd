@@ -27,6 +27,8 @@ import com.traveltogether.trip.event.TripMemberJoinedEvent;
 import com.traveltogether.trip.event.TripMemberLeftEvent;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
+import com.traveltogether.vote.enums.VoteType;
+import com.traveltogether.vote.event.VoteCreatedEvent;
 
 import lombok.RequiredArgsConstructor;
 
@@ -93,6 +95,21 @@ public class ChatServiceImpl implements ChatService {
 			throw e;
 		}
 		createMemberChangeSystemMessage(trip, event.memberId(), "님이 나갔습니다.");
+	}
+
+	/**
+	 * 투표를 만들면 투표 카드(VOTE) 메시지를 남긴다. 투표와 같은 트랜잭션에서 저장하고, 전송은 커밋 뒤에 한다.
+	 * 투표 화면이 찬반 투표만 보여 주므로 다른 종류는 남기지 않는다
+	 */
+	@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+	public void createVoteMessage(VoteCreatedEvent event) {
+		if (event.voteType() != VoteType.PROS_CONS) {
+			return;
+		}
+		TripMember tripMember = tripMemberService.getActiveTripMember(event.tripId(), event.memberId());
+		Message message = messageRepository.save(
+			Message.createVote(tripMember.getTrip(), tripMember.getMember(), event.title()));
+		publish(event.tripId(), message);
 	}
 
 	/** 커밋된 메시지를 여행방 구독자에게 보낸다. 커밋 전에 보내면 롤백된 메시지가 나갈 수 있다 */

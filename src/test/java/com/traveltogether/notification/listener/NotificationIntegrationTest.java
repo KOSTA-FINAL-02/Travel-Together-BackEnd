@@ -29,6 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
+import com.traveltogether.chat.dto.response.GetMessageResponseDto;
+import com.traveltogether.chat.enums.MessageType;
 import com.traveltogether.chat.service.ChatService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
@@ -135,7 +137,7 @@ class NotificationIntegrationTest {
 		}
 	}
 
-	/** 투표를 만들면 본인을 뺀 멤버에게 알림이 남고 푸시가 간다 */
+	/** 투표를 만들면 본인을 뺀 멤버에게 알림이 남고 푸시가 한 번만 간다. 채팅방의 투표 카드는 푸시를 보내지 않는다 */
 	@Test
 	void createVoteTest() {
 		Long voteId = createVote();
@@ -153,6 +155,8 @@ class NotificationIntegrationTest {
 		assertThat(guestPush.data()).containsEntry("notification_id", notification.notificationId())
 			.containsEntry("trip_id", tripId).containsEntry("target_id", voteId);
 		assertThat(notifications(host)).isEmpty();
+		assertThat(chatService.getMessages(host, tripId, null, 10).getLast().messageType()).isEqualTo(MessageType.VOTE);
+		verify(expoPushClient, after(NO_PUSH_WAIT_MS).times(1)).send(anyList());
 	}
 
 	/** 지출은 보낼 돈이 생긴 멤버에게만, 정산 완료는 상대에게만 간다. 같은 완료 요청을 다시 보내면 알리지 않는다 */
@@ -197,6 +201,8 @@ class NotificationIntegrationTest {
 
 		verify(expoPushClient, after(NO_PUSH_WAIT_MS).never()).send(anyList());
 		assertThat(notifications(guest)).isEmpty();
+		assertThat(chatService.getMessages(host, tripId, null, 10)).extracting(GetMessageResponseDto::messageType)
+			.doesNotContain(MessageType.VOTE);
 	}
 
 	/** Expo가 실패해도 투표는 만들어지고 알림은 남는다 */
