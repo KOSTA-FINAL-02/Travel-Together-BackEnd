@@ -2,6 +2,7 @@ package com.traveltogether.notification.service;
 
 import java.util.List;
 
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
 import com.traveltogether.chat.event.MessageCreatedEvent;
 import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
@@ -29,6 +30,9 @@ public interface NotificationService {
 
 	/** 정산 상대에게 알림을 남긴다. 상대가 여행을 나갔으면 남기지 않는다 */
 	void createSettlementNotification(SettlementCompletedEvent event);
+
+	/** AI 비서의 날씨 추천을 받은 멤버에게 알림을 남긴다 */
+	void createWeatherNotifications(WeatherRecommendedEvent event);
 
 	/** 여행을 나간 회원의 그 여행 알림을 지운다 */
 	void deleteNotifications(Long tripId, Long memberId);
