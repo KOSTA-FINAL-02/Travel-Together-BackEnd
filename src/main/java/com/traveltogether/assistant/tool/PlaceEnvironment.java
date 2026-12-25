@@ -19,6 +19,7 @@ public final class PlaceEnvironment {
 		+ "|산책로|숲|휴양림|캠핑|야영장|골프|호수|저수지|유적|산성|오름|등대|출렁다리|케이블카|레일바이크|광장|마을|(산|봉|섬|궁)$");
 	/** 음식점·카페·숙소·쇼핑은 이름과 관계없이 실외로 보지 않는다 */
 	private static final Set<String> OUTDOOR_CATEGORIES = Set.of("TOUR", "LEISURE", "FESTIVAL");
+	private static final Set<String> INDOOR_CATEGORIES = Set.of("TOUR", "LEISURE");
 
 	private PlaceEnvironment() {
 	}
@@ -27,6 +28,12 @@ public final class PlaceEnvironment {
 	public static boolean isOutdoor(GetCoursePlaceInfoResponseDto place) {
 		return place.categoryName() != null && OUTDOOR_CATEGORIES.contains(place.categoryName())
 			&& hasOutdoorWord(place.placeName()) && !INDOOR.matcher(place.placeName()).find();
+	}
+
+	/** 실내 추천의 대상이 되는 관광지·레저만 본다. 이름에 "박물관"이 든 카페는 박물관이 아니다 */
+	static boolean isIndoor(GetCoursePlaceInfoResponseDto place) {
+		return place.categoryName() != null && INDOOR_CATEGORIES.contains(place.categoryName())
+			&& INDOOR.matcher(place.placeName()).find();
 	}
 
 	static boolean hasOutdoorWord(String placeName) {

@@ -18,6 +18,8 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import com.traveltogether.course.dto.response.GetCoursePlaceInfoResponseDto;
+import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
@@ -108,7 +110,14 @@ public class PlaceTools {
 		if (trip.regionId() == null) {
 			return RecommendResult.of(NO_REGION);
 		}
-		List<Long> registered = getRegisteredPlaceIds(courseService.getCourses(tripId, memberId));
+		List<GetCourseResponseDto> courses = courseService.getCourses(tripId, memberId);
+		List<Long> registered = getRegisteredPlaceIds(courses);
+		// 이미 갈 실내 장소가 다른 ID로도 저장되어 있을 수 있어 이름과 위치로도 뺀다
+		List<GetCoursePlaceInfoResponseDto> registeredIndoors = courses.stream()
+			.flatMap(course -> course.places().stream())
+			.map(GetCoursePlaceResponseDto::place)
+			.filter(PlaceEnvironment::isIndoor)
+			.toList();
 		List<PlaceService.Point> points = toPoints(List.of(outdoorCourse));
 		// 분류 없이 찾으면 이름에 "박물관"이 든 식당도 나온다
 		List<GetTripPlacesResponseDto> candidates = Stream.of(CategoryCode.TOUR, CategoryCode.LEISURE)
@@ -116,6 +125,8 @@ public class PlaceTools {
 				placeService.getCategoryId(category), PlaceEnvironment.INDOOR_WORDS, points, registered,
 				NEAR_CANDIDATE_SIZE).stream())
 			.filter(place -> !PlaceEnvironment.hasOutdoorWord(place.placeName()))
+			.filter(place -> registeredIndoors.stream().noneMatch(other ->
+				isSamePlace(place, other.placeName(), other.x(), other.y())))
 			.toList();
 		return new RecommendResult(null, toRecommendations(removeSamePlaces(candidates), List.of(outdoorCourse)));
 	}
@@ -125,16 +136,17 @@ public class PlaceTools {
 		List<GetTripPlacesResponseDto> kept = new ArrayList<>();
 		places.stream()
 			.sorted(Comparator.comparing(place -> place.thumbnailUrl() == null || place.thumbnailUrl().isBlank()))
-			.filter(place -> kept.stream().noneMatch(other -> isSamePlace(place, other)))
+			.filter(place -> kept.stream().noneMatch(other ->
+				isSamePlace(place, other.placeName(), other.x(), other.y())))
 			.forEach(kept::add);
 		return kept;
 	}
 
-	private boolean isSamePlace(GetTripPlacesResponseDto place, GetTripPlacesResponseDto other) {
+	private boolean isSamePlace(GetTripPlacesResponseDto place, String placeName, BigDecimal x, BigDecimal y) {
 		String name = simplifyName(place.placeName());
-		String otherName = simplifyName(other.placeName());
+		String otherName = simplifyName(placeName);
 		return (name.contains(otherName) || otherName.contains(name))
-			&& distanceMeters(place.x(), place.y(), other.x(), other.y()) <= SAME_PLACE_DISTANCE;
+			&& distanceMeters(place.x(), place.y(), x, y) <= SAME_PLACE_DISTANCE;
 	}
 
 	/** 띄어쓰기와 괄호 안의 지역명을 뺀다. 예: "건강과 성 박물관(제주)" */
