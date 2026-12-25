@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
 import com.traveltogether.chat.event.MessageCreatedEvent;
 import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
@@ -51,6 +52,11 @@ public class NotificationEventListener {
 	@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
 	public void createSettlementNotification(SettlementCompletedEvent event) {
 		notificationService.createSettlementNotification(event);
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+	public void createWeatherNotifications(WeatherRecommendedEvent event) {
+		notificationService.createWeatherNotifications(event);
 	}
 
 	/**

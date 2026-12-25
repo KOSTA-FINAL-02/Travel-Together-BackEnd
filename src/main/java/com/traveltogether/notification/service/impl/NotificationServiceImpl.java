@@ -11,6 +11,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
 import com.traveltogether.chat.enums.MessageType;
 import com.traveltogether.chat.event.MessageCreatedEvent;
@@ -99,6 +100,15 @@ public class NotificationServiceImpl implements NotificationService {
 			.filter(receiver -> receiver.getMember().getId().equals(event.targetMemberId()))
 			.toList();
 		create(receivers, NotificationType.SETTLEMENT_COMPLETED, null, receiver -> content);
+	}
+
+	@Override
+	@Transactional
+	public void createWeatherNotifications(WeatherRecommendedEvent event) {
+		List<TripMember> receivers = tripMemberService.getActiveTripMembers(event.tripId()).stream()
+			.filter(receiver -> receiver.getMember().getId().equals(event.memberId()))
+			.toList();
+		create(receivers, NotificationType.WEATHER_RECOMMENDED, event.courseId(), receiver -> event.content());
 	}
 
 	@Override

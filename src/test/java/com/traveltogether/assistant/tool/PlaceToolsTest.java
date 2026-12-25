@@ -3,6 +3,7 @@ package com.traveltogether.assistant.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -60,6 +61,96 @@ class PlaceToolsTest {
 		assertThat(place.reviewCount()).isEqualTo(4);
 		assertThat(place.reviewChips()).containsExactly(Map.entry("맛있어요", 2L), Map.entry("조용해요", 1L));
 		assertThat(place.recentReviews()).containsExactly("가".repeat(100), "둘", "셋");
+	}
+
+	/** 실내 추천은 두 출처에 따로 있는 같은 장소를 사진이 있는 쪽 하나로 합치고, 실외 말이 섞인 이름은 뺀다 */
+	@Test
+	void recommendIndoorTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		CourseService courseService = mock(CourseService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "제주", null, null, List.of()));
+		GetCourseResponseDto course = new GetCourseResponseDto(1L, 1, null, 0L, List.of(
+			new GetCoursePlaceResponseDto(1L, CourseSection.MORNING, 1, null, new GetCoursePlaceInfoResponseDto(10L,
+				"화순해수욕장", "TOUR", null, new BigDecimal("126.33"), new BigDecimal("33.24"), null))));
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(course));
+		when(placeService.getCategoryId(CategoryCode.TOUR)).thenReturn(1L);
+		when(placeService.getCategoryId(CategoryCode.LEISURE)).thenReturn(2L);
+		when(placeService.getTripPlacesNearPoints(any(), any(), any(), eq(1L), any(),
+			any(), any(), anyInt())).thenReturn(List.of(
+				indoorPlace(11L, "제주유리박물관", "33.250", null),
+				indoorPlace(12L, "유리 박물관(제주)", "33.251", "photo.jpg"),
+				indoorPlace(13L, "바다공원 전시관", "33.250", null)));
+
+		List<PlaceTools.Recommendation> places = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			courseService, mock(BookmarkService.class)).recommendIndoor(7L, 3L, course).places();
+
+		assertThat(places).extracting(PlaceTools.Recommendation::placeId).containsExactly(12L);
+	}
+
+	/** 이름이 모두 괄호 안에 있으면 비교할 이름이 없으므로, 가까이 있어도 다른 장소로 본다 */
+	@Test
+	void recommendIndoorWithBlankNameTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		CourseService courseService = mock(CourseService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "제주", null, null, List.of()));
+		GetCourseResponseDto course = new GetCourseResponseDto(1L, 1, null, 0L,
+			List.of(registeredPlace(10L, "화순해수욕장", "TOUR", "33.240")));
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(course));
+		when(placeService.getCategoryId(CategoryCode.TOUR)).thenReturn(1L);
+		when(placeService.getCategoryId(CategoryCode.LEISURE)).thenReturn(2L);
+		when(placeService.getTripPlacesNearPoints(any(), any(), any(), eq(1L), any(),
+			any(), any(), anyInt())).thenReturn(List.of(
+				indoorPlace(11L, "(박물관)", "33.250", "photo.jpg"),
+				indoorPlace(12L, "유리박물관", "33.250", null)));
+
+		List<PlaceTools.Recommendation> places = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			courseService, mock(BookmarkService.class)).recommendIndoor(7L, 3L, course).places();
+
+		assertThat(places).extracting(PlaceTools.Recommendation::placeId).containsExactlyInAnyOrder(11L, 12L);
+	}
+
+	/** 코스에 담긴 실내 장소는 다른 ID로 저장된 것도 빼고, 이름만 겹치는 카페·관광지 때문에 실내 장소를 빼지는 않는다 */
+	@Test
+	void recommendIndoorWithoutRegisteredPlaceTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		CourseService courseService = mock(CourseService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "제주", null, null, List.of()));
+		GetCourseResponseDto outdoorCourse = new GetCourseResponseDto(1L, 1, null, 0L,
+			List.of(registeredPlace(10L, "화순해수욕장", "TOUR", "33.240")));
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(outdoorCourse,
+			new GetCourseResponseDto(2L, 2, null, 0L, List.of(
+				registeredPlace(20L, "해양박물관", "TOUR", "33.250"),
+				registeredPlace(21L, "유리박물관 카페", "CAFE", "33.260"),
+				registeredPlace(22L, "의림지", "TOUR", "33.270")))));
+		when(placeService.getCategoryId(CategoryCode.TOUR)).thenReturn(1L);
+		when(placeService.getCategoryId(CategoryCode.LEISURE)).thenReturn(2L);
+		when(placeService.getTripPlacesNearPoints(any(), any(), any(), eq(1L), any(),
+			any(), any(), anyInt())).thenReturn(List.of(
+				indoorPlace(11L, "해양박물관(제주)", "33.250", "photo.jpg"),
+				indoorPlace(12L, "유리박물관", "33.260", null),
+				indoorPlace(13L, "의림지 역사박물관", "33.270", null),
+				indoorPlace(14L, "해양박물관", "33.300", null)));
+
+		List<PlaceTools.Recommendation> places = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			courseService, mock(BookmarkService.class)).recommendIndoor(7L, 3L, outdoorCourse).places();
+
+		assertThat(places).extracting(PlaceTools.Recommendation::placeId).containsExactly(12L, 13L, 14L);
+	}
+
+	private GetCoursePlaceResponseDto registeredPlace(Long id, String name, String category, String y) {
+		return new GetCoursePlaceResponseDto(id, CourseSection.MORNING, 1, null, new GetCoursePlaceInfoResponseDto(id,
+			name, category, null, new BigDecimal("126.33"), new BigDecimal(y), null));
+	}
+
+	private GetTripPlacesResponseDto indoorPlace(Long id, String name, String y, String thumbnailUrl) {
+		return new GetTripPlacesResponseDto(id, 1L, 1L, name, "제주", new BigDecimal("126.33"), new BigDecimal(y),
+			"주소", null, null, thumbnailUrl, null, null, false);
 	}
 
 	/** 지역이 없는 여행은 전국을 검색하지 않고 이유를 돌려준다 */

@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -17,6 +18,8 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import com.traveltogether.course.dto.response.GetCoursePlaceInfoResponseDto;
+import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CourseService;
 import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
@@ -49,6 +52,8 @@ public class PlaceTools {
 	private static final int MAX_KEYWORDS = 5;
 	/** 거리 차이가 이 안이면 비슷하다고 보고 북마크·리뷰로 순서를 정한다 */
 	private static final int SIMILAR_DISTANCE = 100;
+	/** 이름이 비슷한 두 장소가 이 안에 있으면 같은 곳으로 본다 */
+	private static final int SAME_PLACE_DISTANCE = 300;
 	private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
 	private static final String NO_REGION = "여행 지역이 아직 정해지지 않아 장소를 검색하지 않았습니다. 방장이 여행 지역을 설정해야 합니다.";
@@ -85,21 +90,93 @@ public class PlaceTools {
 		if (targets.isEmpty()) {
 			return RecommendResult.of("기준으로 삼을 코스 장소가 없습니다. searchPlaces로 찾으세요.");
 		}
-		List<Long> registered = courses.stream()
+		List<Long> registered = getRegisteredPlaceIds(courses);
+		List<PlaceService.Point> points = toPoints(targets);
+		Long categoryId = category == null ? null : placeService.getCategoryId(category);
+		List<Recommendation> places = toRecommendations(placeService.getTripPlacesNearPoints(memberId, tripId,
+			trip.regionId(), categoryId, words, points, registered, NEAR_CANDIDATE_SIZE), targets);
+		if (!places.isEmpty()) {
+			AssistantToolContext.recommendations(context).set(places);
+		}
+		return new RecommendResult(null, places);
+	}
+
+	/**
+	 * 날씨가 나쁜 날에 대신 갈 실내 장소를 최대 5곳 추천한다. 모델이 아니라 서버가 부른다.
+	 * outdoorCourse는 날씨가 나쁜 실외 장소만 남긴 일차이고, 그 장소들에서 가까운 순서로 고른다
+	 */
+	public RecommendResult recommendIndoor(Long memberId, Long tripId, GetCourseResponseDto outdoorCourse) {
+		GetTripDetailResponseDto trip = tripService.getTripDetail(memberId, tripId);
+		if (trip.regionId() == null) {
+			return RecommendResult.of(NO_REGION);
+		}
+		List<GetCourseResponseDto> courses = courseService.getCourses(tripId, memberId);
+		List<Long> registered = getRegisteredPlaceIds(courses);
+		// 이미 갈 실내 장소가 다른 ID로도 저장되어 있을 수 있어 이름과 위치로도 뺀다
+		List<GetCoursePlaceInfoResponseDto> registeredIndoors = courses.stream()
+			.flatMap(course -> course.places().stream())
+			.map(GetCoursePlaceResponseDto::place)
+			.filter(PlaceEnvironment::isIndoor)
+			.toList();
+		List<PlaceService.Point> points = toPoints(List.of(outdoorCourse));
+		// 분류 없이 찾으면 이름에 "박물관"이 든 식당도 나온다
+		List<GetTripPlacesResponseDto> candidates = Stream.of(CategoryCode.TOUR, CategoryCode.LEISURE)
+			.flatMap(category -> placeService.getTripPlacesNearPoints(memberId, tripId, trip.regionId(),
+				placeService.getCategoryId(category), PlaceEnvironment.INDOOR_WORDS, points, registered,
+				NEAR_CANDIDATE_SIZE).stream())
+			.filter(place -> !PlaceEnvironment.hasOutdoorWord(place.placeName()))
+			.filter(place -> registeredIndoors.stream().noneMatch(other ->
+				isSamePlace(place, other.placeName(), other.x(), other.y())))
+			.toList();
+		return new RecommendResult(null, toRecommendations(removeSamePlaces(candidates), List.of(outdoorCourse)));
+	}
+
+	/** 관광공사와 브이월드에 조금 다른 이름으로 따로 있는 같은 장소는 사진이 있는 쪽만 남긴다 */
+	private List<GetTripPlacesResponseDto> removeSamePlaces(List<GetTripPlacesResponseDto> places) {
+		List<GetTripPlacesResponseDto> kept = new ArrayList<>();
+		places.stream()
+			.sorted(Comparator.comparing(place -> place.thumbnailUrl() == null || place.thumbnailUrl().isBlank()))
+			.filter(place -> kept.stream().noneMatch(other ->
+				isSamePlace(place, other.placeName(), other.x(), other.y())))
+			.forEach(kept::add);
+		return kept;
+	}
+
+	private boolean isSamePlace(GetTripPlacesResponseDto place, String placeName, BigDecimal x, BigDecimal y) {
+		String name = simplifyName(place.placeName());
+		String otherName = simplifyName(placeName);
+		// 빈 이름은 모든 이름에 들어 있어, 가까운 다른 장소까지 같은 곳으로 보게 된다
+		if (name.isEmpty() || otherName.isEmpty()) {
+			return false;
+		}
+		return (name.contains(otherName) || otherName.contains(name))
+			&& distanceMeters(place.x(), place.y(), x, y) <= SAME_PLACE_DISTANCE;
+	}
+
+	/** 띄어쓰기와 괄호 안의 지역명을 뺀다. 예: "건강과 성 박물관(제주)" */
+	private String simplifyName(String name) {
+		return name.replaceAll("\\(.*?\\)|\\s", "");
+	}
+
+	private List<Long> getRegisteredPlaceIds(List<GetCourseResponseDto> courses) {
+		return courses.stream()
 			.flatMap(course -> course.places().stream())
 			.map(coursePlace -> coursePlace.place().placeId())
 			.distinct()
 			.toList();
-		List<PlaceService.Point> points = targets.stream()
+	}
+
+	private List<PlaceService.Point> toPoints(List<GetCourseResponseDto> courses) {
+		return courses.stream()
 			.flatMap(course -> course.places().stream())
 			.map(coursePlace -> new PlaceService.Point(coursePlace.place().x(), coursePlace.place().y()))
 			.toList();
+	}
 
-		Long categoryId = category == null ? null : placeService.getCategoryId(category);
-		List<Recommendation> places = placeService
-			.getTripPlacesNearPoints(memberId, tripId, trip.regionId(), categoryId, words, points, registered,
-				NEAR_CANDIDATE_SIZE)
-			.stream()
+	/** 가까운 순서로 고르고, 거리가 비슷하면 북마크와 리뷰가 많은 곳을 앞에 둔다 */
+	private List<Recommendation> toRecommendations(List<GetTripPlacesResponseDto> candidates,
+		List<GetCourseResponseDto> targets) {
+		return candidates.stream()
 			.map(place -> toRecommendation(place, targets))
 			.sorted(Comparator.<Recommendation>comparingInt(place -> place.distanceMeters() / SIMILAR_DISTANCE)
 				.thenComparing(Recommendation::bookmarked, Comparator.reverseOrder())
@@ -107,10 +184,6 @@ public class PlaceTools {
 				.thenComparingInt(Recommendation::distanceMeters))
 			.limit(RECOMMEND_SIZE)
 			.toList();
-		if (!places.isEmpty()) {
-			AssistantToolContext.recommendations(context).set(places);
-		}
-		return new RecommendResult(null, places);
 	}
 
 	/** 일차를 말하면 그 일차, 아니면 여행 중에는 오늘 일차, 그 밖에는 장소가 담긴 모든 일차 */
