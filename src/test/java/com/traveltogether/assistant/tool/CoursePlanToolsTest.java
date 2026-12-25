@@ -195,7 +195,8 @@ class CoursePlanToolsTest {
 			new CoursePlanTools.RoutePlace(11L, CourseSection.LUNCH)))), context);
 
 		assertThat(result.shown()).isTrue();
-		assertThat(result.message()).contains("약 5.3km에서 약 2.6km", "새 일정으로 교체", "동선 정리를 다시 요청");
+		assertThat(result.message()).contains("약 5.3km에서 약 2.6km", "새 일정으로 교체", "지출이 연결되지 않았으면",
+			"동선 정리를 다시 요청");
 		List<CoursePlanResponseDto.Place> places = plan.get().days().getFirst().places();
 		assertThat(places).extracting(CoursePlanResponseDto.Place::placeId).containsExactly(11L, 13L, 14L, 12L);
 		assertThat(places).extracting(CoursePlanResponseDto.Place::section).containsExactly(CourseSection.MORNING,
