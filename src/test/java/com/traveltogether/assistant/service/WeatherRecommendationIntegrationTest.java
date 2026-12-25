@@ -31,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -64,7 +65,7 @@ class WeatherRecommendationIntegrationTest {
 	private static final LocalDate TODAY = LocalDate.of(2099, 5, 1);
 	private static final int PUSH_WAIT_MS = 5000;
 	private static final int NO_PUSH_WAIT_MS = 500;
-	private static final int COMMIT_DELAY_MS = 3000;
+	/** 겹치는 순서가 만들어지지 않았을 때 테스트를 끝내기 위한 시간 제한 */
 	private static final int LEAVE_WAIT_MS = 10000;
 
 	@MockitoBean
@@ -82,7 +83,7 @@ class WeatherRecommendationIntegrationTest {
 	private NotificationService notificationService;
 	@Autowired
 	private PushTokenService pushTokenService;
-	@Autowired
+	@MockitoSpyBean
 	private MemberService memberService;
 	@Autowired
 	private TripService tripService;
@@ -207,7 +208,7 @@ class WeatherRecommendationIntegrationTest {
 		joinGuest();
 
 		CountDownLatch cleaned = new CountDownLatch(1);
-		CountDownLatch recommended = new CountDownLatch(1);
+		CountDownLatch lockRequested = new CountDownLatch(1);
 		CompletableFuture<Void> leave = CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(status -> {
 			tripMemberService.deleteTripMember(guestId, tripId);
 			// 정리 리스너보다 나중에 등록해, 정리가 끝난 뒤에 커밋을 미룬다
@@ -215,15 +216,23 @@ class WeatherRecommendationIntegrationTest {
 				@Override
 				public void beforeCommit(boolean readOnly) {
 					cleaned.countDown();
-					await(recommended);
+					await(lockRequested);
 				}
 			});
 		}));
-		assertThat(cleaned.await(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS)).isTrue();
-		weatherRecommendationService.createWeatherRecommendations(TODAY);
-		recommended.countDown();
+		assertThat(await(cleaned)).isTrue();
+		// 나가기는 이미 잠갔으므로, 이제부터 손님을 잠그는 것은 추천뿐이다
+		doAnswer(call -> {
+			lockRequested.countDown();
+			return call.callRealMethod();
+		}).when(AopTestUtils.<MemberService>getUltimateTargetObject(memberService)).lockMember(guestId);
+		CompletableFuture<Void> recommend = CompletableFuture.runAsync(
+			() -> weatherRecommendationService.createWeatherRecommendations(TODAY));
+		boolean isLockRequested = await(lockRequested);
 		leave.get(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS);
+		recommend.get(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS);
 
+		assertThat(isLockRequested).isTrue();
 		assertThat(notificationService.getNotifications(guestId, null, 10)).isEmpty();
 		assertThat(sessionService.findById(tripId + ":" + guestId)).isNull();
 		assertThat(notificationService.getNotifications(memberId, null, 10)).hasSize(1);
@@ -287,12 +296,12 @@ class WeatherRecommendationIntegrationTest {
 		assertThat(sessionService.findById(tripId + ":" + leftId)).isNull();
 	}
 
-	/** 추천이 잠금을 기다리면 끝나지 않으므로, 시간이 지나면 그대로 커밋한다 */
-	private void await(CountDownLatch latch) {
+	private boolean await(CountDownLatch latch) {
 		try {
-			latch.await(COMMIT_DELAY_MS, TimeUnit.MILLISECONDS);
+			return latch.await(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
+			return false;
 		}
 	}
 
