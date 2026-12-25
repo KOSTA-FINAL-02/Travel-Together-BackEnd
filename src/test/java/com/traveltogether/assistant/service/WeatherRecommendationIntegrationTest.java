@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -29,12 +30,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
 import com.traveltogether.assistant.dto.response.RecommendedPlaceResponseDto;
+import com.traveltogether.assistant.tool.PlaceTools;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.notification.client.ExpoPushClient;
@@ -68,6 +71,8 @@ class WeatherRecommendationIntegrationTest {
 	private ExpoPushClient expoPushClient;
 	@MockitoBean
 	private WeatherService weatherService;
+	@MockitoSpyBean
+	private PlaceTools placeTools;
 
 	@Autowired
 	private WeatherRecommendationService weatherRecommendationService;
@@ -199,10 +204,7 @@ class WeatherRecommendationIntegrationTest {
 	void leaveDuringRecommendationTest() throws Exception {
 		addPlace("%해수욕장");
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.of(OutdoorHazard.RAIN));
-		guestId = memberService.signUp(
-			new CreateMemberRequestDto("weather-" + UUID.randomUUID() + "@test.com", "password1!", "손님"));
-		tripMemberService.createTripMember(guestId, new JoinTripRequestDto(jdbcTemplate.queryForObject(
-			"SELECT invitation_code FROM trip WHERE trip_id = ?", String.class, tripId)));
+		joinGuest();
 
 		CountDownLatch cleaned = new CountDownLatch(1);
 		CountDownLatch recommended = new CountDownLatch(1);
@@ -225,6 +227,64 @@ class WeatherRecommendationIntegrationTest {
 		assertThat(notificationService.getNotifications(guestId, null, 10)).isEmpty();
 		assertThat(sessionService.findById(tripId + ":" + guestId)).isNull();
 		assertThat(notificationService.getNotifications(memberId, null, 10)).hasSize(1);
+	}
+
+	/** 예보를 조회하는 동안 첫 멤버가 나가도 남은 멤버는 추천을 받는다 */
+	@Test
+	void firstMemberLeavesDuringForecastTest() {
+		addPlace("%해수욕장");
+		joinGuest();
+		Long firstId = getFirstMemberId();
+		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenAnswer(call -> {
+			leave(firstId);
+			return Optional.of(OutdoorHazard.RAIN);
+		});
+
+		weatherRecommendationService.createWeatherRecommendations(TODAY);
+
+		assertOnlyOtherMemberNotified(firstId);
+	}
+
+	/** 장소를 찾기 직전에 첫 멤버가 나가면 다음 멤버로 다시 찾는다 */
+	@Test
+	void firstMemberLeavesBeforeSearchTest() {
+		addPlace("%해수욕장");
+		joinGuest();
+		Long firstId = getFirstMemberId();
+		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.of(OutdoorHazard.RAIN));
+		doAnswer(call -> {
+			leave(firstId);
+			return call.callRealMethod();
+		}).when(placeTools).recommendIndoor(any(), any(), any());
+
+		weatherRecommendationService.createWeatherRecommendations(TODAY);
+
+		assertOnlyOtherMemberNotified(firstId);
+	}
+
+	private void joinGuest() {
+		guestId = memberService.signUp(
+			new CreateMemberRequestDto("weather-" + UUID.randomUUID() + "@test.com", "password1!", "손님"));
+		tripMemberService.createTripMember(guestId, new JoinTripRequestDto(jdbcTemplate.queryForObject(
+			"SELECT invitation_code FROM trip WHERE trip_id = ?", String.class, tripId)));
+	}
+
+	private Long getFirstMemberId() {
+		return tripMemberService.getActiveTripMembers(tripId).getFirst().getMember().getId();
+	}
+
+	/** 방장은 나갈 수 없어 나간 상태만 만든다 */
+	private void leave(Long leavingId) {
+		jdbcTemplate.update("UPDATE trip_member SET left_at = now() WHERE trip_id = ? AND member_id = ?", tripId,
+			leavingId);
+	}
+
+	private void assertOnlyOtherMemberNotified(Long leftId) {
+		Long otherId = leftId.equals(memberId) ? guestId : memberId;
+		assertThat(notificationService.getNotifications(otherId, null, 10)).hasSize(1);
+		assertThat(sessionService.findById(tripId + ":" + otherId)).isNotNull();
+		assertThat(notificationService.getNotifications(leftId, null, 10)).isEmpty();
+		assertThat(sessionService.findById(tripId + ":" + leftId)).isNull();
 	}
 
 	/** 추천이 잠금을 기다리면 끝나지 않으므로, 시간이 지나면 그대로 커밋한다 */

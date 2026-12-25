@@ -27,6 +27,8 @@ import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.dto.response.GetDatedCourseResponseDto;
 import com.traveltogether.course.service.DatedCourseService;
+import com.traveltogether.global.exception.CustomException;
+import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.weather.client.WeatherGrid;
@@ -74,8 +76,7 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 		List<GetCoursePlaceResponseDto> outdoorPlaces = course.places().stream()
 			.filter(coursePlace -> PlaceEnvironment.isOutdoor(coursePlace.place()))
 			.toList();
-		List<Long> memberIds = getMemberIds(tripId);
-		if (outdoorPlaces.isEmpty() || memberIds.isEmpty()) {
+		if (outdoorPlaces.isEmpty() || getMemberIds(tripId).isEmpty()) {
 			return;
 		}
 
@@ -94,9 +95,9 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 		// 장소마다 이유가 다르면 먼저 적힌 것(비, 눈, 더위, 추위 순서)을 알린다
 		OutdoorHazard hazard = hazards.values().stream().flatMap(Optional::stream).min(Comparator.naturalOrder())
 			.orElseThrow();
-		PlaceTools.RecommendResult result = placeTools.recommendIndoor(memberIds.getFirst(), tripId,
+		PlaceTools.RecommendResult result = recommendIndoor(tripId,
 			new GetCourseResponseDto(course.courseId(), course.day(), course.date(), course.version(), hazardPlaces));
-		if (result.places().isEmpty()) {
+		if (result == null || result.places().isEmpty()) {
 			return;
 		}
 
@@ -117,6 +118,23 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 				}
 			});
 		}
+	}
+
+	/**
+	 * 장소 조회에는 참여 중인 멤버가 필요하다. 예보를 기다리는 동안 나간 멤버가 있을 수 있어 목록을 새로 읽고,
+	 * 그사이 또 나갔으면 다음 멤버로 찾는다. 남은 멤버가 없으면 null
+	 */
+	private PlaceTools.RecommendResult recommendIndoor(Long tripId, GetCourseResponseDto outdoorCourse) {
+		for (Long memberId : getMemberIds(tripId)) {
+			try {
+				return placeTools.recommendIndoor(memberId, tripId, outdoorCourse);
+			} catch (CustomException e) {
+				if (e.getErrorCode() != ErrorCode.FORBIDDEN) {
+					throw e;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** 비서가 도구를 불러 추천한 것과 같은 모양으로 남긴다. 이미 남긴 추천이면 false */
