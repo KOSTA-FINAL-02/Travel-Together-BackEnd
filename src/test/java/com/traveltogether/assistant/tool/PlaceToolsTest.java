@@ -21,9 +21,12 @@ import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.enums.CourseSection;
 import com.traveltogether.course.service.CourseService;
+import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
 import com.traveltogether.place.dto.response.GetReviewResponseDto;
 import com.traveltogether.place.dto.response.GetReviewResponseDto.ReviewChipSummary;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
+import com.traveltogether.place.enums.CategoryCode;
+import com.traveltogether.place.service.BookmarkService;
 import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.place.service.ReviewService;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
@@ -47,7 +50,8 @@ class PlaceToolsTest {
 		when(reviewService.getReviews(11L)).thenReturn(List.of(
 			review("가".repeat(150), quiet, tasty), review("둘", tasty), review("셋"), review("넷")));
 
-		PlaceTools.PlaceSummary place = new PlaceTools(placeService, tripService, reviewService, mock(CourseService.class))
+		PlaceTools.PlaceSummary place = new PlaceTools(placeService, tripService, reviewService,
+			mock(CourseService.class), mock(BookmarkService.class))
 			.searchPlaces("빵", null, null, new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)))
 			.places()
@@ -66,7 +70,8 @@ class PlaceToolsTest {
 		when(tripService.getTripDetail(7L, 3L)).thenReturn(
 			new GetTripDetailResponseDto(3L, "여행", 2, null, null, null, null, null, null, List.of()));
 
-		PlaceTools.SearchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class), mock(CourseService.class))
+		PlaceTools.SearchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			mock(CourseService.class), mock(BookmarkService.class))
 			.searchPlaces("빵", null, null, new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
 
@@ -83,7 +88,8 @@ class PlaceToolsTest {
 		when(tripService.getTripDetail(7L, 3L)).thenReturn(
 			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "서울", null, null, List.of()));
 
-		new PlaceTools(placeService, tripService, mock(ReviewService.class), mock(CourseService.class))
+		new PlaceTools(placeService, tripService, mock(ReviewService.class), mock(CourseService.class),
+			mock(BookmarkService.class))
 			.searchPlaces(null, null, 11L, new ToolContext(Map.of(
 				AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
 
@@ -101,7 +107,8 @@ class PlaceToolsTest {
 			new GetTripPlacesResponseDto(11L, 1L, 1L, "경기전", "전주", null, null, "주소", null, null, null, null, null,
 				false)));
 
-		PlaceTools.MatchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class), mock(CourseService.class))
+		PlaceTools.MatchResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			mock(CourseService.class), mock(BookmarkService.class))
 			.findPlacesByNames(List.of(new PlaceTools.NameQuery("경기전", null), new PlaceTools.NameQuery("절", null)),
 				new ToolContext(Map.of(AssistantToolContext.MEMBER_ID, 7L, AssistantToolContext.TRIP_ID, 3L)));
 
@@ -128,7 +135,7 @@ class PlaceToolsTest {
 				candidate(3L, "북마크 빵집", "127.000000", "35.000500", true)));
 
 		PlaceTools.RecommendResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class),
-			courseService).recommendNearCourse(List.of("빵"), null, 1, context());
+			courseService, mock(BookmarkService.class)).recommendNearCourse(List.of("빵"), null, 1, context());
 
 		assertThat(result.places()).extracting(PlaceTools.Recommendation::placeName)
 			.containsExactly("북마크 빵집", "가까운 빵집", "먼 빵집");
@@ -152,10 +159,55 @@ class PlaceToolsTest {
 		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(course(1)));
 
 		PlaceTools.RecommendResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class),
-			courseService).recommendNearCourse(List.of("빵"), null, null, context());
+			courseService, mock(BookmarkService.class)).recommendNearCourse(List.of("빵"), null, null, context());
 
 		assertThat(result.notice()).contains("코스");
 		verifyNoInteractions(placeService);
+	}
+
+	/** 코스에 담긴 숙소는 일정에 넣을 수 있게 주고, 후보 숙소와 여행 지역 밖의 북마크는 이름만 따로 준다 */
+	@Test
+	void getBookmarksTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		CourseService courseService = mock(CourseService.class);
+		BookmarkService bookmarkService = mock(BookmarkService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "전주", null, null, List.of()));
+		when(placeService.getCategoryId(CategoryCode.LODGING)).thenReturn(10L);
+		when(placeService.getCategoryId(CategoryCode.FOOD)).thenReturn(20L);
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(
+			course(1), course(2, coursePlace(12L, "담은 숙소", "127.000000", "35.000000"))));
+		when(bookmarkService.getBookmarks(7L, 3L)).thenReturn(List.of(
+			bookmark(11L, "식당", 20L, 1L), bookmark(12L, "담은 숙소", 10L, 1L), bookmark(13L, "후보 숙소", 10L, 1L),
+			bookmark(14L, "다른 지역 식당", 20L, 2L), bookmark(15L, "지역 없는 식당", 20L, null)));
+
+		PlaceTools.BookmarkResult result = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			courseService, bookmarkService).getBookmarks(context());
+
+		assertThat(result.notice()).isNull();
+		assertThat(result.places()).extracting(PlaceTools.BookmarkedPlace::placeId).containsExactly(11L, 12L);
+		assertThat(result.places()).extracting(PlaceTools.BookmarkedPlace::category)
+			.containsExactly(CategoryCode.FOOD, CategoryCode.LODGING);
+		assertThat(result.places()).extracting(PlaceTools.BookmarkedPlace::courseDay).containsExactly(null, 2);
+		assertThat(result.lodgingCandidates()).containsExactly("후보 숙소");
+		assertThat(result.outsideRegion()).containsExactly("다른 지역 식당", "지역 없는 식당");
+	}
+
+	/** 지역이 없는 여행은 일정을 만들 수 없으므로 북마크를 조회하지 않고 이유를 돌려준다 */
+	@Test
+	void getBookmarksWithoutRegionTest() {
+		TripService tripService = mock(TripService.class);
+		BookmarkService bookmarkService = mock(BookmarkService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, null, null, null, null, List.of()));
+
+		PlaceTools.BookmarkResult result = new PlaceTools(mock(PlaceService.class), tripService,
+			mock(ReviewService.class), mock(CourseService.class), bookmarkService).getBookmarks(context());
+
+		assertThat(result.notice()).contains("지역");
+		assertThat(result.places()).isEmpty();
+		verifyNoInteractions(bookmarkService);
 	}
 
 	private final AtomicReference<List<PlaceTools.Recommendation>> shown = new AtomicReference<>();
@@ -177,6 +229,11 @@ class PlaceToolsTest {
 	private GetTripPlacesResponseDto candidate(long placeId, String name, String x, String y, boolean bookmarked) {
 		return new GetTripPlacesResponseDto(placeId, 1L, 1L, name, "전주", new BigDecimal(x), new BigDecimal(y), "주소",
 			null, null, null, null, null, bookmarked);
+	}
+
+	private GetBookmarksResponseDto bookmark(Long placeId, String name, Long categoryId, Long regionId) {
+		return new GetBookmarksResponseDto(placeId, placeId, categoryId, regionId, null, name, null, null, "주소", null,
+			null, null, null, null);
 	}
 
 	private GetReviewResponseDto review(String content, ReviewChipSummary... chips) {

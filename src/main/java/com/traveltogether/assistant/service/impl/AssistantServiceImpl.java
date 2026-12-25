@@ -82,6 +82,8 @@ public class AssistantServiceImpl implements AssistantService {
 		// 도구 호출 id별 일정 인자. 도구가 카드를 보여 줬다고 답한 것만 다음 답에 붙인다
 		Map<String, String> proposals = new HashMap<>();
 		String shownArguments = null;
+		// 동선 정리는 서버가 순서를 정하므로, 모델이 보낸 인자가 아니라 도구 결과의 일정을 붙인다
+		List<CoursePlanTools.DayPlan> shownRoute = null;
 		// 추천은 그때 보여 준 결과를 그대로 다시 붙인다
 		List<RecommendedPlaceResponseDto> recommended = null;
 		for (SessionEvent event : sessionService.getEvents(sessionId)) {
@@ -91,9 +93,17 @@ public class AssistantServiceImpl implements AssistantService {
 						List<RecommendedPlaceResponseDto> found = restoreRecommendations(response.responseData());
 						recommended = found != null ? found : recommended;
 					}
+					if ("proposeRoute".equals(response.name())) {
+						List<CoursePlanTools.DayPlan> found = readRoute(response.responseData());
+						if (found != null) {
+							shownRoute = found;
+							shownArguments = null;
+						}
+					}
 					String arguments = proposals.remove(response.id());
 					if (arguments != null && response.responseData().contains("\"shown\":true")) {
 						shownArguments = arguments;
+						shownRoute = null;
 					}
 				}
 				continue;
@@ -117,8 +127,11 @@ public class AssistantServiceImpl implements AssistantService {
 			CoursePlanResponseDto plan = null;
 			if (!isMine && shownArguments != null) {
 				plan = restoreCoursePlan(memberId, tripId, shownArguments);
+			} else if (!isMine && shownRoute != null) {
+				plan = coursePlanTools.restoreRoute(memberId, tripId, shownRoute);
 			}
 			shownArguments = null;
+			shownRoute = null;
 			List<RecommendedPlaceResponseDto> places = isMine ? null : recommended;
 			recommended = null;
 			messages.add(new GetAssistantMessageResponseDto(event.getId(), isMine, isMine ? text : toPlainText(text),
@@ -132,6 +145,16 @@ public class AssistantServiceImpl implements AssistantService {
 		try {
 			return RecommendedPlaceResponseDto.listOf(
 				jsonMapper.readValue(responseData, PlaceTools.RecommendResult.class).places());
+		} catch (JacksonException e) {
+			return null;
+		}
+	}
+
+	/** 카드를 보여 주지 않았거나 도구 결과를 읽지 못하면 null */
+	private List<CoursePlanTools.DayPlan> readRoute(String responseData) {
+		try {
+			CoursePlanTools.RouteResult result = jsonMapper.readValue(responseData, CoursePlanTools.RouteResult.class);
+			return result.shown() ? result.days() : null;
 		} catch (JacksonException e) {
 			return null;
 		}
