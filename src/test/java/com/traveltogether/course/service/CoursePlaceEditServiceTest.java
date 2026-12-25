@@ -109,7 +109,36 @@ class CoursePlaceEditServiceTest {
 				org.assertj.core.groups.Tuple.tuple(15L, CourseSection.DINNER, 1, null));
 	}
 
+	/** 같은 장소를 두 번 담은 일차는 방문 순서대로 짝지어, 같은 요청을 다시 보내도 메모와 지출이 원래 방문에 남는다 */
+	@Test
+	void createCoursePlanReplaceRepeatedPlaceTest() {
+		givenPlan(1L);
+		givenRegistered(1L, 13L, null, CourseSection.MORNING, 2);
+		givenRegistered(2L, 13L, null, CourseSection.DINNER, 1);
+		replace = true;
+		List<CreateCoursePlanRequestDto.Place> places = List.of(
+			new CreateCoursePlanRequestDto.Place(11L, CourseSection.LUNCH),
+			new CreateCoursePlanRequestDto.Place(13L, CourseSection.LUNCH),
+			new CreateCoursePlanRequestDto.Place(13L, CourseSection.DINNER));
+
+		for (int i = 0; i < 2; i++) {
+			register(DATE, places);
+
+			assertThat(course.getCoursePlaces())
+				.filteredOn(place -> place.getPlace().getId() == 13L)
+				.extracting(place -> place.getId(), place -> place.getSection(), place -> place.getPosition())
+				.containsExactlyInAnyOrder(
+					org.assertj.core.groups.Tuple.tuple(1L, CourseSection.LUNCH, 2),
+					org.assertj.core.groups.Tuple.tuple(2L, CourseSection.DINNER, 1));
+		}
+	}
+
 	private void givenRegistered(long coursePlaceId, long placeId, String description) {
+		givenRegistered(coursePlaceId, placeId, description, CourseSection.DINNER, (int)coursePlaceId);
+	}
+
+	private void givenRegistered(long coursePlaceId, long placeId, String description, CourseSection section,
+		int position) {
 		Place place = mock(Place.class);
 		when(place.getId()).thenReturn(placeId);
 		Category category = mock(Category.class);
@@ -117,8 +146,8 @@ class CoursePlaceEditServiceTest {
 		when(place.getCategory()).thenReturn(category);
 		CoursePlace coursePlace = CoursePlace.builder()
 			.place(place)
-			.section(CourseSection.DINNER)
-			.position((int)coursePlaceId)
+			.section(section)
+			.position(position)
 			.description(description)
 			.build();
 		ReflectionTestUtils.setField(coursePlace, "id", coursePlaceId);
@@ -167,12 +196,16 @@ class CoursePlaceEditServiceTest {
 	}
 
 	private void register(LocalDate confirmedDate) {
+		register(confirmedDate, List.of(new CreateCoursePlanRequestDto.Place(11L, CourseSection.MORNING),
+			new CreateCoursePlanRequestDto.Place(12L, CourseSection.LUNCH),
+			new CreateCoursePlanRequestDto.Place(13L, CourseSection.LUNCH)));
+	}
+
+	private void register(LocalDate confirmedDate, List<CreateCoursePlanRequestDto.Place> places) {
 		new CoursePlaceEditServiceImpl(courseRepository, mock(CoursePlaceRepository.class),
 			tripMemberService, placeService, mock(BookmarkService.class), expenseQueryService,
 			tripService, mock(ApplicationEventPublisher.class))
 			.createCoursePlan(3L, 7L, new CreateCoursePlanRequestDto(List.of(new CreateCoursePlanRequestDto.Day(100L,
-				confirmedDate, List.of(new CreateCoursePlanRequestDto.Place(11L, CourseSection.MORNING),
-					new CreateCoursePlanRequestDto.Place(12L, CourseSection.LUNCH),
-					new CreateCoursePlanRequestDto.Place(13L, CourseSection.LUNCH)))), replace));
+				confirmedDate, places)), replace));
 	}
 }
