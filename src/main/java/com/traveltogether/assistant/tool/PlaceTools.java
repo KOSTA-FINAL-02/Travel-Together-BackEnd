@@ -101,7 +101,7 @@ public class PlaceTools {
 
 	/**
 	 * 날씨가 나쁜 날에 대신 갈 실내 장소를 최대 5곳 추천한다. 모델이 아니라 서버가 부른다.
-	 * outdoorCourse는 실외 장소만 남긴 일차이고, 그 장소들에서 가까운 순서로 고른다
+	 * outdoorCourse는 날씨가 나쁜 실외 장소만 남긴 일차이고, 그 장소들에서 가까운 순서로 고른다
 	 */
 	public RecommendResult recommendIndoor(Long memberId, Long tripId, GetCourseResponseDto outdoorCourse) {
 		GetTripDetailResponseDto trip = tripService.getTripDetail(memberId, tripId);

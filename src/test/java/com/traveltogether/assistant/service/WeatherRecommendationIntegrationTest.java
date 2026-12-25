@@ -10,6 +10,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -148,6 +149,27 @@ class WeatherRecommendationIntegrationTest {
 		assertThat(pushes.getValue()).extracting(ExpoMessage::to).containsExactly(token);
 		assertThat(pushes.getValue().getFirst().data())
 			.containsAllEntriesOf(Map.of("notification_type", "WEATHER_RECOMMENDED", "trip_id", tripId));
+	}
+
+	/** 첫 실외 장소는 맑아도 다른 실외 장소에 비가 많이 오면, 비가 오는 곳 근처를 추천한다 */
+	@Test
+	void hazardAtLaterPlaceTest() {
+		addPlace("%해수욕장");
+		Map<String, Object> far = jdbcTemplate.queryForMap("""
+			SELECT place_id, place_name, x FROM place WHERE place_name = '협재해수욕장' AND region_id IS NOT NULL
+			AND place_id NOT IN (SELECT place_id FROM course_place WHERE course_id = ?) LIMIT 1""", courseId);
+		jdbcTemplate.update("INSERT INTO course_place (course_id, place_id, section, position) VALUES (?, ?, 'MORNING', 2)",
+			courseId, far.get("place_id"));
+		BigDecimal farX = (BigDecimal)far.get("x");
+		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenAnswer(call ->
+			farX.compareTo(call.getArgument(0)) == 0 ? Optional.of(OutdoorHazard.RAIN) : Optional.empty());
+
+		weatherRecommendationService.createWeatherRecommendations(TODAY);
+
+		assertThat(assistantService.getAssistantMessages(memberId, tripId)).singleElement().satisfies(message ->
+			assertThat(message.recommendedPlaces()).isNotEmpty()
+				.extracting(RecommendedPlaceResponseDto::nearPlaceName).containsOnly((String)far.get("place_name")));
+		assertThat(notificationService.getNotifications(memberId, null, 10)).hasSize(1);
 	}
 
 	/** 날씨가 괜찮으면 아무것도 보내지 않는다 */

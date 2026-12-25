@@ -2,8 +2,11 @@ package com.traveltogether.assistant.service.impl;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -26,6 +29,7 @@ import com.traveltogether.course.dto.response.GetDatedCourseResponseDto;
 import com.traveltogether.course.service.DatedCourseService;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.weather.client.WeatherGrid;
 import com.traveltogether.weather.enums.OutdoorHazard;
 import com.traveltogether.weather.service.WeatherService;
 
@@ -75,19 +79,29 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 			return;
 		}
 
-		GetCoursePlaceInfoResponseDto place = outdoorPlaces.getFirst().place();
-		Optional<OutdoorHazard> hazard = weatherService.getOutdoorHazard(place.x(), place.y(), today, course.date());
-		if (hazard.isEmpty()) {
+		// 하루에도 멀리 떨어진 곳을 갈 수 있어 모두 확인한다. 예보가 같은 격자는 한 번만 조회한다
+		Map<WeatherGrid, Optional<OutdoorHazard>> hazards = new HashMap<>();
+		List<GetCoursePlaceResponseDto> hazardPlaces = outdoorPlaces.stream()
+			.filter(coursePlace -> {
+				GetCoursePlaceInfoResponseDto place = coursePlace.place();
+				return hazards.computeIfAbsent(WeatherGrid.from(place.x(), place.y()),
+					grid -> weatherService.getOutdoorHazard(place.x(), place.y(), today, course.date())).isPresent();
+			})
+			.toList();
+		if (hazardPlaces.isEmpty()) {
 			return;
 		}
+		// 장소마다 이유가 다르면 먼저 적힌 것(비, 눈, 더위, 추위 순서)을 알린다
+		OutdoorHazard hazard = hazards.values().stream().flatMap(Optional::stream).min(Comparator.naturalOrder())
+			.orElseThrow();
 		PlaceTools.RecommendResult result = placeTools.recommendIndoor(memberIds.getFirst(), tripId,
-			new GetCourseResponseDto(course.courseId(), course.day(), course.date(), course.version(), outdoorPlaces));
+			new GetCourseResponseDto(course.courseId(), course.day(), course.date(), course.version(), hazardPlaces));
 		if (result.places().isEmpty()) {
 			return;
 		}
 
 		String forecast = "%s %d일차에 %s 것 같아요.".formatted(course.date().format(DATE_FORMAT), course.day(),
-			hazard.get().getDescription());
+			hazard.getDescription());
 		String toolResult = jsonMapper.writeValueAsString(result);
 		// 여러 명을 함께 잠그면 방장을 넘기는 탈퇴와 서로 기다릴 수 있어 한 명씩 저장한다
 		for (Long memberId : getMemberIds(tripId)) {
