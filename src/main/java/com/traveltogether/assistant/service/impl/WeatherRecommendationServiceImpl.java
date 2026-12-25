@@ -1,0 +1,136 @@
+package com.traveltogether.assistant.service.impl;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.session.CreateSessionRequest;
+import org.springframework.ai.session.SessionEvent;
+import org.springframework.ai.session.SessionService;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
+import com.traveltogether.assistant.service.WeatherRecommendationService;
+import com.traveltogether.assistant.tool.PlaceEnvironment;
+import com.traveltogether.assistant.tool.PlaceTools;
+import com.traveltogether.course.dto.response.GetCoursePlaceInfoResponseDto;
+import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
+import com.traveltogether.course.dto.response.GetCourseResponseDto;
+import com.traveltogether.course.dto.response.GetDatedCourseResponseDto;
+import com.traveltogether.course.service.DatedCourseService;
+import com.traveltogether.trip.service.TripMemberService;
+import com.traveltogether.weather.enums.OutdoorHazard;
+import com.traveltogether.weather.service.WeatherService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.json.JsonMapper;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class WeatherRecommendationServiceImpl implements WeatherRecommendationService {
+
+	/** 대화를 다시 볼 때 추천 카드를 붙이는 도구 이름 */
+	private static final String TOOL_NAME = "recommendNearCourse";
+	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("M월 d일(E)", Locale.KOREAN);
+
+	private final DatedCourseService datedCourseService;
+	private final WeatherService weatherService;
+	private final TripMemberService tripMemberService;
+	private final PlaceTools placeTools;
+	private final SessionService sessionService;
+	private final TransactionTemplate transactionTemplate;
+	private final ApplicationEventPublisher eventPublisher;
+	private final JsonMapper jsonMapper;
+
+	// 예보를 기다리는 동안 DB 연결을 잡지 않도록 저장할 때만 트랜잭션을 연다
+	@Override
+	public void createWeatherRecommendations(LocalDate today) {
+		for (GetDatedCourseResponseDto dated : datedCourseService.getCoursesByDates(
+			List.of(today.plusDays(2), today.plusDays(3)))) {
+			try {
+				recommend(dated.tripId(), dated.course(), today);
+			} catch (RuntimeException e) {
+				// 한 여행이 실패해도 다음 여행은 확인한다
+				log.warn("[WEATHER] RECOMMEND FAILED courseId={}", dated.course().courseId(), e);
+			}
+		}
+	}
+
+	private void recommend(Long tripId, GetCourseResponseDto course, LocalDate today) {
+		List<GetCoursePlaceResponseDto> outdoorPlaces = course.places().stream()
+			.filter(coursePlace -> PlaceEnvironment.isOutdoor(coursePlace.place()))
+			.toList();
+		List<Long> memberIds = getMemberIds(tripId);
+		if (outdoorPlaces.isEmpty() || memberIds.isEmpty()) {
+			return;
+		}
+
+		GetCoursePlaceInfoResponseDto place = outdoorPlaces.getFirst().place();
+		Optional<OutdoorHazard> hazard = weatherService.getOutdoorHazard(place.x(), place.y(), today, course.date());
+		if (hazard.isEmpty()) {
+			return;
+		}
+		PlaceTools.RecommendResult result = placeTools.recommendIndoor(memberIds.getFirst(), tripId,
+			new GetCourseResponseDto(course.courseId(), course.day(), course.date(), course.version(), outdoorPlaces));
+		if (result.places().isEmpty()) {
+			return;
+		}
+
+		String forecast = "%s %d일차에 %s 것 같아요.".formatted(course.date().format(DATE_FORMAT), course.day(),
+			hazard.get().getDescription());
+		String toolResult = jsonMapper.writeValueAsString(result);
+		transactionTemplate.executeWithoutResult(status -> {
+			List<Long> receivers = getMemberIds(tripId).stream()
+				.filter(memberId -> saveMessage(tripId, memberId, course,
+					forecast + " 야외 일정 근처에서 대신 갈 만한 실내 장소를 찾아봤어요.", toolResult))
+				.toList();
+			if (!receivers.isEmpty()) {
+				eventPublisher.publishEvent(new WeatherRecommendedEvent(tripId, course.courseId(), receivers,
+					forecast + " 티티가 실내 장소를 추천했어요."));
+			}
+		});
+	}
+
+	/** 비서가 도구를 불러 추천한 것과 같은 모양으로 남긴다. 이미 남긴 추천이면 false */
+	private boolean saveMessage(Long tripId, Long memberId, GetCourseResponseDto course, String content,
+		String toolResult) {
+
+		String sessionId = AssistantServiceImpl.sessionId(memberId, tripId);
+		// 앱도 weather-{course_id}-로 시작하는지 보고 아직 받지 않은 추천인지 확인한다
+		String eventId = "weather-%d-%s-%d".formatted(course.courseId(), course.date(), memberId);
+		sessionService.findOrCreate(CreateSessionRequest.builder().id(sessionId).build());
+		if (sessionService.getEvents(sessionId).stream().anyMatch(event -> event.getId().equals(eventId))) {
+			return false;
+		}
+
+		String callId = "weather-" + course.courseId();
+		sessionService.appendMessage(sessionId, AssistantMessage.builder()
+			.content("")
+			.toolCalls(List.of(new AssistantMessage.ToolCall(callId, "function", TOOL_NAME,
+				"{\"day\":%d}".formatted(course.day()))))
+			.build());
+		sessionService.appendMessage(sessionId, ToolResponseMessage.builder()
+			.responses(List.of(new ToolResponseMessage.ToolResponse(callId, TOOL_NAME, toolResult)))
+			.build());
+		sessionService.appendEvent(SessionEvent.builder()
+			.id(eventId)
+			.sessionId(sessionId)
+			.message(new AssistantMessage(content))
+			.build());
+		return true;
+	}
+
+	private List<Long> getMemberIds(Long tripId) {
+		return tripMemberService.getActiveTripMembers(tripId).stream()
+			.map(tripMember -> tripMember.getMember().getId())
+			.toList();
+	}
+}
