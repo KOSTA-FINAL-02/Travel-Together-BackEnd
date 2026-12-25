@@ -51,9 +51,14 @@ public class CoursePlaceEditServiceImpl implements CoursePlaceEditService {
 	/** 하루 일정에 담을 수 있는 장소 수 */
 	private static final int MAX_PLACES_PER_COURSE = 20;
 
-	/** 구간 안 순서. DB에 position UNIQUE가 없어 같은 번호가 있을 수 있으므로 id로 한 번 더 정렬해 매번 같은 결과를 낸다 */
+	/**
+	 * 하루의 방문 순서(구간, 구간 안 번호). position은 구간마다 1부터라 구간을 먼저 비교한다.
+	 * DB에 position UNIQUE가 없어 같은 번호가 있을 수 있으므로 id로 한 번 더 정렬해 매번 같은 결과를 낸다
+	 */
 	private static final Comparator<CoursePlace> POSITION_ORDER =
-		Comparator.comparing(CoursePlace::getPosition).thenComparing(CoursePlace::getId);
+		Comparator.comparing(CoursePlace::getSection)
+			.thenComparing(CoursePlace::getPosition)
+			.thenComparing(CoursePlace::getId);
 
 	private final CourseRepository courseRepository;
 	private final CoursePlaceRepository coursePlaceRepository;

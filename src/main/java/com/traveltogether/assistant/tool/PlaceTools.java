@@ -3,7 +3,9 @@ package com.traveltogether.assistant.tool;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,9 +19,11 @@ import org.springframework.stereotype.Component;
 
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.service.CourseService;
+import com.traveltogether.place.dto.response.GetBookmarksResponseDto;
 import com.traveltogether.place.dto.response.GetReviewResponseDto;
 import com.traveltogether.place.dto.response.GetTripPlacesResponseDto;
 import com.traveltogether.place.enums.CategoryCode;
+import com.traveltogether.place.service.BookmarkService;
 import com.traveltogether.place.service.PlaceService;
 import com.traveltogether.place.service.ReviewService;
 import com.traveltogether.trip.dto.response.GetTripDetailResponseDto;
@@ -53,6 +57,7 @@ public class PlaceTools {
 	private final TripService tripService;
 	private final ReviewService reviewService;
 	private final CourseService courseService;
+	private final BookmarkService bookmarkService;
 
 	@Tool(description = "현재 일정의 동선에서 가까운 장소를 최대 5곳 추천한다. 그날 코스에 담긴 장소 중 가장 가까운 곳까지의 직선거리로 순위를 정하고, 이미 코스에 담긴 곳은 뺀다. 일정 근처에서 갈 곳을 추천해 달라고 하면 이 도구를 쓴다")
 	public RecommendResult recommendNearCourse(
@@ -135,7 +140,7 @@ public class PlaceTools {
 	}
 
 	/** 두 좌표(x 경도, y 위도)의 직선거리. 여행 지역 안의 짧은 거리라 평면으로 근사한다 */
-	private int distanceMeters(BigDecimal x1, BigDecimal y1, BigDecimal x2, BigDecimal y2) {
+	static int distanceMeters(BigDecimal x1, BigDecimal y1, BigDecimal x2, BigDecimal y2) {
 		double metersPerDegree = 111_320;
 		double latitude = Math.toRadians((y1.doubleValue() + y2.doubleValue()) / 2);
 		double width = (x1.doubleValue() - x2.doubleValue()) * Math.cos(latitude) * metersPerDegree;
@@ -203,6 +208,42 @@ public class PlaceTools {
 		return new MatchResult(null, matches);
 	}
 
+	@Tool(description = "이 여행의 멤버들이 북마크한 장소를 모두 조회한다. 북마크한 곳으로 일정을 짜 달라고 하면 이 도구를 쓴다. courseDay는 이미 코스에 담긴 일차이고, 담기지 않았으면 null이다. 일정에 넣지 않을 후보 숙소와 여행 지역 밖의 장소는 이름만 따로 준다")
+	public BookmarkResult getBookmarks(ToolContext context) {
+		Long memberId = AssistantToolContext.memberId(context);
+		Long tripId = AssistantToolContext.tripId(context);
+		Long regionId = tripService.getTripDetail(memberId, tripId).regionId();
+		if (regionId == null) {
+			return new BookmarkResult(NO_REGION, List.of(), List.of(), List.of());
+		}
+
+		Map<Long, CategoryCode> categories = new HashMap<>();
+		for (CategoryCode code : CategoryCode.values()) {
+			categories.put(placeService.getCategoryId(code), code);
+		}
+		Map<Long, Integer> courseDays = new HashMap<>();
+		courseService.getCourses(tripId, memberId).forEach(course -> course.places()
+			.forEach(coursePlace -> courseDays.putIfAbsent(coursePlace.place().placeId(), course.day())));
+
+		List<BookmarkedPlace> places = new ArrayList<>();
+		List<String> lodgingCandidates = new ArrayList<>();
+		List<String> outsideRegion = new ArrayList<>();
+		for (GetBookmarksResponseDto bookmark : bookmarkService.getBookmarks(memberId, tripId)) {
+			CategoryCode category = categories.get(bookmark.categoryId());
+			Integer courseDay = courseDays.get(bookmark.placeId());
+			if (!regionId.equals(bookmark.regionId())) {
+				outsideRegion.add(bookmark.placeName());
+			} else if (category == CategoryCode.LODGING && courseDay == null) {
+				// 숙소는 비교하려고 여러 곳을 북마크하는 일이 많아, 코스에 담아 확정한 곳만 일정에 넣는다
+				lodgingCandidates.add(bookmark.placeName());
+			} else {
+				places.add(new BookmarkedPlace(bookmark.placeId(), bookmark.placeName(), category, bookmark.address(),
+					bookmark.x(), bookmark.y(), courseDay));
+			}
+		}
+		return new BookmarkResult(null, places, lodgingCandidates, outsideRegion);
+	}
+
 	/** 태그(칩) 이름별 선택 횟수. 많은 순서 */
 	private Map<String, Long> countChips(List<GetReviewResponseDto> reviews) {
 		return reviews.stream()
@@ -251,6 +292,15 @@ public class PlaceTools {
 	}
 
 	public record Candidate(Long placeId, String placeName, String address) {
+	}
+
+	/** notice는 조회하지 못한 이유. 조회했으면 null. 일정에 넣을 수 있는 곳은 places뿐이다 */
+	public record BookmarkResult(String notice, List<BookmarkedPlace> places, List<String> lodgingCandidates,
+		List<String> outsideRegion) {
+	}
+
+	public record BookmarkedPlace(Long placeId, String placeName, CategoryCode category, String address, BigDecimal x,
+		BigDecimal y, Integer courseDay) {
 	}
 
 	/** notice는 검색하지 못한 이유. 검색했으면 null */
