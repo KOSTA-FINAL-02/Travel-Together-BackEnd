@@ -64,6 +64,11 @@ public class Message extends BaseEntity {
 		return Message.builder().trip(trip).member(member).messageType(MessageType.TEXT).content(content).build();
 	}
 
+	/** 투표 카드 메시지. 보낸 회원은 투표를 만든 사람이고, 내용은 만들 때의 투표 제목이다 */
+	public static Message createVote(Trip trip, Member member, String title) {
+		return Message.builder().trip(trip).member(member).messageType(MessageType.VOTE).content(title).build();
+	}
+
 	/** 서버가 남기는 알림 메시지. 보낸 회원이 없다 */
 	public static Message createSystem(Trip trip, String content) {
 		return Message.builder().trip(trip).messageType(MessageType.SYSTEM).content(content).build();

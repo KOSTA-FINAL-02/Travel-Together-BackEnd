@@ -94,7 +94,7 @@ public class VoteServiceImpl implements VoteService {
 
 		Long voteId = voteRepository.save(vote).getId();
 		eventPublisher.publishEvent(new VoteCreatedEvent(tripId, voteId, memberId,
-			tripMember.getMember().getNickname(), vote.getTitle()));
+			tripMember.getMember().getNickname(), vote.getTitle(), voteType));
 		return voteId;
 	}
 

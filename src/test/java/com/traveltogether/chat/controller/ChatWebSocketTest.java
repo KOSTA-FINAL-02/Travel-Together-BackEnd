@@ -40,6 +40,9 @@ import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
+import com.traveltogether.vote.dto.request.CreateVoteRequestDto;
+import com.traveltogether.vote.enums.VoteType;
+import com.traveltogether.vote.service.VoteService;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,6 +70,9 @@ class ChatWebSocketTest {
 
 	@Autowired
 	private TripMemberService tripMemberService;
+
+	@Autowired
+	private VoteService voteService;
 
 	@Autowired
 	private TripRepository tripRepository;
@@ -110,6 +116,10 @@ class ChatWebSocketTest {
 	void tearDown() {
 		sessions.stream().filter(StompSession::isConnected).forEach(StompSession::disconnect);
 		if (tripId != null) {
+			// 예전에 만든 DB는 투표 항목이 여행과 함께 지워지지 않아 먼저 지운다
+			jdbcTemplate.update("""
+				DELETE FROM vote_option WHERE vote_id IN (SELECT v.vote_id FROM vote v
+				JOIN trip_member tm ON tm.trip_member_id = v.trip_member_id WHERE tm.trip_id = ?)""", tripId);
 			jdbcTemplate.update("DELETE FROM trip WHERE trip_id = ?", tripId);
 		}
 		memberIds.forEach(id -> jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", id));
@@ -242,6 +252,27 @@ class ChatWebSocketTest {
 		assertThat(joinMessage.get("member_id").isNull()).isTrue();
 		JsonNode messages = get("/api/v1/trips/" + tripId + "/messages", outsiderToken).get("data");
 		assertThat(messages.get(messages.size() - 1).get("content").asString()).isEqualTo("외부인님이 참여했습니다.");
+	}
+
+	/** 투표를 만들면 채팅방을 보고 있던 멤버에게 VOTE 메시지가 가고, 이전 메시지 조회에도 나온다 */
+	@Test
+	void voteMessageTest() throws Exception {
+		StompSession host = connect(hostToken, new ErrorFrames());
+		BlockingQueue<JsonNode> hostReceived = subscribe(host, topic());
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+
+		voteService.createVote(guestId, tripId,
+			new CreateVoteRequestDto("여기 갈까?", VoteType.PROS_CONS, "설명", null, null, false, null));
+
+		JsonNode received = hostReceived.poll(5, TimeUnit.SECONDS);
+		assertThat(received).isNotNull();
+		JsonNode messages = get("/api/v1/trips/" + tripId + "/messages", hostToken).get("data");
+		for (JsonNode message : List.of(received, messages.get(messages.size() - 1))) {
+			assertThat(message.get("message_type").asString()).isEqualTo("VOTE");
+			assertThat(message.get("content").asString()).isEqualTo("여기 갈까?");
+			assertThat(message.get("member_id").asLong()).isEqualTo(guestId);
+			assertThat(message.get("nickname").asString()).isEqualTo("게스트");
+		}
 	}
 
 	/** 구독 중에 강퇴되면 방장에게 SYSTEM 메시지가, 본인에게 40304가 가고, 그 뒤 여행방 메시지는 방장에게만 간다 */
