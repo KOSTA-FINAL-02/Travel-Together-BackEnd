@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +28,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.traveltogether.assistant.dto.response.GetAssistantMessageResponseDto;
 import com.traveltogether.assistant.dto.response.RecommendedPlaceResponseDto;
@@ -38,6 +44,8 @@ import com.traveltogether.notification.enums.NotificationType;
 import com.traveltogether.notification.service.NotificationService;
 import com.traveltogether.notification.service.PushTokenService;
 import com.traveltogether.trip.dto.request.CreateTripRequestDto;
+import com.traveltogether.trip.dto.request.JoinTripRequestDto;
+import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
 import com.traveltogether.weather.enums.OutdoorHazard;
 import com.traveltogether.weather.service.WeatherService;
@@ -52,6 +60,8 @@ class WeatherRecommendationIntegrationTest {
 	private static final LocalDate TODAY = LocalDate.of(2099, 5, 1);
 	private static final int PUSH_WAIT_MS = 5000;
 	private static final int NO_PUSH_WAIT_MS = 500;
+	private static final int COMMIT_DELAY_MS = 3000;
+	private static final int LEAVE_WAIT_MS = 10000;
 
 	@MockitoBean
 	private ExpoPushClient expoPushClient;
@@ -71,11 +81,16 @@ class WeatherRecommendationIntegrationTest {
 	@Autowired
 	private TripService tripService;
 	@Autowired
+	private TripMemberService tripMemberService;
+	@Autowired
+	private TransactionTemplate transactionTemplate;
+	@Autowired
 	private SessionService sessionService;
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
 	private Long memberId;
+	private Long guestId;
 	private Long tripId;
 	private Long courseId;
 	private String token;
@@ -97,6 +112,10 @@ class WeatherRecommendationIntegrationTest {
 		jdbcTemplate.update("DELETE FROM trip WHERE trip_id = ?", tripId);
 		jdbcTemplate.update("DELETE FROM push_token WHERE member_id = ?", memberId);
 		jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", memberId);
+		if (guestId != null) {
+			sessionService.delete(tripId + ":" + guestId);
+			jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", guestId);
+		}
 	}
 
 	/** 비가 많이 오면 대화에 실내 장소 카드가 남고 알림과 푸시가 간다. 다음 날 다시 확인해도 한 번만 보낸다 */
@@ -151,6 +170,48 @@ class WeatherRecommendationIntegrationTest {
 
 		verify(weatherService, never()).getOutdoorHazard(any(), any(), any(), any());
 		assertNothingSent();
+	}
+
+	/** 멤버가 나가면서 알림과 대화를 지운 뒤 커밋하기 전에 추천이 겹쳐도, 나간 멤버에게는 아무것도 남지 않는다 */
+	@Test
+	void leaveDuringRecommendationTest() throws Exception {
+		addPlace("%해수욕장");
+		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.of(OutdoorHazard.RAIN));
+		guestId = memberService.signUp(
+			new CreateMemberRequestDto("weather-" + UUID.randomUUID() + "@test.com", "password1!", "손님"));
+		tripMemberService.createTripMember(guestId, new JoinTripRequestDto(jdbcTemplate.queryForObject(
+			"SELECT invitation_code FROM trip WHERE trip_id = ?", String.class, tripId)));
+
+		CountDownLatch cleaned = new CountDownLatch(1);
+		CountDownLatch recommended = new CountDownLatch(1);
+		CompletableFuture<Void> leave = CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(status -> {
+			tripMemberService.deleteTripMember(guestId, tripId);
+			// 정리 리스너보다 나중에 등록해, 정리가 끝난 뒤에 커밋을 미룬다
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void beforeCommit(boolean readOnly) {
+					cleaned.countDown();
+					await(recommended);
+				}
+			});
+		}));
+		assertThat(cleaned.await(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS)).isTrue();
+		weatherRecommendationService.createWeatherRecommendations(TODAY);
+		recommended.countDown();
+		leave.get(LEAVE_WAIT_MS, TimeUnit.MILLISECONDS);
+
+		assertThat(notificationService.getNotifications(guestId, null, 10)).isEmpty();
+		assertThat(sessionService.findById(tripId + ":" + guestId)).isNull();
+		assertThat(notificationService.getNotifications(memberId, null, 10)).hasSize(1);
+	}
+
+	/** 추천이 잠금을 기다리면 끝나지 않으므로, 시간이 지나면 그대로 커밋한다 */
+	private void await(CountDownLatch latch) {
+		try {
+			latch.await(COMMIT_DELAY_MS, TimeUnit.MILLISECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private void assertNothingSent() {

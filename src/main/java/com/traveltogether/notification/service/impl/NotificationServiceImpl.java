@@ -106,7 +106,7 @@ public class NotificationServiceImpl implements NotificationService {
 	@Transactional
 	public void createWeatherNotifications(WeatherRecommendedEvent event) {
 		List<TripMember> receivers = tripMemberService.getActiveTripMembers(event.tripId()).stream()
-			.filter(receiver -> event.memberIds().contains(receiver.getMember().getId()))
+			.filter(receiver -> receiver.getMember().getId().equals(event.memberId()))
 			.toList();
 		create(receivers, NotificationType.WEATHER_RECOMMENDED, event.courseId(), receiver -> event.content());
 	}

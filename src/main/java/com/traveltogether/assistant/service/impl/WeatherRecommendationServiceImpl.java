@@ -24,6 +24,7 @@ import com.traveltogether.course.dto.response.GetCoursePlaceResponseDto;
 import com.traveltogether.course.dto.response.GetCourseResponseDto;
 import com.traveltogether.course.dto.response.GetDatedCourseResponseDto;
 import com.traveltogether.course.service.DatedCourseService;
+import com.traveltogether.member.service.MemberService;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.weather.enums.OutdoorHazard;
 import com.traveltogether.weather.service.WeatherService;
@@ -44,6 +45,7 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 	private final DatedCourseService datedCourseService;
 	private final WeatherService weatherService;
 	private final TripMemberService tripMemberService;
+	private final MemberService memberService;
 	private final PlaceTools placeTools;
 	private final SessionService sessionService;
 	private final TransactionTemplate transactionTemplate;
@@ -87,16 +89,20 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 		String forecast = "%s %d일차에 %s 것 같아요.".formatted(course.date().format(DATE_FORMAT), course.day(),
 			hazard.get().getDescription());
 		String toolResult = jsonMapper.writeValueAsString(result);
-		transactionTemplate.executeWithoutResult(status -> {
-			List<Long> receivers = getMemberIds(tripId).stream()
-				.filter(memberId -> saveMessage(tripId, memberId, course,
-					forecast + " 야외 일정 근처에서 대신 갈 만한 실내 장소를 찾아봤어요.", toolResult))
-				.toList();
-			if (!receivers.isEmpty()) {
-				eventPublisher.publishEvent(new WeatherRecommendedEvent(tripId, course.courseId(), receivers,
-					forecast + " 티티가 실내 장소를 추천했어요."));
-			}
-		});
+		// 여러 명을 함께 잠그면 방장을 넘기는 탈퇴와 서로 기다릴 수 있어 한 명씩 저장한다
+		for (Long memberId : getMemberIds(tripId)) {
+			transactionTemplate.executeWithoutResult(status -> {
+				// 나가기·강퇴·탈퇴의 정리가 끝난 뒤에 저장하지 않도록, 회원을 잠근 다음 아직 참여 중인지 확인한다
+				if (!memberService.lockMember(memberId) || !getMemberIds(tripId).contains(memberId)) {
+					return;
+				}
+				if (saveMessage(tripId, memberId, course,
+					forecast + " 야외 일정 근처에서 대신 갈 만한 실내 장소를 찾아봤어요.", toolResult)) {
+					eventPublisher.publishEvent(new WeatherRecommendedEvent(tripId, course.courseId(), memberId,
+						forecast + " 티티가 실내 장소를 추천했어요."));
+				}
+			});
+		}
 	}
 
 	/** 비서가 도구를 불러 추천한 것과 같은 모양으로 남긴다. 이미 남긴 추천이면 false */
