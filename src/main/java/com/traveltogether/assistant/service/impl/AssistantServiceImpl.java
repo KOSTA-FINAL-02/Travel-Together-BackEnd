@@ -192,7 +192,7 @@ public class AssistantServiceImpl implements AssistantService {
 		return answer == null ? null : answer.replace("**", "").replace("`", "").replaceAll("(?m)^#{1,6} ", "");
 	}
 
-	private String sessionId(Long memberId, Long tripId) {
+	static String sessionId(Long memberId, Long tripId) {
 		return tripId + ":" + memberId;
 	}
 
