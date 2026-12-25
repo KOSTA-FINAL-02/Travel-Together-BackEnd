@@ -40,6 +40,7 @@ import com.traveltogether.vote.dto.response.GetVoteResponseDto.VoteOptionResult;
 import com.traveltogether.vote.entity.Vote;
 import com.traveltogether.vote.entity.VoteOption;
 import com.traveltogether.vote.enums.VoteType;
+import com.traveltogether.vote.event.VoteCreatedEvent;
 import com.traveltogether.vote.repository.VoteChoiceRepository;
 import com.traveltogether.vote.repository.VoteChoiceRepository.VoteOptionChoiceCount;
 import com.traveltogether.vote.repository.VoteChoiceRepository.VoteParticipantCount;
@@ -92,6 +93,8 @@ class VoteServiceImplTest {
 		assertThat(saved.getVoteOptions()).extracting(VoteOption::getContent).containsExactly("찬성", "반대");
 		assertThat(saved.getVoteOptions()).extracting(VoteOption::getSortOrder).containsExactly(0, 1);
 		assertThat(saved.getEndAt()).isCloseTo(LocalDateTime.now().plusDays(7), within(1, ChronoUnit.MINUTES));
+		verify(eventPublisher).publishEvent(new VoteCreatedEvent(TRIP_ID, saved.getId(), CREATOR_ID,
+			creator.getMember().getNickname(), "여기 갈까?", VoteType.PROS_CONS));
 	}
 
 	/** 자유 투표는 보낸 글을 순서대로 항목으로 만든다 */

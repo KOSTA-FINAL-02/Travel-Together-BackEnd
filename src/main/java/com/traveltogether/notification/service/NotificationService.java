@@ -2,9 +2,11 @@ package com.traveltogether.notification.service;
 
 import java.util.List;
 
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
 import com.traveltogether.chat.event.MessageCreatedEvent;
 import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.event.PushRequestedEvent.PushMessage;
 import com.traveltogether.vote.event.VoteCreatedEvent;
@@ -17,6 +19,9 @@ public interface NotificationService {
 	/** 알림 읽음 처리. 내 알림이 아니면 NOTIFICATION_NOT_FOUND */
 	void readNotification(Long memberId, Long notificationId);
 
+	/** 한 여행의 같은 종류 알림 중 안 읽은 내 알림을 모두 읽음 처리한다. 없으면 아무것도 바꾸지 않는다 */
+	void readNotifications(Long memberId, ReadNotificationsRequestDto requestDto);
+
 	/** 투표를 만든 사람을 뺀 여행 멤버 모두에게 알림을 남긴다 */
 	void createVoteNotifications(VoteCreatedEvent event);
 
@@ -25,6 +30,9 @@ public interface NotificationService {
 
 	/** 정산 상대에게 알림을 남긴다. 상대가 여행을 나갔으면 남기지 않는다 */
 	void createSettlementNotification(SettlementCompletedEvent event);
+
+	/** AI 비서의 날씨 추천을 받은 멤버에게 알림을 남긴다 */
+	void createWeatherNotifications(WeatherRecommendedEvent event);
 
 	/** 여행을 나간 회원의 그 여행 알림을 지운다 */
 	void deleteNotifications(Long tripId, Long memberId);

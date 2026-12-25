@@ -29,6 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
+import com.traveltogether.chat.dto.response.GetMessageResponseDto;
+import com.traveltogether.chat.enums.MessageType;
 import com.traveltogether.chat.service.ChatService;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto;
 import com.traveltogether.expense.dto.request.CreateExpenseRequestDto.SplitRequestDto;
@@ -46,6 +48,7 @@ import com.traveltogether.notification.client.ExpoPushClient.ExpoMessage;
 import com.traveltogether.notification.client.ExpoPushClient.ExpoResult;
 import com.traveltogether.notification.dto.request.CreatePushTokenRequestDto;
 import com.traveltogether.notification.dto.request.DeletePushTokenRequestDto;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.enums.NotificationType;
 import com.traveltogether.notification.service.NotificationService;
@@ -134,7 +137,7 @@ class NotificationIntegrationTest {
 		}
 	}
 
-	/** 투표를 만들면 본인을 뺀 멤버에게 알림이 남고 푸시가 간다 */
+	/** 투표를 만들면 본인을 뺀 멤버에게 알림이 남고 푸시가 한 번만 간다. 채팅방의 투표 카드는 푸시를 보내지 않는다 */
 	@Test
 	void createVoteTest() {
 		Long voteId = createVote();
@@ -152,6 +155,8 @@ class NotificationIntegrationTest {
 		assertThat(guestPush.data()).containsEntry("notification_id", notification.notificationId())
 			.containsEntry("trip_id", tripId).containsEntry("target_id", voteId);
 		assertThat(notifications(host)).isEmpty();
+		assertThat(chatService.getMessages(host, tripId, null, 10).getLast().messageType()).isEqualTo(MessageType.VOTE);
+		verify(expoPushClient, after(NO_PUSH_WAIT_MS).times(1)).send(anyList());
 	}
 
 	/** 지출은 보낼 돈이 생긴 멤버에게만, 정산 완료는 상대에게만 간다. 같은 완료 요청을 다시 보내면 알리지 않는다 */
@@ -196,6 +201,8 @@ class NotificationIntegrationTest {
 
 		verify(expoPushClient, after(NO_PUSH_WAIT_MS).never()).send(anyList());
 		assertThat(notifications(guest)).isEmpty();
+		assertThat(chatService.getMessages(host, tripId, null, 10)).extracting(GetMessageResponseDto::messageType)
+			.doesNotContain(MessageType.VOTE);
 	}
 
 	/** Expo가 실패해도 투표는 만들어지고 알림은 남는다 */
@@ -231,6 +238,29 @@ class NotificationIntegrationTest {
 		assertThatThrownBy(() -> notificationService.readNotification(other, latestId))
 			.isInstanceOfSatisfying(CustomException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_NOT_FOUND));
+	}
+
+	/** 그 여행의 같은 종류 알림만 모두 읽음이 된다. 이미 읽은 알림은 처음 읽은 시각이 남는다 */
+	@Test
+	void readNotificationsTest() {
+		createVote();
+		createVote();
+		createExpense();
+		Long firstVoteId = notifications(guest).getLast().notificationId();
+		notificationService.readNotification(guest, firstVoteId);
+		LocalDateTime firstReadAt = notifications(guest).getLast().readAt();
+
+		notificationService.readNotifications(guest,
+			new ReadNotificationsRequestDto(-1L, NotificationType.VOTE_CREATED));
+		assertThat(notifications(guest)).filteredOn(notification -> notification.readAt() == null).hasSize(2);
+
+		notificationService.readNotifications(guest,
+			new ReadNotificationsRequestDto(tripId, NotificationType.VOTE_CREATED));
+
+		assertThat(notifications(guest)).filteredOn(notification -> notification.readAt() == null)
+			.extracting(GetNotificationResponseDto::notificationType).containsExactly(NotificationType.EXPENSE_CREATED);
+		assertThat(notifications(guest).getLast().readAt()).isEqualTo(firstReadAt);
+		assertThat(notifications(other)).hasSize(2).allMatch(notification -> notification.readAt() == null);
 	}
 
 	/** 여행을 나가면 그 회원의 그 여행 알림만 지운다 */

@@ -32,8 +32,8 @@ import lombok.extern.slf4j.Slf4j;
 public class TripSubscriptionManager {
 
 	private static final String TRIP_TOPIC_PREFIX = "/topic/trips/";
-	/** 나가기·강퇴 때 구독을 지울 여행방 주소의 끝부분(채팅·코스). 다른 도메인의 실시간 주소가 생기면 더한다 */
-	private static final List<String> TRIP_TOPIC_SUFFIXES = List.of("/messages", "/courses");
+	/** 나가기·강퇴 때 구독을 지울 여행방 주소의 끝부분(채팅·코스·북마크). 다른 도메인의 실시간 주소가 생기면 더한다 */
+	private static final List<String> TRIP_TOPIC_SUFFIXES = List.of("/messages", "/courses", "/bookmarks");
 
 	/** 연결 중인 회원과 세션 목록. 회원 이름은 회원 id다 */
 	private final SimpUserRegistry userRegistry;

@@ -40,6 +40,9 @@ import com.traveltogether.trip.dto.request.JoinTripRequestDto;
 import com.traveltogether.trip.repository.TripRepository;
 import com.traveltogether.trip.service.TripMemberService;
 import com.traveltogether.trip.service.TripService;
+import com.traveltogether.vote.dto.request.CreateVoteRequestDto;
+import com.traveltogether.vote.enums.VoteType;
+import com.traveltogether.vote.service.VoteService;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,6 +70,9 @@ class ChatWebSocketTest {
 
 	@Autowired
 	private TripMemberService tripMemberService;
+
+	@Autowired
+	private VoteService voteService;
 
 	@Autowired
 	private TripRepository tripRepository;
@@ -110,6 +116,10 @@ class ChatWebSocketTest {
 	void tearDown() {
 		sessions.stream().filter(StompSession::isConnected).forEach(StompSession::disconnect);
 		if (tripId != null) {
+			// 예전에 만든 DB는 투표 항목이 여행과 함께 지워지지 않아 먼저 지운다
+			jdbcTemplate.update("""
+				DELETE FROM vote_option WHERE vote_id IN (SELECT v.vote_id FROM vote v
+				JOIN trip_member tm ON tm.trip_member_id = v.trip_member_id WHERE tm.trip_id = ?)""", tripId);
 			jdbcTemplate.update("DELETE FROM trip WHERE trip_id = ?", tripId);
 		}
 		memberIds.forEach(id -> jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", id));
@@ -137,8 +147,8 @@ class ChatWebSocketTest {
 
 		JsonNode response = get("/api/v1/trips/" + tripId + "/messages", hostToken);
 		assertThat(response.get("code").asInt()).isEqualTo(20000);
-		assertThat(response.get("data")).hasSize(1);
-		assertThat(response.get("data").get(0).get("content").asString()).isEqualTo("안녕하세요");
+		assertThat(response.get("data")).extracting(node -> node.get("content").asString())
+			.containsExactly("게스트님이 참여했습니다.", "안녕하세요");
 	}
 
 	/** 빈 메시지는 보낸 사람의 채팅 에러 큐로만 INVALID_INPUT이 가고, 공통 알림 큐와 여행방에는 전달되지 않는다 */
@@ -225,6 +235,46 @@ class ChatWebSocketTest {
 		assertThat(hostReceived.poll(1, TimeUnit.SECONDS)).isNull();
 	}
 
+	/** 다른 회원이 참여하면 채팅방을 보고 있던 방장에게 SYSTEM 메시지가 가고, 이전 메시지 조회에도 나온다 */
+	@Test
+	void joinMessageTest() throws Exception {
+		StompSession host = connect(hostToken, new ErrorFrames());
+		BlockingQueue<JsonNode> hostReceived = subscribe(host, topic());
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+
+		String invitationCode = tripRepository.findById(tripId).orElseThrow().getInvitationCode();
+		tripMemberService.createTripMember(memberIds.get(2), new JoinTripRequestDto(invitationCode));
+
+		JsonNode joinMessage = hostReceived.poll(5, TimeUnit.SECONDS);
+		assertThat(joinMessage).isNotNull();
+		assertThat(joinMessage.get("message_type").asString()).isEqualTo("SYSTEM");
+		assertThat(joinMessage.get("content").asString()).isEqualTo("외부인님이 참여했습니다.");
+		assertThat(joinMessage.get("member_id").isNull()).isTrue();
+		JsonNode messages = get("/api/v1/trips/" + tripId + "/messages", outsiderToken).get("data");
+		assertThat(messages.get(messages.size() - 1).get("content").asString()).isEqualTo("외부인님이 참여했습니다.");
+	}
+
+	/** 투표를 만들면 채팅방을 보고 있던 멤버에게 VOTE 메시지가 가고, 이전 메시지 조회에도 나온다 */
+	@Test
+	void voteMessageTest() throws Exception {
+		StompSession host = connect(hostToken, new ErrorFrames());
+		BlockingQueue<JsonNode> hostReceived = subscribe(host, topic());
+		Thread.sleep(SUBSCRIBE_WAIT_MS);
+
+		voteService.createVote(guestId, tripId,
+			new CreateVoteRequestDto("여기 갈까?", VoteType.PROS_CONS, "설명", null, null, false, null));
+
+		JsonNode received = hostReceived.poll(5, TimeUnit.SECONDS);
+		assertThat(received).isNotNull();
+		JsonNode messages = get("/api/v1/trips/" + tripId + "/messages", hostToken).get("data");
+		for (JsonNode message : List.of(received, messages.get(messages.size() - 1))) {
+			assertThat(message.get("message_type").asString()).isEqualTo("VOTE");
+			assertThat(message.get("content").asString()).isEqualTo("여기 갈까?");
+			assertThat(message.get("member_id").asLong()).isEqualTo(guestId);
+			assertThat(message.get("nickname").asString()).isEqualTo("게스트");
+		}
+	}
+
 	/** 구독 중에 강퇴되면 방장에게 SYSTEM 메시지가, 본인에게 40304가 가고, 그 뒤 여행방 메시지는 방장에게만 간다 */
 	@Test
 	void deleteSubscriptionsTest() throws Exception {
@@ -294,7 +344,8 @@ class ChatWebSocketTest {
 		long beforeId = latest.get(0).get("message_id").asLong();
 		JsonNode older = get("/api/v1/trips/" + tripId + "/messages?size=2&before_id=" + beforeId, guestToken)
 			.get("data");
-		assertThat(older).extracting(node -> node.get("content").asString()).containsExactly("하나");
+		assertThat(older).extracting(node -> node.get("content").asString())
+			.containsExactly("게스트님이 참여했습니다.", "하나");
 
 		JsonNode forbidden = get("/api/v1/trips/" + tripId + "/messages", outsiderToken);
 		assertThat(forbidden.get("code").asInt()).isEqualTo(40300);

@@ -11,6 +11,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.traveltogether.assistant.event.WeatherRecommendedEvent;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
 import com.traveltogether.chat.enums.MessageType;
 import com.traveltogether.chat.event.MessageCreatedEvent;
@@ -18,6 +19,7 @@ import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.entity.Notification;
 import com.traveltogether.notification.enums.NotificationType;
@@ -65,6 +67,13 @@ public class NotificationServiceImpl implements NotificationService {
 
 	@Override
 	@Transactional
+	public void readNotifications(Long memberId, ReadNotificationsRequestDto requestDto) {
+		notificationRepository.readByTripIdAndType(memberId, requestDto.tripId(), requestDto.notificationType(),
+			LocalDateTime.now());
+	}
+
+	@Override
+	@Transactional
 	public void createVoteNotifications(VoteCreatedEvent event) {
 		String content = "%s님이 투표를 만들었습니다: %s".formatted(event.nickname(), event.title());
 		create(getReceivers(event.tripId(), event.memberId()), NotificationType.VOTE_CREATED, event.voteId(),
@@ -91,6 +100,15 @@ public class NotificationServiceImpl implements NotificationService {
 			.filter(receiver -> receiver.getMember().getId().equals(event.targetMemberId()))
 			.toList();
 		create(receivers, NotificationType.SETTLEMENT_COMPLETED, null, receiver -> content);
+	}
+
+	@Override
+	@Transactional
+	public void createWeatherNotifications(WeatherRecommendedEvent event) {
+		List<TripMember> receivers = tripMemberService.getActiveTripMembers(event.tripId()).stream()
+			.filter(receiver -> receiver.getMember().getId().equals(event.memberId()))
+			.toList();
+		create(receivers, NotificationType.WEATHER_RECOMMENDED, event.courseId(), receiver -> event.content());
 	}
 
 	@Override
