@@ -145,6 +145,10 @@ public class PlaceTools {
 	private boolean isSamePlace(GetTripPlacesResponseDto place, String placeName, BigDecimal x, BigDecimal y) {
 		String name = simplifyName(place.placeName());
 		String otherName = simplifyName(placeName);
+		// 빈 이름은 모든 이름에 들어 있어, 가까운 다른 장소까지 같은 곳으로 보게 된다
+		if (name.isEmpty() || otherName.isEmpty()) {
+			return false;
+		}
 		return (name.contains(otherName) || otherName.contains(name))
 			&& distanceMeters(place.x(), place.y(), x, y) <= SAME_PLACE_DISTANCE;
 	}

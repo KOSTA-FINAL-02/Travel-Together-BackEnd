@@ -89,6 +89,30 @@ class PlaceToolsTest {
 		assertThat(places).extracting(PlaceTools.Recommendation::placeId).containsExactly(12L);
 	}
 
+	/** 이름이 모두 괄호 안에 있으면 비교할 이름이 없으므로, 가까이 있어도 다른 장소로 본다 */
+	@Test
+	void recommendIndoorWithBlankNameTest() {
+		PlaceService placeService = mock(PlaceService.class);
+		TripService tripService = mock(TripService.class);
+		CourseService courseService = mock(CourseService.class);
+		when(tripService.getTripDetail(7L, 3L)).thenReturn(
+			new GetTripDetailResponseDto(3L, "여행", 2, null, null, 1L, "제주", null, null, List.of()));
+		GetCourseResponseDto course = new GetCourseResponseDto(1L, 1, null, 0L,
+			List.of(registeredPlace(10L, "화순해수욕장", "TOUR", "33.240")));
+		when(courseService.getCourses(3L, 7L)).thenReturn(List.of(course));
+		when(placeService.getCategoryId(CategoryCode.TOUR)).thenReturn(1L);
+		when(placeService.getCategoryId(CategoryCode.LEISURE)).thenReturn(2L);
+		when(placeService.getTripPlacesNearPoints(any(), any(), any(), eq(1L), any(),
+			any(), any(), anyInt())).thenReturn(List.of(
+				indoorPlace(11L, "(박물관)", "33.250", "photo.jpg"),
+				indoorPlace(12L, "유리박물관", "33.250", null)));
+
+		List<PlaceTools.Recommendation> places = new PlaceTools(placeService, tripService, mock(ReviewService.class),
+			courseService, mock(BookmarkService.class)).recommendIndoor(7L, 3L, course).places();
+
+		assertThat(places).extracting(PlaceTools.Recommendation::placeId).containsExactlyInAnyOrder(11L, 12L);
+	}
+
 	/** 코스에 담긴 실내 장소는 다른 ID로 저장된 것도 빼고, 이름만 겹치는 카페·관광지 때문에 실내 장소를 빼지는 않는다 */
 	@Test
 	void recommendIndoorWithoutRegisteredPlaceTest() {
