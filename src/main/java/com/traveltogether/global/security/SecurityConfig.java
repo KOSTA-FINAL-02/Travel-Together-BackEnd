@@ -44,6 +44,8 @@ public class SecurityConfig {
 				.requestMatchers("/error").permitAll()
 				// 채팅 웹소켓 연결. 인증은 연결 뒤 STOMP CONNECT 프레임에서 한다(StompAuthChannelInterceptor).
 				.requestMatchers("/ws").permitAll()
+				// 지표. 운영 서버의 8081 포트에만 있고 밖에서는 접근할 수 없다(application.properties의 management.server.port).
+				.requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
 				.anyRequest().authenticated())
 			// 401도 GlobalExceptionHandler를 거쳐 BaseResponseDto 형식으로 내려준다.
 			.exceptionHandling(handling -> handling.authenticationEntryPoint((request, response, exception) ->
