@@ -54,8 +54,8 @@ public class Expense extends BaseEntity {
 	@Column(name = "amount", nullable = false)
 	private Integer amount;
 
-	// 결제한 날짜
-	@Column(name = "date", nullable = false)
+	// 지출 날짜. 일차에 속하지 않거나(기타) 여행 날짜를 정하기 전에 등록했으면 null이다
+	@Column(name = "date")
 	private LocalDate date;
 
 	@Builder

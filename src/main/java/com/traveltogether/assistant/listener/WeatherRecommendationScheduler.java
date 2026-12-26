@@ -10,7 +10,7 @@ import com.traveltogether.assistant.service.WeatherRecommendationService;
 
 import lombok.RequiredArgsConstructor;
 
-/** 매일 저녁 7시에 2~3일 뒤 일정의 날씨를 확인한다 */
+/** 매일 저녁 8시 30분에 2~3일 뒤 일정의 날씨를 확인한다 */
 @Component
 @RequiredArgsConstructor
 public class WeatherRecommendationScheduler {
@@ -19,7 +19,7 @@ public class WeatherRecommendationScheduler {
 
 	private final WeatherRecommendationService weatherRecommendationService;
 
-	@Scheduled(cron = "0 0 19 * * *", zone = ZONE)
+	@Scheduled(cron = "0 30 20 * * *", zone = ZONE)
 	public void createWeatherRecommendations() {
 		weatherRecommendationService.createWeatherRecommendations(LocalDate.now(ZoneId.of(ZONE)));
 	}

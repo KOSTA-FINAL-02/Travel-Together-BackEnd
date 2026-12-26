@@ -52,6 +52,20 @@ class ExpenseRepositoryTest {
 		assertThat(expenseRepository.findByIdAndTripIdForUpdate(expense.getId(), trip().getId())).isEmpty();
 	}
 
+	/** 날짜 없는 지출도 저장되고, 목록에서는 먼저 등록했어도 날짜 있는 지출 뒤에 온다 */
+	@Test
+	void findAllByTripIdNoDateTest() {
+		Trip trip = trip();
+		Member me = member("나");
+		Expense noDate = expense(trip, me, 1000, null);
+		Expense dated = expense(trip, me, 2000);
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(expenseRepository.findAllByTripId(trip.getId())).extracting(Expense::getId)
+			.containsExactly(dated.getId(), noDate.getId());
+	}
+
 	private Member member(String nickname) {
 		Member member = Member.builder().nickname(nickname).build();
 		entityManager.persist(member);
@@ -69,8 +83,12 @@ class ExpenseRepositoryTest {
 	}
 
 	private Expense expense(Trip trip, Member payer, int amount) {
+		return expense(trip, payer, amount, LocalDate.of(2026, 12, 1));
+	}
+
+	private Expense expense(Trip trip, Member payer, int amount, LocalDate date) {
 		Expense expense = Expense.builder().trip(trip).member(payer).title("라면").amount(amount)
-			.date(LocalDate.of(2026, 12, 1)).build();
+			.date(date).build();
 		entityManager.persist(expense);
 		return expense;
 	}
