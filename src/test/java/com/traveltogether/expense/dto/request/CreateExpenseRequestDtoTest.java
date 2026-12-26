@@ -26,6 +26,14 @@ class CreateExpenseRequestDtoTest {
 			+ "[{\"member_id\":2,\"amount\":1500},{\"member_id\":3,\"amount\":1500}]}")).isTrue();
 	}
 
+	/** 기타 지출이나 여행 날짜를 정하기 전의 지출은 날짜가 없거나 null이어도 통과한다 */
+	@Test
+	void noDateTest() {
+		String rest = "\"title\":\"라면\",\"amount\":3000,\"split_with_user_id\":[{\"member_id\":2,\"amount\":3000}]}";
+		assertThat(isValid("{" + rest)).isTrue();
+		assertThat(isValid("{\"date\":null," + rest)).isTrue();
+	}
+
 	/** 지출명이 없거나 공백이면 코스 장소를 연결했어도 거절한다 */
 	@Test
 	void blankTitleTest() {
@@ -36,12 +44,11 @@ class CreateExpenseRequestDtoTest {
 		assertThat(isValid("{\"title\":\"   \"," + rest)).isFalse();
 	}
 
-	/** 금액·날짜 누락, 0원, 소수, 분배 목록 누락·비어 있음, 목록 안의 null·id 누락·금액 누락은 거절한다 */
+	/** 금액 누락, 0원, 소수, 분배 목록 누락·비어 있음, 목록 안의 null·id 누락·금액 누락은 거절한다 */
 	@Test
 	void invalidExpenseTest() {
 		String split = "\"split_with_user_id\":[{\"member_id\":2,\"amount\":3000}]";
 		assertThat(isValid("{\"title\":\"라면\",\"date\":\"2026-12-14\"," + split + "}")).isFalse();
-		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000," + split + "}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":0,\"date\":\"2026-12-14\"," + split + "}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":1.5,\"date\":\"2026-12-14\"," + split + "}")).isFalse();
 		assertThat(isValid("{\"title\":\"라면\",\"amount\":3000,\"date\":\"2026-12-14\"}")).isFalse();

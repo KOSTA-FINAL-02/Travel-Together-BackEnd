@@ -30,8 +30,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 	List<Expense> findAllByTripIdAndMemberIdInForUpdate(@Param("tripId") Long tripId,
 		@Param("memberIds") Collection<Long> memberIds);
 
-	/** 여행의 전체 지출 조회(날짜·id 오름차순). 결제자 닉네임용으로 member를 함께 가져와 N+1을 막는다 */
-	@Query("select e from Expense e join fetch e.member where e.trip.id = :tripId order by e.date asc, e.id asc")
+	/** 여행의 전체 지출 조회(날짜·id 오름차순, 날짜 없는 지출은 맨 뒤). 결제자 닉네임용으로 member를 함께 가져와 N+1을 막는다 */
+	@Query("select e from Expense e join fetch e.member where e.trip.id = :tripId "
+		+ "order by e.date asc nulls last, e.id asc")
 	List<Expense> findAllByTripId(@Param("tripId") Long tripId);
 
 	/** 여행의 특정 날짜(일차) 지출 조회(id 오름차순). 결제자 member를 함께 가져온다 */
