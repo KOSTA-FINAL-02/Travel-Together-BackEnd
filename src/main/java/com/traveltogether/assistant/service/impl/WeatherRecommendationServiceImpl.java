@@ -92,7 +92,7 @@ public class WeatherRecommendationServiceImpl implements WeatherRecommendationSe
 		if (hazardPlaces.isEmpty()) {
 			return;
 		}
-		// 장소마다 이유가 다르면 먼저 적힌 것(비, 눈, 더위, 추위 순서)을 알린다
+		// 장소마다 이유가 다르면 먼저 적힌 것(비, 눈, 심한 더위·추위, 더위·추위 순서)을 알린다
 		OutdoorHazard hazard = hazards.values().stream().flatMap(Optional::stream).min(Comparator.naturalOrder())
 			.orElseThrow();
 		PlaceTools.RecommendResult result = recommendIndoor(tripId,

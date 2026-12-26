@@ -56,14 +56,22 @@ class WeatherServiceTest {
 		assertThat(hazard(Map.of("0900", slot("60", "0", "2")))).isEqualTo(OutdoorHazard.SNOW);
 	}
 
-	/** 최고기온 35도 이상은 더위, 최저기온 영하 12도 이하는 추위다. 낮이 아닌 시각에 있어도 읽는다 */
+	/** 최고기온 31도 이상은 더위, 35도 이상은 심한 더위다. 낮이 아닌 시각에 있어도 읽는다 */
 	@Test
-	void temperatureTest() {
-		assertThat(hazard(Map.of("0600", Map.of("TMN", "26.0"), "1500", Map.of("TMX", "35.0"))))
-			.isEqualTo(OutdoorHazard.HEAT);
-		assertThat(hazard(Map.of("0600", Map.of("TMN", "-12.0"), "1500", Map.of("TMX", "-3.0"))))
-			.isEqualTo(OutdoorHazard.COLD);
-		assertThat(hazard(Map.of("0600", Map.of("TMN", "-11.0"), "1500", Map.of("TMX", "34.0")))).isNull();
+	void heatTest() {
+		assertThat(hazard(temperatures("26.0", "35.0"))).isEqualTo(OutdoorHazard.SEVERE_HEAT);
+		assertThat(hazard(temperatures("26.0", "34.0"))).isEqualTo(OutdoorHazard.HEAT);
+		assertThat(hazard(temperatures("26.0", "31.0"))).isEqualTo(OutdoorHazard.HEAT);
+		assertThat(hazard(temperatures("26.0", "30.0"))).isNull();
+	}
+
+	/** 최저기온 0도 이하는 추위, 영하 10도 이하는 심한 추위다 */
+	@Test
+	void coldTest() {
+		assertThat(hazard(temperatures("-10.0", "-3.0"))).isEqualTo(OutdoorHazard.SEVERE_COLD);
+		assertThat(hazard(temperatures("-9.0", "-3.0"))).isEqualTo(OutdoorHazard.COLD);
+		assertThat(hazard(temperatures("0.0", "8.0"))).isEqualTo(OutdoorHazard.COLD);
+		assertThat(hazard(temperatures("1.0", "8.0"))).isNull();
 	}
 
 	/** 비와 더위가 겹치면 비를 알린다 */
@@ -80,6 +88,10 @@ class WeatherServiceTest {
 		return new WeatherServiceImpl(weatherClient)
 			.getOutdoorHazard(new BigDecimal("126.98"), new BigDecimal("37.57"), today, today.plusDays(2))
 			.orElse(null);
+	}
+
+	private Map<String, Map<String, String>> temperatures(String min, String max) {
+		return Map.of("0600", Map.of("TMN", min), "1500", Map.of("TMX", max));
 	}
 
 	private Map<String, Map<String, String>> slots(String first, String second, String third,
