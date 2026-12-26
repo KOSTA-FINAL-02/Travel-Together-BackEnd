@@ -2,7 +2,6 @@ package com.traveltogether.course.listener;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.lang.reflect.Type;
 import java.time.LocalDate;
@@ -90,6 +89,8 @@ class CourseRealtimeTest {
 	private Long courseId;
 	private Long hostId;
 	private Long guestId;
+	/** 테스트가 만든 장소. 만들지 않았으면 null */
+	private Long placeId;
 
 	@BeforeEach
 	void setUp() {
@@ -112,19 +113,24 @@ class CourseRealtimeTest {
 		if (tripId != null) {
 			jdbcTemplate.update("DELETE FROM trip WHERE trip_id = ?", tripId);
 		}
+		if (placeId != null) {
+			jdbcTemplate.update("DELETE FROM place WHERE place_id = ?", placeId);
+		}
 		memberIds.forEach(id -> jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", id));
 	}
 
 	/** 게스트가 장소를 담으면 방장의 코스방으로 그 일차 하나(조회 응답의 원소와 같은 모양)가 온다 */
 	@Test
 	void createCoursePlacesBroadcastTest() throws Exception {
-		List<Long> placeIds = jdbcTemplate.queryForList("SELECT place_id FROM place LIMIT 1", Long.class);
-		assumeFalse(placeIds.isEmpty(), "장소 데이터가 없으면 건너뛴다");
+		placeId = jdbcTemplate.queryForObject("""
+			INSERT INTO place (category_id, place_name, x, y, source, source_id)
+			SELECT category_id, '테스트관광지', 126.1, 33.2, 'TOUR', ? FROM category WHERE code = 'TOUR'
+			RETURNING place_id""", Long.class, "test-" + UUID.randomUUID());
 		BlockingQueue<JsonNode> received = subscribe(connect(token(0)), topic());
 		Thread.sleep(SUBSCRIBE_WAIT_MS);
 
 		coursePlaceEditService.createCoursePlaces(tripId, courseId, guestId,
-			new CreateCoursePlacesRequestDto(placeIds));
+			new CreateCoursePlacesRequestDto(List.of(placeId)));
 
 		JsonNode course = received.poll(5, TimeUnit.SECONDS);
 		assertThat(course).as("코스 변경 메시지").isNotNull();
@@ -133,7 +139,7 @@ class CourseRealtimeTest {
 		assertThat(course.get("version").asLong()).isEqualTo(1L);
 		assertThat(course.get("places")).hasSize(1);
 		assertThat(course.get("places").get(0).get("section").asString()).isEqualTo("DINNER");
-		assertThat(course.get("places").get(0).get("place").get("place_id").asLong()).isEqualTo(placeIds.getFirst());
+		assertThat(course.get("places").get(0).get("place").get("place_id").asLong()).isEqualTo(placeId);
 	}
 
 	/** 방장이 여행 날짜를 정하면 날짜가 바뀐 일차가 온다. date는 앱이 읽는 "yyyy-MM-dd" 문자열이다 */

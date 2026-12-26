@@ -61,7 +61,6 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      # The place table is empty here, so the test that needs a place is skipped
       # Shorter than the job limit, so that a stuck test fails this step and the report is still uploaded
       - name: Run all tests
         timeout-minutes: 10

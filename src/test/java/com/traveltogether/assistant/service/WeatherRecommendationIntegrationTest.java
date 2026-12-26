@@ -1,7 +1,6 @@
 package com.traveltogether.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,13 +57,18 @@ import com.traveltogether.weather.enums.OutdoorHazard;
 import com.traveltogether.weather.service.WeatherService;
 
 /**
- * 날씨 확인에서 비서 대화, 알림, 푸시까지 이어지는 통합 테스트. 로컬 PostgreSQL(장소 데이터 포함)·Redis와 .env가 필요하고,
- * 예보와 Expo 호출만 mock이다. 다른 여행과 겹치지 않게 먼 미래 날짜를 쓴다
+ * 날씨 확인에서 비서 대화, 알림, 푸시까지 이어지는 통합 테스트. 로컬 PostgreSQL·Redis와 .env가 필요하고,
+ * 예보와 Expo 호출만 mock이다. 다른 여행과 겹치지 않게 먼 미래 날짜를 쓴다.
+ * 장소는 직접 만들고 지운다. 실제 장소와 섞이지 않게 제주 앞바다 좌표를 쓴다
  */
 @SpringBootTest(properties = "ingest.auto-collect.enabled=false")
 class WeatherRecommendationIntegrationTest {
 
 	private static final LocalDate TODAY = LocalDate.of(2099, 5, 1);
+	/** data.sql의 제주시/제주국제공항 */
+	private static final long REGION_ID = 73L;
+	private static final String FAR_BEACH_NAME = "테스트먼해수욕장";
+	private static final String FAR_BEACH_X = "126.8";
 	private static final int PUSH_WAIT_MS = 5000;
 	private static final int NO_PUSH_WAIT_MS = 500;
 	/** 겹치는 순서가 만들어지지 않았을 때 테스트를 끝내기 위한 시간 제한 */
@@ -102,6 +107,10 @@ class WeatherRecommendationIntegrationTest {
 	private Long tripId;
 	private Long courseId;
 	private String token;
+	private final List<Long> placeIds = new ArrayList<>();
+	private Long beachId;
+	private Long museumId;
+	private Long farBeachId;
 
 	@BeforeEach
 	void setUp() {
@@ -112,6 +121,12 @@ class WeatherRecommendationIntegrationTest {
 		tripId = tripService.createTrip(new CreateTripRequestDto("날씨 테스트", 1), memberId);
 		courseId = jdbcTemplate.queryForObject("SELECT course_id FROM course WHERE trip_id = ?", Long.class, tripId);
 		jdbcTemplate.update("UPDATE course SET date = ? WHERE course_id = ?", TODAY.plusDays(3), courseId);
+		jdbcTemplate.update("UPDATE trip SET region_id = ? WHERE trip_id = ?", REGION_ID, tripId);
+		// 두 해수욕장은 약 80km 떨어져 있고, 박물관은 하나씩 약 500m 옆에 있다
+		beachId = createPlace("테스트해수욕장", "126.1", "33.2");
+		museumId = createPlace("테스트박물관", "126.105", "33.2");
+		farBeachId = createPlace(FAR_BEACH_NAME, FAR_BEACH_X, "33.6");
+		createPlace("테스트먼박물관", "126.805", "33.6");
 	}
 
 	@AfterEach
@@ -124,12 +139,13 @@ class WeatherRecommendationIntegrationTest {
 			sessionService.delete(tripId + ":" + guestId);
 			jdbcTemplate.update("DELETE FROM member WHERE member_id = ?", guestId);
 		}
+		placeIds.forEach(id -> jdbcTemplate.update("DELETE FROM place WHERE place_id = ?", id));
 	}
 
 	/** 비가 많이 오면 대화에 실내 장소 카드가 남고 알림과 푸시가 간다. 다음 날 다시 확인해도 한 번만 보낸다 */
 	@Test
 	void createWeatherRecommendationsTest() {
-		addPlace("%해수욕장");
+		addCoursePlace(beachId, 1);
 		when(weatherService.getOutdoorHazard(any(), any(), any(), eq(TODAY.plusDays(3))))
 			.thenReturn(Optional.of(OutdoorHazard.RAIN));
 
@@ -161,13 +177,9 @@ class WeatherRecommendationIntegrationTest {
 	/** 첫 실외 장소는 맑아도 다른 실외 장소에 비가 많이 오면, 비가 오는 곳 근처를 추천한다 */
 	@Test
 	void hazardAtLaterPlaceTest() {
-		addPlace("%해수욕장");
-		Map<String, Object> far = jdbcTemplate.queryForMap("""
-			SELECT place_id, place_name, x FROM place WHERE place_name = '협재해수욕장' AND region_id IS NOT NULL
-			AND place_id NOT IN (SELECT place_id FROM course_place WHERE course_id = ?) LIMIT 1""", courseId);
-		jdbcTemplate.update("INSERT INTO course_place (course_id, place_id, section, position) VALUES (?, ?, 'MORNING', 2)",
-			courseId, far.get("place_id"));
-		BigDecimal farX = (BigDecimal)far.get("x");
+		addCoursePlace(beachId, 1);
+		addCoursePlace(farBeachId, 2);
+		BigDecimal farX = new BigDecimal(FAR_BEACH_X);
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenAnswer(call ->
 			farX.compareTo(call.getArgument(0)) == 0 ? Optional.of(OutdoorHazard.RAIN) : Optional.empty());
 
@@ -175,14 +187,14 @@ class WeatherRecommendationIntegrationTest {
 
 		assertThat(assistantService.getAssistantMessages(memberId, tripId)).singleElement().satisfies(message ->
 			assertThat(message.recommendedPlaces()).isNotEmpty()
-				.extracting(RecommendedPlaceResponseDto::nearPlaceName).containsOnly((String)far.get("place_name")));
+				.extracting(RecommendedPlaceResponseDto::nearPlaceName).containsOnly(FAR_BEACH_NAME));
 		assertThat(notificationService.getNotifications(memberId, null, 10)).hasSize(1);
 	}
 
 	/** 날씨가 괜찮으면 아무것도 보내지 않는다 */
 	@Test
 	void goodWeatherTest() {
-		addPlace("%해수욕장");
+		addCoursePlace(beachId, 1);
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.empty());
 
 		weatherRecommendationService.createWeatherRecommendations(TODAY);
@@ -193,7 +205,7 @@ class WeatherRecommendationIntegrationTest {
 	/** 실외 장소가 없으면 예보도 조회하지 않는다 */
 	@Test
 	void indoorOnlyTest() {
-		addPlace("%박물관");
+		addCoursePlace(museumId, 1);
 
 		weatherRecommendationService.createWeatherRecommendations(TODAY);
 
@@ -204,7 +216,7 @@ class WeatherRecommendationIntegrationTest {
 	/** 멤버가 나가면서 알림과 대화를 지운 뒤 커밋하기 전에 추천이 겹쳐도, 나간 멤버에게는 아무것도 남지 않는다 */
 	@Test
 	void leaveDuringRecommendationTest() throws Exception {
-		addPlace("%해수욕장");
+		addCoursePlace(beachId, 1);
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.of(OutdoorHazard.RAIN));
 		joinGuest();
 
@@ -242,7 +254,7 @@ class WeatherRecommendationIntegrationTest {
 	/** 예보를 조회하는 동안 첫 멤버가 나가도 남은 멤버는 추천을 받는다 */
 	@Test
 	void firstMemberLeavesDuringForecastTest() {
-		addPlace("%해수욕장");
+		addCoursePlace(beachId, 1);
 		joinGuest();
 		Long firstId = getFirstMemberId();
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenAnswer(call -> {
@@ -258,7 +270,7 @@ class WeatherRecommendationIntegrationTest {
 	/** 장소를 찾기 직전에 첫 멤버가 나가면 다음 멤버로 다시 찾는다 */
 	@Test
 	void firstMemberLeavesBeforeSearchTest() {
-		addPlace("%해수욕장");
+		addCoursePlace(beachId, 1);
 		joinGuest();
 		Long firstId = getFirstMemberId();
 		when(weatherService.getOutdoorHazard(any(), any(), any(), any())).thenReturn(Optional.of(OutdoorHazard.RAIN));
@@ -313,16 +325,19 @@ class WeatherRecommendationIntegrationTest {
 		verify(expoPushClient, after(NO_PUSH_WAIT_MS).never()).send(anyList());
 	}
 
-	/** 이름이 맞는 관광지 하나를 코스에 담고, 여행 지역을 그 장소의 지역으로 바꾼다. 장소 데이터가 없으면(GitHub Actions) 테스트를 건너뛴다 */
-	private void addPlace(String namePattern) {
-		assumeTrue(jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM place)", Boolean.class),
-			"장소 데이터가 없으면 건너뛴다");
-		Map<String, Object> place = jdbcTemplate.queryForMap("""
-			SELECT p.place_id, p.region_id FROM place p JOIN category c ON c.category_id = p.category_id
-			WHERE c.code = 'TOUR' AND p.source = 'TOUR' AND p.region_id IS NOT NULL AND p.place_name LIKE ?
-			ORDER BY p.place_id LIMIT 1""", namePattern);
-		jdbcTemplate.update("UPDATE trip SET region_id = ? WHERE trip_id = ?", place.get("region_id"), tripId);
-		jdbcTemplate.update("INSERT INTO course_place (course_id, place_id, section, position) VALUES (?, ?, 'MORNING', 1)",
-			courseId, place.get("place_id"));
+	/** 제주 지역에 관광지 하나를 만든다. 끝나면 tearDown에서 지운다 */
+	private Long createPlace(String placeName, String x, String y) {
+		Long placeId = jdbcTemplate.queryForObject("""
+			INSERT INTO place (category_id, region_id, place_name, x, y, source, source_id)
+			SELECT category_id, ?, ?, ?, ?, 'TOUR', ? FROM category WHERE code = 'TOUR'
+			RETURNING place_id""", Long.class, REGION_ID, placeName, new BigDecimal(x), new BigDecimal(y),
+			"test-" + UUID.randomUUID());
+		placeIds.add(placeId);
+		return placeId;
+	}
+
+	private void addCoursePlace(Long placeId, int position) {
+		jdbcTemplate.update("INSERT INTO course_place (course_id, place_id, section, position) VALUES (?, ?, 'MORNING', ?)",
+			courseId, placeId, position);
 	}
 }
