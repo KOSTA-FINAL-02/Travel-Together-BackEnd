@@ -1,0 +1,45 @@
+# Production monitoring: Alloy sends app and server metrics and app logs to Grafana Cloud.
+# Started once by hand on the server; the deploy workflow never touches it. Values come from .env on the server.
+# Start: docker compose -f compose.monitoring.yml up -d
+# Start it only after a version that masks request logs is deployed: Alloy also reads the logs already in the app container.
+name: travel-together-monitoring
+
+services:
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: always
+    command: run --server.http.listen-addr=127.0.0.1:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    environment:
+      GRAFANA_PROMETHEUS_URL: ${GRAFANA_PROMETHEUS_URL:?}
+      GRAFANA_PROMETHEUS_USER: ${GRAFANA_PROMETHEUS_USER:?}
+      GRAFANA_LOKI_URL: ${GRAFANA_LOKI_URL:?}
+      GRAFANA_LOKI_USER: ${GRAFANA_LOKI_USER:?}
+      GRAFANA_CLOUD_TOKEN: ${GRAFANA_CLOUD_TOKEN:?}
+      # Go cleans up memory before the limit below is reached
+      GOMEMLIMIT: 200MiB
+    # Monitoring must never take the memory of the app
+    mem_limit: 256m
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      # Remembers how far the logs were sent
+      - alloy-data:/var/lib/alloy/data
+      # Access to the Docker socket is as strong as root, so this container publishes no port
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks:
+      - mynet
+
+volumes:
+  alloy-data:
+    name: travel-together-alloy
+
+networks:
+  mynet:
+    external: true

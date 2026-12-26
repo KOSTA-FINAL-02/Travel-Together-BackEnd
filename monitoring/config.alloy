@@ -1,0 +1,106 @@
+// Collects metrics and logs on the EC2 server and sends them to Grafana Cloud (compose.monitoring.yml).
+
+// ---------- metrics ----------
+
+// Spring: API requests, JVM, DB connections, Tomcat threads
+prometheus.scrape "app" {
+  targets         = [{"__address__" = "app:8081", "instance" = "ec2"}]
+  job_name        = "app"
+  metrics_path    = "/actuator/prometheus"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+// Server: CPU, memory, swap, disk
+prometheus.exporter.unix "server" {
+  procfs_path    = "/host/proc"
+  sysfs_path     = "/host/sys"
+  rootfs_path    = "/host/root"
+  set_collectors = ["cpu", "meminfo", "filesystem", "loadavg", "vmstat"]
+
+  filesystem {
+    // Only the real disk
+    fs_types_exclude = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|ramfs|securityfs|squashfs|sysfs|tmpfs|tracefs|vfat)$"
+  }
+}
+
+discovery.relabel "server" {
+  targets = prometheus.exporter.unix.server.targets
+
+  rule {
+    target_label = "instance"
+    replacement  = "ec2"
+  }
+
+  rule {
+    target_label = "job"
+    replacement  = "server"
+  }
+}
+
+prometheus.scrape "server" {
+  targets         = discovery.relabel.server.output
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+prometheus.remote_write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_PROMETHEUS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_PROMETHEUS_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}
+
+// ---------- logs ----------
+
+// Only the app container. nginx logs hold IP addresses and invitation codes, so they are not sent.
+// A deploy replaces the container; the new one is found within 5 seconds.
+discovery.docker "app" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=travel-together", "com.docker.compose.service=app"]
+  }
+}
+
+loki.source.docker "app" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.app.targets
+  labels     = {"job" = "app"}
+  forward_to = [loki.process.app.receiver]
+}
+
+loki.process "app" {
+  // A stack trace becomes one entry. A new entry starts with a time such as 2026-12-26T21:00:00
+  stage.multiline {
+    firstline     = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+    max_wait_time = "3s"
+  }
+
+  stage.regex {
+    expression = "^\\S+\\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\\s"
+  }
+
+  stage.labels {
+    values = {level = ""}
+  }
+
+  forward_to = [loki.write.cloud.receiver]
+}
+
+loki.write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_LOKI_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_LOKI_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}
