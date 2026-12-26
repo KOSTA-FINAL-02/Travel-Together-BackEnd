@@ -36,9 +36,11 @@ public class WeatherServiceImpl implements WeatherService {
 	private static final double HEAVY_SNOW = 1;
 	private static final int HEAVY_SNOW_LEVEL = 2;
 
-	/** 하루 최고기온과 최저기온(도)의 기준 */
-	private static final double HEAT_TEMPERATURE = 35;
-	private static final double COLD_TEMPERATURE = -12;
+	/** 하루 최고기온과 최저기온(도)의 기준. 덥거나 추운 정도에 따라 두 단계로 나눈다 */
+	private static final double SEVERE_HEAT_TEMPERATURE = 35;
+	private static final double HEAT_TEMPERATURE = 31;
+	private static final double COLD_TEMPERATURE = 0;
+	private static final double SEVERE_COLD_TEMPERATURE = -10;
 
 	private static final Pattern NUMBER = Pattern.compile("\\d+(\\.\\d+)?");
 
@@ -62,6 +64,12 @@ public class WeatherServiceImpl implements WeatherService {
 
 	/** 최고기온(TMX)과 최저기온(TMN)은 하루에 한 시각에만 들어 있다 */
 	private Optional<OutdoorHazard> getTemperatureHazard(Map<String, Map<String, String>> forecast) {
+		if (getTemperatures(forecast, "TMX").anyMatch(temperature -> temperature >= SEVERE_HEAT_TEMPERATURE)) {
+			return Optional.of(OutdoorHazard.SEVERE_HEAT);
+		}
+		if (getTemperatures(forecast, "TMN").anyMatch(temperature -> temperature <= SEVERE_COLD_TEMPERATURE)) {
+			return Optional.of(OutdoorHazard.SEVERE_COLD);
+		}
 		if (getTemperatures(forecast, "TMX").anyMatch(temperature -> temperature >= HEAT_TEMPERATURE)) {
 			return Optional.of(OutdoorHazard.HEAT);
 		}

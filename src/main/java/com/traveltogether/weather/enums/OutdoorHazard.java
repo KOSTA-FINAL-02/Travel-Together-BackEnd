@@ -9,8 +9,10 @@ import lombok.RequiredArgsConstructor;
 public enum OutdoorHazard {
 	RAIN("비가 많이 올"),
 	SNOW("눈이 많이 올"),
-	HEAT("많이 더울"),
-	COLD("많이 추울");
+	SEVERE_HEAT("많이 더울"),
+	SEVERE_COLD("많이 추울"),
+	HEAT("더울"),
+	COLD("추울");
 
 	/** "~ 것 같아요" 앞에 붙는 말 */
 	private final String description;
