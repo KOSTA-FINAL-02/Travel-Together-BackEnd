@@ -30,7 +30,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
 	/** 이 여행에서 내가 보내거나 받는 정산 전체. 같은 지출의 분담자 순서가 흔들리지 않도록 마지막은 정산 id로 정렬한다 */
 	@Query("select s from Settlement s join fetch s.member join fetch s.expense e join fetch e.member "
 		+ "where e.trip.id = :tripId and (s.member.id = :memberId or e.member.id = :memberId) "
-		+ "order by e.date asc, e.id asc, s.id asc")
+		+ "order by e.date asc nulls last, e.id asc, s.id asc")
 	List<Settlement> findAllByTripIdAndMemberId(@Param("tripId") Long tripId, @Param("memberId") Long memberId);
 
 	/**
