@@ -161,10 +161,12 @@ CREATE TABLE IF NOT EXISTS expense (
     course_place_id BIGINT       REFERENCES course_place (course_place_id) ON DELETE CASCADE,
     title           VARCHAR(100),
     amount          INT          NOT NULL,
-    date            DATE         NOT NULL,
+    date            DATE,
     created_at      TIMESTAMP    NOT NULL DEFAULT now(),
     updated_at      TIMESTAMP    NOT NULL DEFAULT now()
 );
+-- existing databases: date became optional (null = no trip day)
+ALTER TABLE expense ALTER COLUMN date DROP NOT NULL;
 
 -- ended_at: not null = settled
 CREATE TABLE IF NOT EXISTS settlement (
