@@ -48,6 +48,7 @@ public enum ErrorCode {
 	EXPENSE_NOT_FOUND(40410, HttpStatus.NOT_FOUND, "지출 내역을 찾을 수 없습니다."),
 	VOTE_NOT_FOUND(40411, HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
 	SETTLEMENT_NOT_FOUND(40412, HttpStatus.NOT_FOUND, "정산 내역을 찾을 수 없습니다."),
+	MESSAGE_NOT_FOUND(40414, HttpStatus.NOT_FOUND, "메시지를 찾을 수 없습니다."),
 
 
 	// 405 Method Not Allowed
@@ -63,6 +64,7 @@ public enum ErrorCode {
 	COURSE_PLAN_OUTDATED(40906, HttpStatus.CONFLICT, "여행 날짜나 지역이 바뀌어 등록할 수 없습니다. 일정을 다시 요청해 주세요."),
 	COURSE_PLACE_HAS_EXPENSE(40905, HttpStatus.CONFLICT, "지출이 연결된 장소는 삭제할 수 없습니다."),
 	SETTLED_EXPENSE(40907, HttpStatus.CONFLICT, "정산이 완료된 지출은 삭제할 수 없습니다."),
+	ALREADY_REPORTED(40908, HttpStatus.CONFLICT, "이미 신고한 글입니다."),
 
 	// 415 Unsupported Media Type
 	UNSUPPORTED_MEDIA_TYPE(41500, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),

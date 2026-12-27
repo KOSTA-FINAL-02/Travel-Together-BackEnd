@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.traveltogether.chat.dto.request.CreateMessageRequestDto;
 import com.traveltogether.chat.dto.response.GetMessageResponseDto;
+import com.traveltogether.chat.entity.Message;
 
 public interface ChatService {
 
@@ -18,4 +19,7 @@ public interface ChatService {
 	 * size는 1~100(아니면 INVALID_INPUT), 여행의 현재 멤버가 아니면 FORBIDDEN
 	 */
 	List<GetMessageResponseDto> getMessages(Long memberId, Long tripId, Long beforeId, int size);
+
+	/** id로 메시지를 조회한다. 없으면 MESSAGE_NOT_FOUND. 여행 멤버인지는 부르는 쪽이 확인한다 */
+	Message getMessage(Long messageId);
 }

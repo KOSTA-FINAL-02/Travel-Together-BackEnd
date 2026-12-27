@@ -4,6 +4,7 @@ import com.traveltogether.place.dto.request.CreateReviewRequestDto;
 import com.traveltogether.place.dto.request.UpdateReviewRequestDto;
 import com.traveltogether.place.dto.response.GetMyReviewResponseDto;
 import com.traveltogether.place.dto.response.GetReviewResponseDto;
+import com.traveltogether.place.entity.Review;
 import java.util.List;
 
 public interface ReviewService {
@@ -17,6 +18,11 @@ public interface ReviewService {
      * 장소에 대한 리뷰 조회
      */
     List<GetReviewResponseDto> getReviews(Long placeId);
+
+    /**
+     * id로 리뷰 조회. 없으면 REVIEW_NOT_FOUND
+     */
+    Review getReview(Long reviewId);
 
     /**
      * 마이페이지 리뷰 조회

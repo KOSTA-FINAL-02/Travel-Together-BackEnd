@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,6 +20,7 @@ import com.traveltogether.expense.event.ExpenseCreatedEvent;
 import com.traveltogether.expense.event.SettlementCompletedEvent;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.service.MemberBlockService;
 import com.traveltogether.notification.dto.request.ReadNotificationsRequestDto;
 import com.traveltogether.notification.dto.response.GetNotificationResponseDto;
 import com.traveltogether.notification.entity.Notification;
@@ -43,6 +45,7 @@ public class NotificationServiceImpl implements NotificationService {
 
 	private final NotificationRepository notificationRepository;
 	private final TripMemberService tripMemberService;
+	private final MemberBlockService memberBlockService;
 	private final ApplicationEventPublisher eventPublisher;
 
 	@Override
@@ -125,8 +128,11 @@ public class NotificationServiceImpl implements NotificationService {
 			return List.of();
 		}
 		String preview = preview(message.content());
+		// 앱이 채팅에서 숨기는 메시지이므로 푸시로도 보이지 않게 한다
+		Set<Long> blockerIds = memberBlockService.getBlockerIds(message.memberId());
 		return getReceivers(event.tripId(), message.memberId()).stream()
 			.filter(TripMember::isChatNotificationEnabled)
+			.filter(receiver -> !blockerIds.contains(receiver.getMember().getId()))
 			.map(receiver -> new PushMessage(receiver.getMember().getId(), message.nickname(),
 				receiver.getTrip().getTripName() + "\n" + preview,
 				createData(NotificationType.CHAT_MESSAGE, event.tripId(), null, null)))
