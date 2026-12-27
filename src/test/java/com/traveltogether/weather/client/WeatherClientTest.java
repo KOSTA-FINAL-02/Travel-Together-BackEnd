@@ -50,7 +50,7 @@ class WeatherClientTest {
 
 		assertThat(client().fetchForecast(new WeatherGrid(60, 127), TODAY, TODAY.plusDays(2)))
 			.containsExactly(Map.entry("0900", Map.of("POP", "60", "PCP", "3.0mm")));
-		assertThat(query).contains("serviceKey=a%2Bb%3D", "base_date=20261225", "base_time=1700", "nx=60", "ny=127");
+		assertThat(query).contains("serviceKey=a%2Bb%3D", "base_date=20261225", "base_time=1100", "nx=60", "ny=127");
 	}
 
 	/** 오류 코드나 XML 오류는 예외로 알린다 */

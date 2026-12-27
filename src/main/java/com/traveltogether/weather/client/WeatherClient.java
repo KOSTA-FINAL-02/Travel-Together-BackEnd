@@ -22,8 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class WeatherClient {
 
 	private static final String SUCCESS_CODE = "00";
-	/** 17시 발표는 글피까지 1시간 간격으로 나온다 */
-	private static final String BASE_TIME = "1700";
+	/** 11시 발표는 11시 10분쯤 나오고 글피까지 들어 있다 */
+	private static final String BASE_TIME = "1100";
 	/** 한 번의 발표(약 950줄)를 한 페이지로 받는다 */
 	private static final int NUM_OF_ROWS = 1500;
 
@@ -37,7 +37,7 @@ public class WeatherClient {
 		this.jsonMapper = jsonMapper;
 	}
 
-	/** baseDate 17시에 발표한 예보 중 date 하루치. 예보 시각("0900")별로 항목 코드(POP, PCP 등)와 값을 담는다 */
+	/** baseDate 11시에 발표한 예보 중 date 하루치. 예보 시각("0900")별로 항목 코드(POP, PCP 등)와 값을 담는다 */
 	public Map<String, Map<String, String>> fetchForecast(WeatherGrid grid, LocalDate baseDate, LocalDate date) {
 		if (properties.serviceKey() == null || properties.serviceKey().isBlank()) {
 			throw new IllegalStateException("WEATHER_API_KEY is not set.");
