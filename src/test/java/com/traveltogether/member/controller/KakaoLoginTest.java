@@ -123,6 +123,14 @@ class KakaoLoginTest {
 		login("token").andExpect(status().isOk()).andExpect(jsonPath("$.data.nickname").value("여행자"));
 	}
 
+	/** 부적절한 닉네임이면 로그인을 막지 않고 기본 닉네임을 쓴다 */
+	@Test
+	void loginKakaoWithProfanityNicknameTest() throws Exception {
+		when(kakaoClient.fetchNickname("token")).thenReturn("시발");
+
+		login("token").andExpect(status().isOk()).andExpect(jsonPath("$.data.nickname").value("여행자"));
+	}
+
 	/** 20자가 넘는 닉네임은 이모지를 깨지 않고 20자로 자른다 */
 	@Test
 	void loginKakaoLongNicknameTest() throws Exception {
