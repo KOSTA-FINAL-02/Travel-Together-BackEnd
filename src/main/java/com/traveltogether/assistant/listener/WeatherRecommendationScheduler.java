@@ -19,7 +19,7 @@ public class WeatherRecommendationScheduler {
 
 	private final WeatherRecommendationService weatherRecommendationService;
 
-	@Scheduled(cron = "0 10 21 * * *", zone = ZONE)
+	@Scheduled(cron = "0 30 11 * * *", zone = ZONE)
 	public void createWeatherRecommendations() {
 		weatherRecommendationService.createWeatherRecommendations(LocalDate.now(ZoneId.of(ZONE)));
 	}
