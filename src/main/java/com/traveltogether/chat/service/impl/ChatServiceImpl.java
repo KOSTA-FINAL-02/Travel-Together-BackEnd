@@ -73,6 +73,13 @@ public class ChatServiceImpl implements ChatService {
 		return result;
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public Message getMessage(Long messageId) {
+		return messageRepository.findById(messageId)
+			.orElseThrow(() -> new CustomException(ErrorCode.MESSAGE_NOT_FOUND));
+	}
+
 	/** 여행 참여에 "OO님이 참여했습니다." SYSTEM 메시지를 남긴다. 참여와 같은 트랜잭션에서 저장하고, 전송은 커밋 뒤에 한다 */
 	@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
 	public void createJoinMessage(TripMemberJoinedEvent event) {

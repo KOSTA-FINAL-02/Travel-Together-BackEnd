@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.traveltogether.member.entity.Member;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
+import com.traveltogether.member.service.MemberBlockService;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.member.service.MemberWithdrawalService;
 import com.traveltogether.notification.service.PushTokenService;
@@ -23,6 +24,7 @@ public class MemberWithdrawalServiceImpl implements MemberWithdrawalService {
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final TripMemberService tripMemberService;
 	private final PushTokenService pushTokenService;
+	private final MemberBlockService memberBlockService;
 
 	@Override
 	@Transactional
@@ -33,6 +35,7 @@ public class MemberWithdrawalServiceImpl implements MemberWithdrawalService {
 
 		tripMemberService.deleteAllTripMembers(memberId);
 		pushTokenService.deletePushTokens(memberId);
+		memberBlockService.deleteMemberBlocks(memberId);
 		member.withdraw();
 		// Redis가 실패하면 탈퇴도 되돌아간다
 		refreshTokenRepository.deleteAll(memberId);
