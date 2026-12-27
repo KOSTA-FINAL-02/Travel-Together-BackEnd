@@ -8,7 +8,7 @@
 
 | 패키지 | 엔티티 | 담당 | 비고 |
 |---|---|---|---|
-| `member` | Member | 1번 | 이메일·카카오 로그인 |
+| `member` | Member, MemberBlock, AppleRevocation | 1번 | 이메일·카카오·Apple 로그인, 회원 차단 |
 | `expense` | Expense, Settlement | 1번 | 인원별 분배 (기본 1/N) |
 | `trip` | Trip, TripMember (+2차 AvailableDate) | 2번 | |
 | `course` | Course, CoursePlace | 2번 | 실시간 공동 편집 |
@@ -16,6 +16,7 @@
 | `chat` | Message | 4번 | |
 | `vote` | Vote, VoteOption, VoteChoice | 4번 | 진입점이 채팅·장소 상세 두 곳이라 따로 둔다 |
 | `notification` | Notification | 4번 | 2차 기능 |
+| `report` | Report | 1번 | 후기·채팅·AI 답변 신고. 처리는 DB에서 직접 한다 |
 | `ingest` | 장소 원본 데이터 | 4번 | 외부 API 수집·변환 전용. 서비스 코드는 ingest를 import하지 않는다 |
 | `global` | BaseEntity | 공통 | 설정(`config`), 예외 처리(`exception`), 공통 엔티티(`entity`), 공통 응답(`response`), 웹소켓·STOMP(`websocket`), 로그 Aspect(`aop`) |
 

@@ -38,10 +38,12 @@ import com.traveltogether.expense.service.ExpenseService;
 import com.traveltogether.expense.service.SettlementService;
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.dto.request.CreateMemberBlockRequestDto;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.request.ReissueTokenRequestDto;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
+import com.traveltogether.member.service.MemberBlockService;
 import com.traveltogether.member.service.MemberService;
 import com.traveltogether.notification.client.ExpoPushClient;
 import com.traveltogether.notification.client.ExpoPushClient.ExpoMessage;
@@ -96,6 +98,8 @@ class NotificationIntegrationTest {
 	private ChatService chatService;
 	@Autowired
 	private NotificationService notificationService;
+	@Autowired
+	private MemberBlockService memberBlockService;
 	@MockitoSpyBean
 	private PushTokenService pushTokenService;
 	@Autowired
@@ -130,6 +134,9 @@ class NotificationIntegrationTest {
 				DELETE FROM vote_option WHERE vote_id IN (SELECT v.vote_id FROM vote v
 				JOIN trip_member tm ON tm.trip_member_id = v.trip_member_id WHERE tm.trip_id = ?)""", tripId);
 			jdbcTemplate.update("DELETE FROM trip WHERE trip_id = ?", tripId);
+		}
+		for (Long id : memberIds) {
+			jdbcTemplate.update("DELETE FROM member_block WHERE member_id = ? OR blocked_member_id = ?", id, id);
 		}
 		for (Long id : memberIds) {
 			jdbcTemplate.update("DELETE FROM push_token WHERE member_id = ?", id);
@@ -175,6 +182,17 @@ class NotificationIntegrationTest {
 		assertThat(notifications(guest)).extracting(GetNotificationResponseDto::content)
 			.containsExactly("방장님이 받을 정산을 완료했습니다 (10,000원)", "방장님이 지출을 등록했습니다: 저녁 (보낼 돈 10,000원)");
 		assertThat(notifications(host)).isEmpty();
+	}
+
+	/** 채팅 푸시는 보낸 사람을 차단한 멤버에게 가지 않는다. 보낸 사람이 차단한 멤버에게는 간다 */
+	@Test
+	void chatBlockedSenderTest() {
+		memberBlockService.createMemberBlock(other, new CreateMemberBlockRequestDto(host));
+		memberBlockService.createMemberBlock(host, new CreateMemberBlockRequestDto(guest));
+
+		chatService.createMessage(host, tripId, new CreateMessageRequestDto("안녕"));
+
+		assertThat(sentPushes()).extracting(ExpoMessage::to).containsExactly(token(guest));
 	}
 
 	/** 채팅은 알림을 끈 멤버와 보낸 사람을 빼고 푸시만 보내며, 알림 목록에는 남기지 않는다 */

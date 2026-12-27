@@ -74,6 +74,18 @@ public class ReviewServiceImpl implements ReviewService {
 
 
     /**
+     * id로 리뷰 조회
+     *
+     * @param reviewId
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Review getReview(Long reviewId) {
+        return reviewRepository.findById(reviewId)
+            .orElseThrow(() -> new CustomException(ErrorCode.REVIEW_NOT_FOUND));
+    }
+
+    /**
      * 마이페이지 리뷰 조회
      *
      * @param memberId
@@ -144,8 +156,7 @@ public class ReviewServiceImpl implements ReviewService {
      * 리뷰 조회와 작성자 확인 (리뷰가 없으면 404, 작성자가 아니면 403)
      */
     private Review getOwnedReview(Long memberId, Long reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-            .orElseThrow(() -> new CustomException(ErrorCode.REVIEW_NOT_FOUND));
+        Review review = getReview(reviewId);
 
         if (!review.getMember().getId().equals(memberId)) {
             throw new CustomException(ErrorCode.FORBIDDEN);
