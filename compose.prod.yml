@@ -2,10 +2,18 @@
 # The database is in compose.db.yml. Values come from .env on the server.
 name: travel-together
 
+# Keep at most 30MB of logs per container on the disk. Older app logs are in Grafana Cloud (compose.monitoring.yml).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   nginx:
     image: nginx:alpine
     restart: always
+    logging: *logging
     # Reload every 6 hours so that a renewed certificate is used
     command: /bin/sh -c 'while :; do sleep 6h; nginx -s reload; done & exec nginx -g "daemon off;"'
     ports:
@@ -25,6 +33,7 @@ services:
   certbot:
     image: certbot/certbot
     restart: always
+    logging: *logging
     entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $$!; done'
     volumes:
       - certs:/etc/letsencrypt
@@ -33,6 +42,7 @@ services:
   app:
     image: ${DOCKERHUB_USERNAME}/travel-together-backend:latest
     restart: always
+    logging: *logging
     env_file: .env
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
@@ -40,6 +50,8 @@ services:
       PLACE_SNAPSHOT_URL: file:/data/place_snapshot.csv.gz
       # Never collect place data on this server, whatever .env says
       INGEST_AUTO_COLLECT_ENABLED: "false"
+      # Metrics for Alloy. Not published and not in nginx, so only containers on mynet can read it.
+      MANAGEMENT_SERVER_PORT: 8081
       TZ: Asia/Seoul
       JAVA_TOOL_OPTIONS: -Xmx512m
     volumes:
@@ -54,6 +66,7 @@ services:
   redis:
     image: redis:8-alpine
     restart: always
+    logging: *logging
     command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
