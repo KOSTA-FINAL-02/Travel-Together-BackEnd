@@ -54,13 +54,24 @@ public class Member extends BaseEntity {
 	@Column(name = "kakao_id", nullable = true, unique = true)
 	private Long kakaoId;
 
+	/** Apple 회원번호. Apple로 가입한 회원만 있다 */
+	@Column(name = "apple_id", nullable = true, unique = true)
+	private String appleId;
+
+	/** Apple이 준 리프레시 토큰. 탈퇴할 때 Apple 계정과의 연결을 끊는 데만 쓴다 */
+	@Column(name = "apple_refresh_token", nullable = true)
+	private String appleRefreshToken;
+
 	/** 가입할 때 필요한 값만 받는 생성자 */
 	@Builder
-	private Member(String email, String password, String nickname, Long kakaoId) {
+	private Member(String email, String password, String nickname, Long kakaoId, String appleId,
+		String appleRefreshToken) {
 		this.email = email;
 		this.password = password;
 		this.nickname = nickname;
 		this.kakaoId = kakaoId;
+		this.appleId = appleId;
+		this.appleRefreshToken = appleRefreshToken;
 	}
 
 	/** null인 값은 바꾸지 않는다. 계좌 세 값은 DTO에서 함께 오는 것을 확인했다 */
@@ -85,6 +96,8 @@ public class Member extends BaseEntity {
 		this.email = null;
 		this.password = null;
 		this.kakaoId = null;
+		this.appleId = null;
+		this.appleRefreshToken = null;
 		this.nickname = "탈퇴한 회원";
 		deleteAccount();
 	}
@@ -96,9 +109,9 @@ public class Member extends BaseEntity {
 		this.accountNum = null;
 	}
 
-	/** 가입한 회원은 이메일이나 카카오 회원번호 중 하나가 있다. 둘 다 없으면 탈퇴한 회원이다 */
+	/** 가입한 회원은 이메일, 카카오 회원번호, Apple 회원번호 중 하나가 있다. 모두 없으면 탈퇴한 회원이다 */
 	public boolean isWithdrawn() {
-		return email == null && kakaoId == null;
+		return email == null && kakaoId == null && appleId == null;
 	}
 
 	@OneToMany(mappedBy = "member", cascade = CascadeType.REMOVE, orphanRemoval = true)

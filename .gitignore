@@ -38,6 +38,7 @@ out/
 
 ### Secrets ###
 .env
+*.p8
 
 ### macOS ###
 .DS_Store

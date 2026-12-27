@@ -8,7 +8,7 @@
 
 | 패키지 | 엔티티 | 담당 | 비고 |
 |---|---|---|---|
-| `member` | Member, MemberBlock | 1번 | 이메일·카카오 로그인, 회원 차단 |
+| `member` | Member, MemberBlock, AppleRevocation | 1번 | 이메일·카카오·Apple 로그인, 회원 차단 |
 | `expense` | Expense, Settlement | 1번 | 인원별 분배 (기본 1/N) |
 | `trip` | Trip, TripMember (+2차 AvailableDate) | 2번 | |
 | `course` | Course, CoursePlace | 2번 | 실시간 공동 편집 |
