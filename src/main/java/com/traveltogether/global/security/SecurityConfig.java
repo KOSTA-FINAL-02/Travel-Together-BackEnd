@@ -36,7 +36,7 @@ public class SecurityConfig {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.POST, "/api/v1/members/sign-up", "/api/v1/members/login",
-					"/api/v1/members/login/kakao").permitAll()
+					"/api/v1/members/login/kakao", "/api/v1/members/login/apple").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/trips/invitations/*", "/api/v1/places", "/api/v1/places/*",
 					"/api/v1/places/*/reviews").permitAll()
 				// 액세스 토큰이 만료된 뒤에도 부른다. 본문의 리프레시 토큰으로 확인한다.

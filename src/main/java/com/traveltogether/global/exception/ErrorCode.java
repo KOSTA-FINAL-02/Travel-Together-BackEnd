@@ -26,6 +26,7 @@ public enum ErrorCode {
 	UNAUTHORIZED(40101, HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
 	INVALID_KAKAO_TOKEN(40102, HttpStatus.UNAUTHORIZED, "카카오 로그인 정보가 유효하지 않습니다. 다시 로그인해 주세요."),
 	INVALID_REFRESH_TOKEN(40103, HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
+	INVALID_APPLE_CODE(40104, HttpStatus.UNAUTHORIZED, "Apple 로그인 정보가 유효하지 않습니다. 다시 로그인해 주세요."),
 
 	FORBIDDEN(40300, HttpStatus.FORBIDDEN, "권한이 없습니다."),
 	HOST_CANNOT_LEAVE(40301, HttpStatus.FORBIDDEN, "방장은 여행에서 나갈 수 없습니다."),

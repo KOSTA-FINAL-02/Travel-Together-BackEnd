@@ -44,11 +44,16 @@ CREATE TABLE IF NOT EXISTS member (
     bank_code   VARCHAR(3),
     account_num VARCHAR(30),
     kakao_id    BIGINT UNIQUE,
+    apple_id    VARCHAR(255) UNIQUE,
+    apple_refresh_token TEXT,
     created_at  TIMESTAMP    NOT NULL DEFAULT now(),
     updated_at  TIMESTAMP    NOT NULL DEFAULT now()
 );
 -- kakao_id: 카카오 회원번호 (이메일로 가입한 회원은 NULL)
 ALTER TABLE member ADD COLUMN IF NOT EXISTS kakao_id BIGINT UNIQUE;
+-- apple_id: Apple 회원번호 (Apple로 가입한 회원만), apple_refresh_token: 탈퇴할 때 Apple 연결을 끊는 토큰
+ALTER TABLE member ADD COLUMN IF NOT EXISTS apple_id VARCHAR(255) UNIQUE;
+ALTER TABLE member ADD COLUMN IF NOT EXISTS apple_refresh_token TEXT;
 
 -- 이미 만든 DB용
 ALTER TABLE member ADD COLUMN IF NOT EXISTS bank_code VARCHAR(3);

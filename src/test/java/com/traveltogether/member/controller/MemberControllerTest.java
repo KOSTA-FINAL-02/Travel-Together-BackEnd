@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.traveltogether.global.exception.GlobalExceptionHandler;
+import com.traveltogether.member.client.AppleClient;
 import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.dto.response.ReissueTokenResponseDto;
@@ -57,7 +58,7 @@ class MemberControllerTest {
 	@BeforeEach
 	void setUp() {
 		memberService = new MemberServiceImpl(memberRepository, passwordEncoder, jwtProvider,
-			mock(KakaoClient.class), refreshTokenRepository, eventPublisher);
+			mock(KakaoClient.class), mock(AppleClient.class), refreshTokenRepository, eventPublisher);
 		mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(memberService, mock(MemberWithdrawalService.class)))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();

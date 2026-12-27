@@ -1,6 +1,7 @@
 package com.traveltogether.member.service;
 
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginAppleMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
@@ -28,6 +29,11 @@ public interface MemberService {
 	 * 카카오 로그인. 처음 온 사람은 가입까지 한다
 	 */
 	LoginMemberResponseDto loginKakao(LoginKakaoMemberRequestDto request);
+
+	/**
+	 * Apple 로그인. 처음 온 사람은 가입까지 한다
+	 */
+	LoginMemberResponseDto loginApple(LoginAppleMemberRequestDto request);
 
 	/**
 	 * 리프레시 토큰으로 두 토큰을 새로 발급한다. 쓴 리프레시 토큰은 다시 쓸 수 없다

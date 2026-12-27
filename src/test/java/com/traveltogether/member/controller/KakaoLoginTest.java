@@ -32,6 +32,7 @@ import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
 import com.traveltogether.global.exception.GlobalExceptionHandler;
 import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.member.client.AppleClient;
 import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.UpdateMemberPasswordRequestDto;
 import com.traveltogether.member.entity.Member;
@@ -51,7 +52,7 @@ class KakaoLoginTest {
 	private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
 	private final JwtProvider jwtProvider = new JwtProvider("test-secret-key-must-be-at-least-32-bytes-long!!");
 	private final MemberService memberService =
-		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient,
+		new MemberServiceImpl(memberRepository, new BCryptPasswordEncoder(), jwtProvider, kakaoClient, mock(AppleClient.class),
 			refreshTokenRepository, mock(ApplicationEventPublisher.class));
 	private MockMvc mockMvc;
 

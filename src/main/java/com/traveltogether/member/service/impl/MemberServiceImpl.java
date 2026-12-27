@@ -14,8 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.global.exception.CustomException;
 import com.traveltogether.global.exception.ErrorCode;
+import com.traveltogether.member.client.AppleClient;
+import com.traveltogether.member.client.AppleClient.AppleAccount;
 import com.traveltogether.member.client.KakaoClient;
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginAppleMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
@@ -43,13 +46,14 @@ public class MemberServiceImpl implements MemberService {
 	/** Member.nickname 컬럼 길이와 같아야 한다. */
 	private static final int MAX_NICKNAME_LENGTH = 20;
 
-	/** 카카오에서 닉네임을 받지 못했을 때 쓰는 닉네임 */
+	/** 카카오나 Apple에서 이름을 받지 못했을 때 쓰는 닉네임 */
 	private static final String DEFAULT_NICKNAME = "여행자";
 
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final KakaoClient kakaoClient;
+	private final AppleClient appleClient;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -127,12 +131,43 @@ public class MemberServiceImpl implements MemberService {
 		}
 	}
 
-	/** 카카오 닉네임을 컬럼 길이에 맞춘다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
-	private String toNickname(String kakaoNickname) {
-		if (kakaoNickname == null || kakaoNickname.isBlank()) {
+	/**
+	 * Apple 인증 코드를 확인하고 Apple 회원번호로 로그인시킨다. 처음 온 회원번호면 가입시킨다.
+	 * 카카오 로그인과 같은 이유로 Apple 호출을 끝낸 뒤 DB를 조회하고, @Transactional도 붙이지 않는다.
+	 */
+	@Override
+	public LoginMemberResponseDto loginApple(LoginAppleMemberRequestDto request) {
+		AppleAccount account = appleClient.fetchAccount(request.authorizationCode());
+		Member member = memberRepository.findByAppleId(account.appleId())
+			.map(found -> {
+				memberRepository.updateAppleRefreshToken(account.appleId(), account.refreshToken());
+				return found;
+			})
+			.orElseGet(() -> createAppleMember(account, request.name()));
+		return createLoginResponse(member);
+	}
+
+	/** Apple 회원을 저장한다. 이메일과 비밀번호는 비워 둔다 */
+	private Member createAppleMember(AppleAccount account, String name) {
+		Member member = Member.builder()
+			.appleId(account.appleId())
+			.appleRefreshToken(account.refreshToken())
+			.nickname(toNickname(name))
+			.build();
+		try {
+			return memberRepository.saveAndFlush(member);
+		} catch (DataIntegrityViolationException exception) {
+			// 같은 사람의 첫 로그인이 동시에 들어오면 UNIQUE 제약에 걸린다. 먼저 저장된 회원으로 로그인시킨다.
+			return memberRepository.findByAppleId(account.appleId()).orElseThrow(() -> exception);
+		}
+	}
+
+	/** 카카오 닉네임이나 Apple 이름을 컬럼 길이에 맞춘다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
+	private String toNickname(String name) {
+		if (name == null || name.isBlank()) {
 			return DEFAULT_NICKNAME;
 		}
-		String nickname = kakaoNickname.strip();
+		String nickname = name.strip();
 		if (nickname.codePointCount(0, nickname.length()) <= MAX_NICKNAME_LENGTH) {
 			return nickname;
 		}

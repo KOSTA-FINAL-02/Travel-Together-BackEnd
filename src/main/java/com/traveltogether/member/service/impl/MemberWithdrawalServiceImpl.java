@@ -1,9 +1,11 @@
 package com.traveltogether.member.service.impl;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.traveltogether.member.entity.Member;
+import com.traveltogether.member.event.AppleMemberWithdrawnEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.member.service.MemberBlockService;
@@ -25,6 +27,7 @@ public class MemberWithdrawalServiceImpl implements MemberWithdrawalService {
 	private final TripMemberService tripMemberService;
 	private final PushTokenService pushTokenService;
 	private final MemberBlockService memberBlockService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Override
 	@Transactional
@@ -36,6 +39,10 @@ public class MemberWithdrawalServiceImpl implements MemberWithdrawalService {
 		tripMemberService.deleteAllTripMembers(memberId);
 		pushTokenService.deletePushTokens(memberId);
 		memberBlockService.deleteMemberBlocks(memberId);
+		if (member.getAppleRefreshToken() != null) {
+			// withdraw()가 토큰을 지우므로 먼저 담는다
+			eventPublisher.publishEvent(new AppleMemberWithdrawnEvent(memberId, member.getAppleRefreshToken()));
+		}
 		member.withdraw();
 		// Redis가 실패하면 탈퇴도 되돌아간다
 		refreshTokenRepository.deleteAll(memberId);

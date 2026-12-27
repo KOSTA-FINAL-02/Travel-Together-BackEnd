@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.traveltogether.member.dto.request.CreateMemberRequestDto;
+import com.traveltogether.member.dto.request.LoginAppleMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginKakaoMemberRequestDto;
 import com.traveltogether.member.dto.request.LoginMemberRequestDto;
 import com.traveltogether.member.dto.request.LogoutMemberRequestDto;
@@ -30,7 +31,7 @@ import com.traveltogether.member.service.MemberWithdrawalService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 회원 API: 회원가입, 로그인, 카카오 로그인, 토큰 재발급, 로그아웃, 탈퇴 */
+/** 회원 API: 회원가입, 로그인, 카카오·Apple 로그인, 토큰 재발급, 로그아웃, 탈퇴 */
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -104,6 +105,13 @@ public class MemberController {
 	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> loginKakao(
 		@Valid @RequestBody LoginKakaoMemberRequestDto request) {
 		return BaseResponseDto.ok(memberService.loginKakao(request));
+	}
+
+	/** Apple 인증 코드로 로그인한 뒤 액세스 토큰과 리프레시 토큰을 반환한다. 처음이면 가입도 함께 한다 */
+	@PostMapping("/login/apple")
+	public ResponseEntity<BaseResponseDto<LoginMemberResponseDto>> loginApple(
+		@Valid @RequestBody LoginAppleMemberRequestDto request) {
+		return BaseResponseDto.ok(memberService.loginApple(request));
 	}
 
 	/** 리프레시 토큰으로 두 토큰을 새로 받는다. 액세스 토큰이 만료돼도 부를 수 있다 */
