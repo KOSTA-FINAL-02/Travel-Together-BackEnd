@@ -31,6 +31,7 @@ import com.traveltogether.member.event.MemberPasswordChangedEvent;
 import com.traveltogether.member.repository.MemberRepository;
 import com.traveltogether.member.repository.RefreshTokenRepository;
 import com.traveltogether.global.security.JwtProvider;
+import com.traveltogether.global.validation.ProfanityFilter;
 import com.traveltogether.member.service.MemberService;
 
 import lombok.RequiredArgsConstructor;
@@ -162,9 +163,9 @@ public class MemberServiceImpl implements MemberService {
 		}
 	}
 
-	/** 카카오 닉네임이나 Apple 이름을 컬럼 길이에 맞춘다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
+	/** 카카오 닉네임이나 Apple 이름을 컬럼 길이에 맞춘다. 없거나 부적절하면 기본 닉네임을 쓴다. 이모지가 반으로 잘리지 않게 코드 포인트로 센다 */
 	private String toNickname(String name) {
-		if (name == null || name.isBlank()) {
+		if (name == null || name.isBlank() || ProfanityFilter.contains(name)) {
 			return DEFAULT_NICKNAME;
 		}
 		String nickname = name.strip();

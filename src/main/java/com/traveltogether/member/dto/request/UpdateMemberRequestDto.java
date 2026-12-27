@@ -1,6 +1,7 @@
 package com.traveltogether.member.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.traveltogether.global.validation.NoProfanity;
 import com.traveltogether.member.enums.Bank;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Pattern;
@@ -8,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Arrays;
 import org.springframework.util.StringUtils;
 
-public record UpdateMemberRequestDto(@JsonProperty("nickname") @Size(max = 20) @Pattern(regexp = ".*\\S.*", message = "닉네임을 입력해 주세요.") String nickname,
+public record UpdateMemberRequestDto(@JsonProperty("nickname") @Size(max = 20) @Pattern(regexp = ".*\\S.*", message = "닉네임을 입력해 주세요.") @NoProfanity String nickname,
                                      @JsonProperty("member_name") @Size(max = 20) String memberName,
                                      @JsonProperty("bank_code") String bankCode,
                                      @JsonProperty("account_num") @Size(max = 30) @Pattern(regexp = "[0-9]*", message = "계좌번호는 숫자만 입력해 주세요.") String accountNum) {
